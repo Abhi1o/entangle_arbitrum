@@ -35,36 +35,15 @@ const DashHeader = () => {
           </div>
           
           <nav className="hidden md:flex items-center space-x-6 font-[700] font-sans text-high-emphasis">
-            <Link
-              href="#"
-              className="text-lblm hover:text-white transition-colors"
-            >
-              Wallet
-            </Link>
+           
             <Link
               href="/market-place"
               className="text-lblm hover:text-white transition-colors"
             >
               Marketplace
             </Link>
-            <Link
-              href="/auctions"
-              className="text-lblm hover:text-white transition-colors"
-            >
-              Auctions
-            </Link>
-            <Link
-              href="/nfts"
-              className="text-lblm hover:text-white transition-colors"
-            >
-              My NFTs
-            </Link>
-            <Link
-              href="/profile"
-              className="text-lblm hover:text-white transition-colors"
-            >
-              Profile
-            </Link>
+            
+            
             
             {/* Authentication Components - Client only to prevent hydration issues */}
             <ClientOnly>

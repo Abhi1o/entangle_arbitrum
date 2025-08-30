@@ -13,7 +13,7 @@ const Hero = () => {
         <div className="flex flex-col md:flex-row md:items-center md:justify-center h-full">
           <div className="mb-8 md:mb-0 md:max-w-[460px] px-4 md:px-0">
             <div className="mb-4 md:mb-6 h-full mt-24 md:mt-0">
-              <Image
+              <img
                 src="/assets/logos/hero_logo.svg"
                 alt="Carpe Tempus Logo"
                 width={120}
@@ -56,16 +56,16 @@ const Hero = () => {
           </div>
           <div className="w-3/4"></div>
           <div className="absolute right-0 md:-bottom-20 bottom-0 top-1/2 md:top-auto">
-            <Image
-              priority={true}
+            <img
+              
               src="/assets/home-page/hero-hand.png"
               alt="Hand holding hourglass"
               width={800}
               height={800}
               className="ml-auto hidden md:block "
             />
-            <Image
-              priority={true}
+            <img
+              
               src="/assets/home-page/hero-hand.png"
               alt="Hand holding hourglass"
               width={400}
