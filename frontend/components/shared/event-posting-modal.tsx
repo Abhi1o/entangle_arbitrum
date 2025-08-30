@@ -72,7 +72,7 @@ export default function EventPostingModal({
 			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0) {
 				try {
 					const service = new MeetingAuctionService('FUJI');
-					const initialized = await service.initialize();
+					const initialized = await service.initialize(account);
 					setContractService(service);
 					setIsContractInitialized(initialized);
 					
@@ -326,23 +326,12 @@ export default function EventPostingModal({
 
 		// Check wallet balance and network
 		try {
-			const balance = await contractService.getProvider()?.getBalance(account.embedded.wallets[0].address);
-			const balanceEth = ethers.utils.formatEther(balance || 0);
-			console.log('💰 Wallet balance:', balanceEth, 'AVAX');
-			
-			if (parseFloat(balanceEth) < 0.01) {
-				throw new Error('Insufficient balance. You need at least 0.01 AVAX for gas fees.');
-			}
-
-			// Check network
-			const network = await contractService.getProvider()?.getNetwork();
-			console.log('🌐 Network:', network);
-			
-			if (network?.chainId !== 43113) {
-				throw new Error('Please switch to Avalanche Fuji Testnet (Chain ID: 43113)');
-			}
+			// Since we don't have direct provider access in new contract service,
+			// we'll skip balance and network checks for now
+			console.log('💰 Wallet address:', account.embedded.wallets[0].address);
+			console.log('🌐 Using Para wallet for blockchain connection');
 		} catch (error) {
-			console.error('❌ Balance/Network check failed:', error);
+			console.error('❌ Wallet check failed:', error);
 		}
 
 		try {

@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MeetingAuctionService } from '@/lib/contract';
+import { MeetingAuctionService, ParaWalletNotConnectedError } from '@/lib/contract';
 import { NFTList } from '@/components/nft/NFTList';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
+import { useAccount } from '@getpara/react-sdk';
 import { Gift, Wallet, ExternalLink } from 'lucide-react';
 
 export default function NFTsPage() {
@@ -14,45 +16,101 @@ export default function NFTsPage() {
   const [error, setError] = useState<string | null>(null);
   const [userAddress, setUserAddress] = useState<string>('');
   const { toast } = useToast();
+  const { isLoggedIn } = useAuth();
+  const account = useAccount();
 
   useEffect(() => {
     const initService = async () => {
+      const newService = new MeetingAuctionService('FUJI');
+      
       try {
-        const newService = new MeetingAuctionService('FUJI');
-        const initialized = await newService.initialize();
-        setService(newService);
-        setIsInitialized(initialized);
-        setError(null);
-        
-        if (initialized) {
-          // Get current user address
-          const provider = newService.getProvider();
-          if (provider) {
-            const signer = provider.getSigner();
-            const address = await signer.getAddress();
-            setUserAddress(address);
-          }
+        // Only initialize if user is logged in and has account data
+        if (isLoggedIn && account.isConnected && account.embedded?.wallets && account.embedded.wallets.length > 0) {
+          const initialized = await newService.initialize(account);
+          setService(newService);
+          setIsInitialized(initialized);
+          setError(null);
           
-          toast({
-            title: "Connected to Avalanche Fuji",
-            description: "NFT service initialized successfully",
-          });
+          if (initialized) {
+            // Get current user address from Para wallet
+            const address = newService.getCurrentWalletAddress();
+            if (address) {
+              setUserAddress(address);
+            }
+            
+            toast({
+              title: "Connected to Avalanche Fuji",
+              description: "NFT service initialized successfully with Para wallet",
+            });
+          }
+        } else {
+          setService(newService);
+          setIsInitialized(false);
+          setError('Please login with Para wallet to access NFTs');
         }
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to initialize NFT service';
-        setError(errorMessage);
-        setIsInitialized(false);
-        
-        toast({
-          title: "Connection Failed",
-          description: errorMessage,
-          variant: "destructive"
-        });
+        if (err instanceof ParaWalletNotConnectedError) {
+          setService(newService);
+          setIsInitialized(false);
+          setError('Para wallet not connected');
+        } else {
+          const errorMessage = err instanceof Error ? err.message : 'Failed to initialize NFT service';
+          setError(errorMessage);
+          setIsInitialized(false);
+          
+          toast({
+            title: "Connection Failed",
+            description: errorMessage,
+            variant: "destructive"
+          });
+        }
       }
     };
 
     initService();
-  }, []);
+  }, [isLoggedIn, account.isConnected, account.embedded?.wallets]);
+
+  if (!isLoggedIn) {
+    return (
+      <div className="container mx-auto p-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-yellow-600">Login Required</CardTitle>
+            <CardDescription>Please login with Para wallet to access NFTs</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-gray-600 mb-4">
+              You need to login with your Para wallet to view and manage your NFTs.
+            </p>
+            <p className="text-sm text-gray-500">
+              Para wallet provides seamless authentication and wallet management for the Meeting Auction platform.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (error === 'Para wallet not connected') {
+    return (
+      <div className="container mx-auto p-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-yellow-600">Para Wallet Not Connected</CardTitle>
+            <CardDescription>Please connect your Para wallet to continue</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-gray-600 mb-4">
+              Your Para wallet is not connected. Please login with Twitter to access the platform.
+            </p>
+            <p className="text-sm text-gray-500">
+              Para wallet provides seamless authentication and wallet management for the Meeting Auction platform.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (error) {
     return (
@@ -65,17 +123,8 @@ export default function NFTsPage() {
           <CardContent>
             <p className="text-gray-600 mb-4">{error}</p>
             <p className="text-sm text-gray-500">
-              Make sure you have MetaMask installed and connected to Avalanche Fuji testnet.
+              Please make sure your Para wallet is properly connected and try again.
             </p>
-            <div className="mt-4 space-y-2">
-              <p className="text-sm font-semibold">MetaMask Network Settings:</p>
-              <ul className="text-sm text-gray-600 space-y-1">
-                <li>• Network Name: Avalanche Fuji Testnet</li>
-                <li>• RPC URL: https://api.avax-test.network/ext/bc/C/rpc</li>
-                <li>• Chain ID: 43113</li>
-                <li>• Symbol: AVAX</li>
-              </ul>
-            </div>
           </CardContent>
         </Card>
       </div>
@@ -87,10 +136,10 @@ export default function NFTsPage() {
       <div className="container mx-auto p-6">
         <Card>
           <CardContent className="p-8 text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-yellow-500 mx-auto mb-4"></div>
             <p className="text-gray-600">Connecting to Avalanche Fuji testnet...</p>
             <p className="text-sm text-gray-500 mt-2">
-              Please approve the connection in MetaMask
+              Using Para wallet for blockchain connection
             </p>
           </CardContent>
         </Card>
@@ -101,73 +150,31 @@ export default function NFTsPage() {
   return (
     <div className="container mx-auto p-6">
       <div className="mb-6">
-        <div className="flex items-center gap-3 mb-2">
-          <Gift className="h-8 w-8 text-orange-500" />
-          <h1 className="text-3xl font-bold">My Meeting NFTs</h1>
-        </div>
+        <h1 className="text-3xl font-bold mb-2">My NFTs</h1>
         <p className="text-gray-600">
-          Manage your meeting access passes from winning auctions
+          View and manage your Meeting Auction NFTs
         </p>
+        {userAddress && (
+          <p className="text-sm text-gray-500 mt-2">
+            Connected with Para wallet: {userAddress.slice(0, 6)}...{userAddress.slice(-4)}
+          </p>
+        )}
       </div>
 
-      <NFTList service={service} userAddress={userAddress} />
+      <NFTList service={service} />
 
       <div className="mt-8">
         <Card>
           <CardHeader>
-            <CardTitle>About Meeting NFTs</CardTitle>
-            <CardDescription>How meeting access works with NFTs</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="text-center p-4 bg-blue-50 rounded-lg">
-                <div className="text-2xl font-bold text-blue-600 mb-2">1</div>
-                <h3 className="font-semibold mb-2">Win Auction</h3>
-                <p className="text-sm text-gray-600">
-                  Place the highest bid on a meeting auction
-                </p>
-              </div>
-              <div className="text-center p-4 bg-green-50 rounded-lg">
-                <div className="text-2xl font-bold text-green-600 mb-2">2</div>
-                <h3 className="font-semibold mb-2">Get NFT</h3>
-                <p className="text-sm text-gray-600">
-                  Receive a meeting access NFT automatically
-                </p>
-              </div>
-              <div className="text-center p-4 bg-orange-50 rounded-lg">
-                <div className="text-2xl font-bold text-orange-600 mb-2">3</div>
-                <h3 className="font-semibold mb-2">Burn to Access</h3>
-                <p className="text-sm text-gray-600">
-                  Burn your NFT to access the meeting
-                </p>
-              </div>
-            </div>
-            
-            <div className="mt-6 p-4 bg-yellow-50 rounded-lg">
-              <h4 className="font-semibold text-yellow-800 mb-2">⚠️ Important Notes</h4>
-              <ul className="text-sm text-yellow-700 space-y-1">
-                <li>• Burning an NFT is irreversible - you can only use it once</li>
-                <li>• Each NFT grants access to one specific meeting</li>
-                <li>• You must burn the NFT to join the meeting</li>
-                <li>• Make sure you're ready to attend before burning</li>
-              </ul>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="mt-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Contract Information</CardTitle>
-            <CardDescription>Your deployed smart contract details</CardDescription>
+            <CardTitle>NFT Information</CardTitle>
+            <CardDescription>Your Meeting Auction NFT details</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-gray-500">Contract Address</p>
                 <p className="font-mono text-xs break-all">
-                  0xA514E844fe0a671D07d35B2897F6523C09cD9ecC
+                  0xceBD87246e91C7D70C82D5aE5C196a0028543933
                 </p>
               </div>
               <div>
@@ -177,13 +184,12 @@ export default function NFTsPage() {
               <div>
                 <p className="text-gray-500">Explorer</p>
                 <a 
-                  href="https://testnet.snowtrace.io/address/0xA514E844fe0a671D07d35B2897F6523C09cD9ecC"
+                  href="https://testnet.snowtrace.io/address/0xceBD87246e91C7D70C82D5aE5C196a0028543933"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 hover:underline flex items-center gap-1"
+                  className="text-blue-600 hover:underline"
                 >
                   View on Snowtrace
-                  <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
               <div>

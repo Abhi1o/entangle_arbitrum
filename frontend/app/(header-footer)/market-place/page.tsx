@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { MeetingAuctionService } from "@/lib/contract";
+import { MeetingAuctionService, ParaWalletNotConnectedError } from "@/lib/contract";
+import { useAccount } from "@getpara/react-sdk";
+import { useAuth } from "@/hooks/use-auth";
 import { ethers } from "ethers";
 
 import Container from "@/components/layout/container";
@@ -31,16 +33,29 @@ const MarketPlace = () => {
   const [auctions, setAuctions] = useState<AuctionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { isLoggedIn } = useAuth();
+  const account = useAccount();
 
   useEffect(() => {
     fetchAllAuctions();
-  }, []);
+  }, [isLoggedIn, account.isConnected]);
 
   const fetchAllAuctions = async () => {
     try {
       setLoading(true);
+      setError(null);
+      
+      // Check if user is logged in with Para wallet
+      if (!isLoggedIn || !account.isConnected || !account.embedded?.wallets?.length) {
+        // For public data, we can still try to initialize without authentication
+        // This will show placeholder data or handle gracefully
+        setAuctions([]);
+        setError('Login with Para wallet to view live auctions');
+        return;
+      }
+
       const service = new MeetingAuctionService('FUJI');
-      await service.initialize();
+      await service.initialize(account);
 
       // Get all active auctions (no limit to get all)
       const activeAuctions = await service.getActiveAuctions(0);
@@ -56,7 +71,11 @@ const MarketPlace = () => {
       setAuctions(auctionDetails);
     } catch (err) {
       console.error('Error fetching auctions:', err);
-      setError('Failed to load auctions');
+      if (err instanceof ParaWalletNotConnectedError) {
+        setError('Please login with Para wallet to view auctions');
+      } else {
+        setError('Failed to load auctions');
+      }
     } finally {
       setLoading(false);
     }
@@ -124,7 +143,14 @@ const MarketPlace = () => {
         <main>
           <Container>
             <div className="text-center py-12">
-              <p className="text-gray-400">{error}</p>
+              <div className="max-w-md mx-auto bg-yellow-900/20 border border-yellow-500/30 rounded-lg p-6">
+                <p className="text-yellow-400 mb-4">{error}</p>
+                {error.includes('Login') && (
+                  <p className="text-yellow-400/70 text-sm">
+                    Connect your Para wallet to view live auction data and interact with the platform.
+                  </p>
+                )}
+              </div>
             </div>
           </Container>
         </main>

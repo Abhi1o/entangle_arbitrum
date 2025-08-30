@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { MeetingAuctionService } from "@/lib/contract";
+import { MeetingAuctionService, ParaWalletNotConnectedError } from "@/lib/contract";
+import { useAccount } from "@getpara/react-sdk";
+import { useAuth } from "@/hooks/use-auth";
 import { ethers } from "ethers";
 
 import Container from "../layout/container";
@@ -30,16 +32,27 @@ const Trending = () => {
   const [auctions, setAuctions] = useState<AuctionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { isLoggedIn } = useAuth();
+  const account = useAccount();
 
   useEffect(() => {
     fetchTrendingAuctions();
-  }, []);
+  }, [isLoggedIn, account.isConnected]);
 
   const fetchTrendingAuctions = async () => {
     try {
       setLoading(true);
+      setError(null);
+      
+      // Check if user is logged in with Para wallet
+      if (!isLoggedIn || !account.isConnected || !account.embedded?.wallets?.length) {
+        // Show placeholder data when not authenticated
+        setAuctions([]);
+        return;
+      }
+
       const service = new MeetingAuctionService('FUJI');
-      await service.initialize();
+      await service.initialize(account);
 
       // Get active auctions (limit to 8 for trending)
       const activeAuctions = await service.getActiveAuctions(8);
@@ -55,7 +68,11 @@ const Trending = () => {
       setAuctions(auctionDetails);
     } catch (err) {
       console.error('Error fetching trending auctions:', err);
-      setError('Failed to load trending auctions');
+      if (err instanceof ParaWalletNotConnectedError) {
+        setError('Login with Para wallet to view auctions');
+      } else {
+        setError('Failed to load trending auctions');
+      }
     } finally {
       setLoading(false);
     }
