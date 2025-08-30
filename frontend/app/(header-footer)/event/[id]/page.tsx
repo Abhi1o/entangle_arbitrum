@@ -6,6 +6,7 @@ import Image from "next/image";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
 import { toast } from "sonner";
+import { ethers } from "ethers";
 
 import { Check, Cross, CrossIcon, Share2, Trash, X } from "lucide-react";
 
@@ -146,9 +147,10 @@ interface BiddingComponentProps {
   reservePrice: string;
   onBidSuccess: () => void;
   onClose: () => void;
+  onRefresh: () => void;
 }
 
-const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, onClose }: BiddingComponentProps) => {
+const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, onClose, onRefresh }: BiddingComponentProps) => {
   const [bidAmount, setBidAmount] = useState("");
   const [status, setStatus] = useState<BidStatus>("idle");
   const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
@@ -199,7 +201,11 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
       console.error('Bid failed:', error);
       setStatus("error");
       
-      if (error.message.includes('insufficient funds')) {
+      if (error.message.includes('Auction ended')) {
+        toast.error('Auction has already ended. Please refresh the page.');
+        // Refresh auction data
+        onRefresh();
+      } else if (error.message.includes('insufficient funds')) {
         toast.error('Insufficient funds for bid');
       } else if (error.message.includes('user rejected')) {
         toast.error('Transaction was cancelled');
@@ -542,8 +548,8 @@ const HostEventDetails = () => {
         year: 'numeric' 
       }),
       eventTime: `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
-      floorPrice: `${auction.reservePrice} AVAX`,
-      currentBid: auction.highestBid ? `${auction.highestBid} AVAX` : "No bids yet"
+      floorPrice: `${ethers.utils.formatEther(auction.reservePrice)} AVAX`,
+      currentBid: auction.highestBid ? `${ethers.utils.formatEther(auction.highestBid)} AVAX` : "No bids yet"
     };
   };
 
@@ -666,10 +672,11 @@ const HostEventDetails = () => {
           <div className="relative z-10 max-w-md mx-auto">
             <BiddingComponent 
               auctionId={auctionData.id}
-              currentBid={auctionData.highestBid || "0"}
-              reservePrice={auctionData.reservePrice}
+              currentBid={auctionData.highestBid ? ethers.utils.formatEther(auctionData.highestBid) : "0"}
+              reservePrice={ethers.utils.formatEther(auctionData.reservePrice)}
               onBidSuccess={handleBidSuccess}
               onClose={handleCloseBidModal}
+              onRefresh={() => contractService && fetchAuctionData(contractService)}
             />
           </div>
         </div>

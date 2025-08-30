@@ -609,7 +609,7 @@ export default function EventPostingModal({
 								label="FLOOR PRICE"
 								required
 								type="number"
-								placeholder="Starting bid price in USDC"
+								placeholder="Starting bid price in AVAX"
 								value={eventData.floorPrice}
 								onChange={(e) => updateEventData("floorPrice", e.target.value)}
 								className={`h-10 md:h-12 text-sm md:text-base ${errors.floorPrice ? 'border-red-500' : ''}`}
@@ -695,8 +695,8 @@ export default function EventPostingModal({
 							eventTitle={eventData.eventName || "NFT Collection"}
 							eventDate={eventData.dateOfEvent || "2024-06-15"}
 							eventTime={`${eventData.startTime} - ${eventData.endTime}`}
-							floorPrice="0.01 ETH"
-							currentBid="0.005 ETH"
+							floorPrice={eventData.floorPrice + " AVAX"}
+							currentBid="0.00 AVAX"
 						/>
 
 						<div className="text-center space-y-2">

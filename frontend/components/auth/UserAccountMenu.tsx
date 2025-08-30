@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ChevronDown, LogOut, Wallet, User, Settings, Copy, ExternalLink, RefreshCw } from "lucide-react";
+import { ChevronDown, LogOut, Wallet, User, Settings, Copy, ExternalLink, RefreshCw, Shield, Key } from "lucide-react";
 import { toast } from "sonner";
 import { useCallback, useState } from "react";
 import { useLogout, useAccount, useModal } from "@getpara/react-sdk";
@@ -14,7 +14,16 @@ const UserAccountMenu = () => {
   const { openModal, closeModal, isOpen } = useModal();
   const { logout, isPending: isLoggingOut } = useLogout();
   const { walletData, isLoading, lastUpdated, fetchWalletData } = useWalletData();
-  const { isLoggedIn, walletAddress } = useAuth();
+  const { 
+    isLoggedIn, 
+    walletAddress, 
+    backendSession, 
+    isSessionSyncing,
+    exportAndSyncSession,
+    validateSession,
+    issueJwtToken,
+    clearSession
+  } = useAuth();
   const account = useAccount();
   const [copiedAddress, setCopiedAddress] = useState(false);
 
@@ -25,6 +34,8 @@ const UserAccountMenu = () => {
         {
           onSuccess: () => {
             toast.success('Successfully logged out!');
+            // Clear session data
+            clearSession();
             // Clear any cached data
             localStorage.clear();
             sessionStorage.clear();
@@ -41,7 +52,7 @@ const UserAccountMenu = () => {
       console.error('Logout error:', error);
       toast.error('Failed to logout');
     }
-  }, [logout]);
+  }, [logout, clearSession]);
 
   const handleCopyAddress = useCallback(async () => {
     try {
@@ -70,6 +81,50 @@ const UserAccountMenu = () => {
     fetchWalletData(true);
     toast.success('Wallet data refreshed!');
   }, [fetchWalletData]);
+
+  const handleSyncSession = useCallback(async () => {
+    try {
+      const result = await exportAndSyncSession();
+      if (result?.success) {
+        toast.success('Session synchronized with backend!');
+      } else {
+        toast.error('Failed to sync session');
+      }
+    } catch (error) {
+      console.error('Session sync error:', error);
+      toast.error('Session sync failed');
+    }
+  }, [exportAndSyncSession]);
+
+  const handleValidateSession = useCallback(async () => {
+    try {
+      const isValid = await validateSession();
+      if (isValid) {
+        toast.success('Session validated successfully!');
+      } else {
+        toast.error('Session validation failed');
+      }
+    } catch (error) {
+      console.error('Session validation error:', error);
+      toast.error('Session validation failed');
+    }
+  }, [validateSession]);
+
+  const handleIssueJwt = useCallback(async () => {
+    try {
+      const jwtResult = await issueJwtToken();
+      if (jwtResult) {
+        toast.success('JWT token issued successfully!');
+        console.log('JWT Token:', jwtResult.token);
+        console.log('Key ID:', jwtResult.keyId);
+      } else {
+        toast.error('Failed to issue JWT token');
+      }
+    } catch (error) {
+      console.error('JWT issuance error:', error);
+      toast.error('JWT token issuance failed');
+    }
+  }, [issueJwtToken]);
 
   const truncateAddress = useCallback((address: string) => {
     if (!address) return '';
@@ -135,6 +190,23 @@ const UserAccountMenu = () => {
                 Active
               </span>
             </div>
+          </div>
+        </div>
+
+        {/* Session Status */}
+        <div className="p-4 border-b border-border-light">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-gray-300">Backend Session</span>
+              <span className={`text-xs ${backendSession ? 'text-green-400' : 'text-red-400'}`}>
+                {backendSession ? 'Connected' : 'Disconnected'}
+              </span>
+            </div>
+            {backendSession && (
+              <div className="text-xs text-gray-500">
+                User ID: {backendSession.user?.id}
+              </div>
+            )}
           </div>
         </div>
 
@@ -208,6 +280,33 @@ const UserAccountMenu = () => {
           </div>
         </div>
 
+        {/* Session Management Actions */}
+        <div className="p-2 border-b border-border-light">
+          <DropdownMenuItem 
+            onClick={handleSyncSession}
+            disabled={isSessionSyncing}
+            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
+          >
+            <Shield className="w-4 h-4" />
+            <span>{isSessionSyncing ? 'Syncing...' : 'Sync Session'}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem 
+            onClick={handleValidateSession}
+            disabled={isSessionSyncing}
+            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
+          >
+            <RefreshCw className={`w-4 h-4 ${isSessionSyncing ? 'animate-spin' : ''}`} />
+            <span>Validate Session</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem 
+            onClick={handleIssueJwt}
+            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
+          >
+            <Key className="w-4 h-4" />
+            <span>Issue JWT Token</span>
+          </DropdownMenuItem>
+        </div>
+
         {/* Quick Actions */}
         <div className="p-2">
           <DropdownMenuItem 
@@ -215,7 +314,7 @@ const UserAccountMenu = () => {
             className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
           >
             <Settings className="w-4 h-4" />
-            <span>profile</span>
+            <span>Profile</span>
           </DropdownMenuItem>
           {isOpen && (
             <div>

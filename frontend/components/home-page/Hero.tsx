@@ -1,9 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-
+import { useAuth } from "@/hooks/use-auth";
+import { SessionManager } from "@/components/auth";
 import Container from "@/components/layout/container";
 
 const Hero = () => {
+  const { isLoggedIn } = useAuth();
+
   return (
     <section className="w-full relative min-h-screen bg-[url('/assets/home-page/hero-bg.svg')] bg-cover">
       <Container className="h-screen">
@@ -27,12 +30,28 @@ const Hero = () => {
                 market, turning every moment into an opportunity.
               </p>
 
-              <Link
-                href="/market-place"
-                className="mt-6 bg-action-primary inline-flex items-center rounded-full px-4 md:px-6 py-2 text-sm font-medium text-black transition-transform hover:scale-105"
-              >
-                Go to app
-              </Link>
+              {isLoggedIn ? (
+                <div className="mt-6 space-y-4">
+                  <Link
+                    href="/market-place"
+                    className="bg-action-primary inline-flex items-center rounded-full px-4 md:px-6 py-2 text-sm font-medium text-black transition-transform hover:scale-105"
+                  >
+                    Go to app
+                  </Link>
+                  
+                  {/* Session Management for logged-in users */}
+                  <div className="mt-4">
+                    <SessionManager showDetails={true} />
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  href="/market-place"
+                  className="mt-6 bg-action-primary inline-flex items-center rounded-full px-4 md:px-6 py-2 text-sm font-medium text-black transition-transform hover:scale-105"
+                >
+                  Go to app
+                </Link>
+              )}
             </div>
           </div>
           <div className="w-3/4"></div>
@@ -43,7 +62,7 @@ const Hero = () => {
               alt="Hand holding hourglass"
               width={800}
               height={800}
-              className="ml-auto hidden md:block w-auto h-auto"
+              className="ml-auto hidden md:block "
             />
             <Image
               priority={true}

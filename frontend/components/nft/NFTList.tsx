@@ -111,7 +111,7 @@ export const NFTList: React.FC<NFTListProps> = ({ service, userAddress }) => {
       </Card>
 
       {/* NFT Grid */}
-      {nfts.tokenIds.length === 0 ? (
+      {!nfts || !nfts.tokenIds || nfts.tokenIds.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center">
             <Gift className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -129,7 +129,7 @@ export const NFTList: React.FC<NFTListProps> = ({ service, userAddress }) => {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {nfts.tokenIds.map((tokenId, index) => (
+          {nfts?.tokenIds?.map((tokenId, index) => (
             <MeetingNFT
               key={tokenId}
               tokenId={tokenId}
@@ -141,7 +141,7 @@ export const NFTList: React.FC<NFTListProps> = ({ service, userAddress }) => {
       )}
 
       {/* Stats */}
-      {nfts.tokenIds.length > 0 && (
+      {nfts && nfts.tokenIds && nfts.tokenIds.length > 0 && (
         <Card>
           <CardContent className="p-4">
             <div className="grid grid-cols-3 gap-4 text-center">

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { RefreshCw } from 'lucide-react';
 
 interface AuctionCardProps {
   auctionId: number;
@@ -79,11 +80,36 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
       loadAuction();
       onUpdate?.();
     } catch (error: any) {
-      toast({
-        title: "Bid failed",
-        description: error.message || "Failed to place bid",
-        variant: "destructive"
-      });
+      console.error('Bid failed:', error);
+      
+      // Handle specific error cases
+      if (error.message.includes('Auction ended')) {
+        toast({
+          title: "Auction Already Ended",
+          description: "This auction has already ended. Please refresh the page to see the latest status.",
+          variant: "destructive"
+        });
+        // Refresh auction data to show correct status
+        loadAuction();
+      } else if (error.message.includes('insufficient funds')) {
+        toast({
+          title: "Insufficient Funds",
+          description: "You don't have enough AVAX to place this bid.",
+          variant: "destructive"
+        });
+      } else if (error.message.includes('user rejected')) {
+        toast({
+          title: "Transaction Cancelled",
+          description: "You cancelled the transaction.",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Bid failed",
+          description: error.message || "Failed to place bid",
+          variant: "destructive"
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -145,8 +171,8 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     );
   }
 
-  const currentBlock = Math.floor(Date.now() / 1000); // Approximate
-  const isActive = !auction.ended && currentBlock < auction.endBlock.toNumber();
+  // Use the auction's ended status from the contract
+  const isActive = !auction.ended;
   const currentBid = ethers.utils.formatEther(auction.highestBid);
   const reservePrice = ethers.utils.formatEther(auction.reservePrice);
   const isHost = currentUser.toLowerCase() === auction.host.toLowerCase();
@@ -155,7 +181,18 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
-          <span>Auction #{auctionId}</span>
+          <div className="flex items-center gap-2">
+            <span>Auction #{auctionId}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={loadAuction}
+              disabled={loading}
+              className="p-1 h-6 w-6"
+            >
+              <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
           <Badge variant={isActive ? "default" : "secondary"}>
             {isActive ? "Active" : "Ended"}
           </Badge>

@@ -13,7 +13,7 @@ interface AuthButtonProps {
 const AuthButton = ({ className }: AuthButtonProps) => {
   const { openModal } = useModal();
   const { logout, isPending: isLoggingOut } = useLogout();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, clearSession } = useAuth();
 
   const handleLoginClick = useCallback((e: React.MouseEvent): void => {
     e.preventDefault();
@@ -27,6 +27,8 @@ const AuthButton = ({ className }: AuthButtonProps) => {
         {
           onSuccess: () => {
             toast.success('Successfully logged out!');
+            // Clear session data
+            clearSession();
             // Clear any cached data
             localStorage.clear();
             sessionStorage.clear();
@@ -43,7 +45,7 @@ const AuthButton = ({ className }: AuthButtonProps) => {
       console.error('Logout error:', error);
       toast.error('Failed to logout');
     }
-  }, [logout]);
+  }, [logout, clearSession]);
 
   if (isLoggedIn) {
     return (

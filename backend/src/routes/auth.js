@@ -6,6 +6,169 @@ const { getWeb3Service } = require('../services/Web3Service');
 
 const router = express.Router();
 
+// Para session import endpoint
+router.post('/import-session', async (req, res) => {
+  try {
+    const { session } = req.body;
+    
+    if (!session) {
+      return res.status(400).json({ error: 'Missing session data' });
+    }
+
+    // Import session into Para Server SDK
+    // Note: This would require the Para Server SDK to be installed
+    // For now, we'll validate the session structure and store it
+    
+    // Parse and validate session data
+    let sessionData;
+    try {
+      sessionData = JSON.parse(session);
+    } catch (error) {
+      return res.status(400).json({ error: 'Invalid session format' });
+    }
+
+    // Extract user information from session
+    const userId = sessionData.userId || sessionData.user?.id;
+    const walletAddress = sessionData.wallets?.[0]?.address || sessionData.walletAddress;
+    
+    if (!userId || !walletAddress) {
+      return res.status(400).json({ error: 'Invalid session data - missing user or wallet info' });
+    }
+
+    // Create or update user in database
+    const userQuery = `
+      INSERT INTO users (
+        wallet_address, para_user_id, email, profile_image
+      ) VALUES ($1, $2, $3, $4)
+      ON CONFLICT (wallet_address) 
+      DO UPDATE SET 
+        para_user_id = EXCLUDED.para_user_id,
+        updated_at = CURRENT_TIMESTAMP
+      RETURNING *
+    `;
+    
+    const userResult = await pool.query(userQuery, [
+      walletAddress.toLowerCase(),
+      userId,
+      sessionData.email || null,
+      sessionData.profileImage || null
+    ]);
+    
+    const user = userResult.rows[0];
+    
+    // Generate JWT token
+    const token = jwt.sign({
+      userId: user.id,
+      walletAddress: user.wallet_address,
+      paraUserId: userId,
+      role: 'user'
+    }, process.env.JWT_SECRET, { expiresIn: '24h' });
+    
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        walletAddress: user.wallet_address,
+        paraUserId: userId,
+        role: 'user'
+      }
+    });
+    
+  } catch (error) {
+    console.error('Session import error:', error);
+    res.status(500).json({ error: 'Failed to import session' });
+  }
+});
+
+// Para session verification endpoint
+router.post('/verify-session', async (req, res) => {
+  try {
+    const { verificationToken } = req.body;
+    
+    if (!verificationToken) {
+      return res.status(400).json({ error: 'Missing verification token' });
+    }
+
+    // Verify token with Para API
+    const verifyUrl = process.env.PARA_ENVIRONMENT === 'production' 
+      ? 'https://api.getpara.com/sessions/verify'
+      : 'https://api.beta.getpara.com/sessions/verify';
+    
+    const response = await fetch(verifyUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-external-api-key': process.env.PARA_SECRET_API_KEY
+      },
+      body: JSON.stringify({ verificationToken }),
+    });
+    
+    if (response.status === 403) {
+      return res.status(403).json({ error: 'Session expired' });
+    }
+    
+    if (!response.ok) {
+      return res.status(400).json({ error: 'Invalid verification token' });
+    }
+    
+    const userData = await response.json();
+    
+    // Find or create user based on verification data
+    const identifier = userData.identifier;
+    const authType = userData.authType;
+    
+    let userQuery, userParams;
+    
+    if (authType === 'email') {
+      userQuery = `
+        INSERT INTO users (email, auth_type)
+        VALUES ($1, $2)
+        ON CONFLICT (email) 
+        DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+        RETURNING *
+      `;
+      userParams = [identifier, authType];
+    } else {
+      // For other auth types, use identifier as a unique field
+      userQuery = `
+        INSERT INTO users (auth_identifier, auth_type)
+        VALUES ($1, $2)
+        ON CONFLICT (auth_identifier) 
+        DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+        RETURNING *
+      `;
+      userParams = [identifier, authType];
+    }
+    
+    const userResult = await pool.query(userQuery, userParams);
+    const user = userResult.rows[0];
+    
+    // Generate JWT token
+    const token = jwt.sign({
+      userId: user.id,
+      authType: userData.authType,
+      identifier: userData.identifier,
+      role: 'user'
+    }, process.env.JWT_SECRET, { expiresIn: '24h' });
+    
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        authType: userData.authType,
+        identifier: userData.identifier,
+        role: 'user'
+      }
+    });
+    
+  } catch (error) {
+    console.error('Session verification error:', error);
+    res.status(500).json({ error: 'Session verification failed' });
+  }
+});
+
 // Para wallet Twitter authentication for auction creators
 router.post('/para-twitter', async (req, res) => {
   try {
