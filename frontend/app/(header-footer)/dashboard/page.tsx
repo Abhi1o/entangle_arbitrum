@@ -1,159 +1,191 @@
 "use client";
 
-import { useAuth } from "@/hooks/use-auth";
-import { SessionManager } from "@/components/auth";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Shield, Wallet, User, Activity } from "lucide-react";
-import Container from "@/components/layout/container";
+import React, { useState } from "react";
+import { Copy, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const DashboardPage = () => {
-  const { isLoggedIn, walletAddress, userInfo, backendSession, isSessionSyncing } = useAuth();
+import DivTable from "@/components/shared/div-table";
+import EventPostingModal from "@/components/shared/event-posting-modal";
+import TitleHeading from "@/components/shared/TextHeading";
 
-  if (!isLoggedIn) {
-    return (
-      <Container className="py-12">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-white mb-4">Please log in to access the dashboard</h1>
-          <p className="text-gray-400">You need to be logged in to view your dashboard.</p>
-        </div>
-      </Container>
-    );
-  }
-
-  return (
-    <Container className="py-12">
-      <div className="space-y-8">
-        {/* Header */}
-        <div className="text-center">
-          <h1 className="text-4xl font-bold text-white mb-4">Dashboard</h1>
-          <p className="text-gray-400">Manage your Para session and account</p>
-        </div>
-
-        {/* User Info Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card className="bg-surface-level2 border-border-light">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <User className="w-5 h-5 text-blue-400" />
-                <CardTitle className="text-white">User Info</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">User ID:</span>
-                  <span className="text-white font-mono text-sm">{userInfo || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Status:</span>
-                  <Badge variant="outline" className="text-green-400 border-green-400">
-                    Active
-                  </Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-surface-level2 border-border-light">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-green-400" />
-                <CardTitle className="text-white">Wallet</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Address:</span>
-                  <span className="text-white font-mono text-sm">
-                    {walletAddress ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}` : 'N/A'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Type:</span>
-                  <span className="text-white">Para Wallet</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-surface-level2 border-border-light">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <Activity className="w-5 h-5 text-yellow-400" />
-                <CardTitle className="text-white">Session Status</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Backend:</span>
-                  <Badge 
-                    variant="outline" 
-                    className={backendSession ? 'text-green-400 border-green-400' : 'text-red-400 border-red-400'}
-                  >
-                    {backendSession ? 'Connected' : 'Disconnected'}
-                  </Badge>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Sync Status:</span>
-                  <Badge 
-                    variant="outline" 
-                    className={isSessionSyncing ? 'text-yellow-400 border-yellow-400' : 'text-blue-400 border-blue-400'}
-                  >
-                    {isSessionSyncing ? 'Syncing...' : 'Idle'}
-                  </Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Session Management */}
-        <div className="max-w-2xl mx-auto">
-          <SessionManager showDetails={true} />
-        </div>
-
-        {/* Backend Session Details */}
-        {backendSession && (
-          <Card className="bg-surface-level2 border-border-light max-w-2xl mx-auto">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Shield className="w-5 h-5 text-green-400" />
-                <CardTitle className="text-white">Backend Session Details</CardTitle>
-              </div>
-              <CardDescription className="text-gray-400">
-                Information about your active backend session
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Backend User ID:</span>
-                  <span className="text-white font-mono text-sm">{backendSession.user?.id}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Wallet Address:</span>
-                  <span className="text-white font-mono text-sm">{backendSession.user?.walletAddress}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Role:</span>
-                  <span className="text-white">{backendSession.user?.role}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Status:</span>
-                  <Badge variant="outline" className="text-green-400 border-green-400">
-                    Active
-                  </Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </Container>
-  );
+const upcommingTableProps = {
+	columns: ["Event Name", "Date", "Time", "Buyer", "Price (in USD)"],
+	rows: [
+		["Awesome event 1", "01 Jan 2023", "20:00", "Outlook, Jerry", "$399"],
+		["Awesome event 2", "02 Feb 2023", "18:30", "Gmail, Anna", "$499"],
+	],
 };
 
-export default DashboardPage;
+export default function Dashboard() {
+	const [isModalOpen, setIsModalOpen] = useState(false);
+
+	return (
+		<main className="container mx-auto p-4 md:p-6">
+			<Tabs defaultValue="host" className="mb-6">
+				<TabsList className="bg-transparent p-0 h-auto rounded-md-med border-2 border-primary">
+					<TabsTrigger
+						value="host"
+						className="text-lblm text-primary px-8 py-2 rounded-r-none rounded-l-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
+						Host
+					</TabsTrigger>
+					<TabsTrigger
+						value="attendee"
+						className="text-lblm text-primary px-8 py-2 rounded-l-none rounded-r-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
+						Attendee
+					</TabsTrigger>
+				</TabsList>
+				<TabsContent value="host" className="mt-6">
+					<div className="flex flex-col space-y-8">
+						<div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+							<TitleHeading title="Host Dashboard" className="sm:text-h1" />
+							<div className="flex flex-col sm:flex-row gap-2">
+								<Button
+									variant="outline"
+									size="sm"
+									className="rounded-md-med text-lblm border-action-primary bg-transparent text-action-primary px-4">
+									Copy invite code
+									<Copy className="h-4 w-4 mr-2" />
+								</Button>
+								<Button
+									onClick={() => window.location.href = "/create-event"}
+									size="sm"
+									className="rounded-md-med px-4">
+									<Plus className="h-4 w-4 mr-2" />
+									Create a new event
+								</Button>
+							</div>
+						</div>
+
+						{/* My Upcoming Events */}
+						<section>
+							<TitleHeading title="My Upcoming Events" className="sm:text-h2 mb-4" />
+							<div className="overflow-x-auto">
+								<DivTable
+									columns={upcommingTableProps.columns}
+									rows={upcommingTableProps.rows}
+									onRowClick={() => null}
+								/>
+							</div>
+						</section>
+
+						{/* Events In Auction */}
+						<section>
+							<TitleHeading title="Events In Auction" className="sm:text-h2 mb-4" />
+							<DivTable
+								columns={["Event Name", "URL", "Date", "Time", "Buyer", "Price (in USD)"]}
+								rows={[
+									[
+										"Awesome event 1",
+										"huehuehue/1",
+										"01 January 2023",
+										"20:00",
+										"Outlook, Jerry",
+										"$399"
+									],
+									[
+										"Awesome event 2",
+										"huehuehue/2",
+										"01 January 2023",
+										"20:00",
+										"Outlook, Jerry",
+										"$399"
+									]
+								]}
+								showActions={true}
+								actionButtons={[
+									{
+										label: "Cancel event",
+										onClick: (row) => console.log("Cancel event", row),
+										className: "text-red-500 hover:text-red-400 bg-transparent"
+									}
+								]}
+								hoverColor="hover:bg-surface-level1"
+							/>
+						</section>
+
+						{/* Past Events */}
+						<section>
+							<TitleHeading title="Past Events" className="sm:text-h2 mb-4" />
+							<div className="overflow-x-auto">
+								<DivTable
+									columns={["Event Name", "Date", "Time", "Current Bid (in USD)", "Status"]}
+									rows={[
+										[
+											"Awesome event 1", 
+											"01 January 2023", 
+											"20:00", 
+											"$399", 
+											{ content: <span className="text-green-500">Confirmed</span> }
+										],
+										[
+											"Awesome event 2", 
+											"01 January 2023", 
+											"20:00", 
+											"$399", 
+											{ content: <span className="text-green-500">Confirmed</span> }
+										],
+										[
+											"Awesome event 1", 
+											"01 January 2023", 
+											"20:00", 
+											"$399", 
+											{ content: <span className="text-green-500">Confirmed</span> }
+										],
+										[
+											"Awesome event 2", 
+											"01 January 2023", 
+											"20:00", 
+											"$399", 
+											{ content: <span className="text-green-500">Confirmed</span> }
+										]
+									]}
+									onRowClick={() => null}
+								/>
+							</div>
+						</section>
+					</div>
+				</TabsContent>
+				<TabsContent value="attendee" className="mt-6">
+					<div className="flex flex-col space-y-8">
+						<h1 className="text-h1 font-[700] text-medium-emphasis opacity-60">
+							Attendee Dashboard
+						</h1>
+
+						{/* My Upcoming Events */}
+						<section>
+							<h2 className="text-h2 font-[700] text-medium-emphasis opacity-60 mb-4">
+								My Bids
+							</h2>
+							<div className="overflow-x-auto">
+								<DivTable
+									columns={upcommingTableProps.columns}
+									rows={upcommingTableProps.rows}
+									onRowClick={() => null}
+								/>
+							</div>
+						</section>
+
+						{/* My Upcoming Events */}
+						<section>
+							<h2 className="text-h2 font-[700] text-medium-emphasis opacity-60 mb-4">
+								Past events
+							</h2>
+							<div className="overflow-x-auto">
+								<DivTable
+									columns={upcommingTableProps.columns}
+									rows={upcommingTableProps.rows}
+									onRowClick={() => null}
+								/>
+							</div>
+						</section>
+					</div>
+				</TabsContent>
+			</Tabs>
+			<EventPostingModal
+				isModalOpen={isModalOpen}
+				onClose={() => setIsModalOpen(false)}
+			/>
+		</main>
+	);
+}

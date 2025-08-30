@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "build:optimized": "NEXT_IMAGE_OPTIMIZATION=true next build",
+    "export": "next build && next export",
     "clean": "rm -rf .next && rm -rf node_modules/.cache && npm cache clean --force",
     "clean-restart": "./scripts/clean-restart.sh",
     "fresh-start": "npm run clean && npm install && npm run dev"

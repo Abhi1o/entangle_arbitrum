@@ -3,22 +3,35 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { SessionManager } from "@/components/auth";
 import Container from "@/components/layout/container";
+import { OptimizedImage } from "@/components/shared/OptimizedImage";
 
 const Hero = () => {
   const { isLoggedIn } = useAuth();
 
   return (
-    <section className="w-full relative min-h-screen bg-[url('/assets/home-page/hero-bg.svg')] bg-cover">
-      <Container className="h-screen">
+    <section className="w-full relative min-h-screen bg-gradient-to-br from-gray-900 to-gray-800">
+      {/* Background image with proper fallback */}
+      <div 
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-20"
+        style={{
+          backgroundImage: "url('/assets/home-page/hero-bg.svg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      />
+      
+      <Container className="h-screen relative z-10">
         <div className="flex flex-col md:flex-row md:items-center md:justify-center h-full">
           <div className="mb-8 md:mb-0 md:max-w-[460px] px-4 md:px-0">
             <div className="mb-4 md:mb-6 h-full mt-24 md:mt-0">
-              <img
+              <OptimizedImage
                 src="/assets/logos/hero_logo.svg"
                 alt="Carpe Tempus Logo"
                 width={120}
                 height={120}
                 className="mb-4 md:mb-6 w-[80px] h-[80px] md:w-[120px] md:h-[120px]"
+                priority
+                fallbackSrc="/assets/logos/hero_logo.svg"
               />
               <h1 className="font-sans mb-2 text-[44px] md:text-d1 font-[700] text-gradient-headings">
                 Carpe Tempus
@@ -56,21 +69,23 @@ const Hero = () => {
           </div>
           <div className="w-3/4"></div>
           <div className="absolute right-0 md:-bottom-20 bottom-0 top-1/2 md:top-auto">
-            <img
-              
+            <OptimizedImage
               src="/assets/home-page/hero-hand.png"
               alt="Hand holding hourglass"
               width={800}
               height={800}
-              className="ml-auto hidden md:block "
+              className="ml-auto hidden md:block"
+              priority
+              fallbackSrc="/assets/home-page/hero-hand.png"
             />
-            <img
-              
+            <OptimizedImage
               src="/assets/home-page/hero-hand.png"
               alt="Hand holding hourglass"
               width={400}
               height={400}
               className="ml-auto md:hidden max-w-[80%] w-auto h-auto"
+              priority
+              fallbackSrc="/assets/home-page/hero-hand.png"
             />
           </div>
         </div>

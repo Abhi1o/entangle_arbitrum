@@ -3,13 +3,18 @@ const nextConfig = {
   // Ensure proper output for Vercel
   output: 'standalone',
   
-  // Enable image optimization
+  // Enable image optimization with proper configuration
   images: {
-    unoptimized: true, // Disable optimization for static assets
+    unoptimized: false, // Enable optimization for better performance
     formats: ['image/webp', 'image/avif'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 60,
+    // Add domains for external images if needed
+    domains: [],
+    // Configure for Vercel deployment
+    loader: 'default',
+    path: '/_next/image',
   },
   
   transpilePackages: [
