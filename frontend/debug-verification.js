@@ -59,3 +59,4 @@ if (window.para) {
     console.log('⏰ Timeout: Para client not found after 10 seconds');
   }, 10000);
 }
+

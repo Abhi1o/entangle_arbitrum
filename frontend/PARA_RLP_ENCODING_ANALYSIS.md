@@ -148,3 +148,4 @@ const rlpEncoded = ethers.utils.RLP.encode([
 **The fix addresses the core issue: sending RLP-encoded transaction data instead of JSON to Para's API!** 🔥
 
 **This should resolve the HTTP 500 errors and enable successful transaction signing!** 🎉
+

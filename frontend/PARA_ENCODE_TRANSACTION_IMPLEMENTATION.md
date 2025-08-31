@@ -150,3 +150,4 @@ The implementation now follows Para's documentation **exactly**, including:
 **Try creating an auction now - it should work with the proper transaction encoding!** 🔥
 
 **The missing `encodeTransaction` function was the key piece needed for Para wallet integration!** 🎯
+

@@ -189,3 +189,4 @@ The system still shows user-friendly messages while logging detailed errors:
 4. **Share the specific error details** for further debugging
 
 **Now you'll see the exact, real transaction errors that are causing issues!** 🔥
+
