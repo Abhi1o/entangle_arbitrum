@@ -13,6 +13,7 @@ interface SessionManagerProps {
   showDetails?: boolean;
 }
 
+
 const SessionManager = ({ className, showDetails = false }: SessionManagerProps) => {
   const {
     isLoggedIn,

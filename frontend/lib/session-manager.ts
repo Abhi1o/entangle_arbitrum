@@ -40,6 +40,11 @@ class SessionManager {
       // Export session from Para client
       const serializedSession = await paraClient.exportSession({ excludeSigners });
       
+      // Console log the serialized session for debugging
+      console.log('=== PARA SESSION EXPORT ===');
+      console.log('Serialized Session:', serializedSession);
+      console.log('========================');
+      
       // Store session data locally
       const sessionData: SessionData = {
         session: serializedSession,
@@ -97,6 +102,11 @@ class SessionManager {
     try {
       // Get verification token from Para client
       const verificationToken = await paraClient.getVerificationToken();
+      
+      // Console log the verification token for debugging
+      console.log('=== PARA VERIFICATION TOKEN ===');
+      console.log('Verification Token:', verificationToken);
+      console.log('============================');
       
       // Send to backend for validation
       const response = await fetch(`${this.BACKEND_URL}/api/auth/verify-session`, {

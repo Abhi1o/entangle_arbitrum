@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import { useSearchParams, useParams } from "next/navigation";
 import Image from "next/image";
 import { MeetingAuctionService } from "@/lib/contract";
-import { useAccount } from "@getpara/react-sdk";
+import { useAccount, useSignTransaction } from "@getpara/react-sdk";
+import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { ethers } from "ethers";
 
@@ -155,22 +156,31 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
   const [status, setStatus] = useState<BidStatus>("idle");
   const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
   const account = useAccount();
+  const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
 
-  // Initialize contract service
+  // Initialize contract service with Para wallet
   useEffect(() => {
     const initContract = async () => {
+      if (!account.isConnected || !account.embedded?.wallets?.length) {
+        return;
+      }
+
       try {
         const service = new MeetingAuctionService('FUJI');
-        const initialized = await service.initialize();
+        
+        // Pass the signTransaction hook to the service
+        const signHook = { signTransactionAsync, isPending, error: signError };
+        
+        const initialized = await service.initialize(account, signHook);
         setContractService(service);
       } catch (error) {
         console.error('Failed to initialize contract service:', error);
-        toast.error('Failed to connect to blockchain');
+        toast.error('Failed to connect to blockchain with Para wallet');
       }
     };
 
     initContract();
-  }, []);
+  }, [account.isConnected, account.embedded?.wallets, signTransactionAsync, isPending, signError]);
 
   // Handle submitting a bid
   const handleSubmitBid = async () => {
@@ -198,10 +208,28 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
       }, 2000);
       
     } catch (error: any) {
-      console.error('Bid failed:', error);
+      console.error('🔥 REAL BIDDING ERROR:', {
+        error: error,
+        message: error.message,
+        stack: error.stack,
+        details: error.details,
+        code: error.code,
+        reason: error.reason,
+        data: error.data,
+        name: error.name,
+        cause: error.cause
+      });
       setStatus("error");
       
-      if (error.message.includes('Auction ended')) {
+      if (error.message.includes('Para Wallet Transaction Methods Not Available') || error.message.includes('All attempted transaction methods have failed')) {
+        toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.\n\n📧 Contact Para support for timeline.');
+      } else if (error.message.includes('Para Wallet Transaction API Not Available') || error.message.includes('does not expose transaction signing APIs')) {
+        toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.');
+      } else if (error.message.includes('Para Wallet Not Connected to Ethereum Provider')) {
+        toast.error('🚧 Para Wallet Not Connected to Ethereum Provider\n\nPara wallet is authenticated but not connected to the ethereum provider.\n\n✅ Authentication: Working\n❌ Transaction Signing: Not Available\n\nPlease wait for Para SDK updates.');
+      } else if (error.message.includes('Para wallet not properly connected')) {
+        toast.error('Para wallet transaction failed. Please try again or check your wallet connection.');
+      } else if (error.message.includes('Auction ended')) {
         toast.error('Auction has already ended. Please refresh the page.');
         // Refresh auction data
         onRefresh();
@@ -450,6 +478,8 @@ const HostEventDetails = () => {
   const searchParams = useSearchParams();
   const params = useParams();
   const account = useAccount();
+  const { isLoggedIn } = useAuth();
+  const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
   
   const [auctionData, setAuctionData] = useState<AuctionData | null>(null);
   const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
@@ -463,31 +493,63 @@ const HostEventDetails = () => {
   const auctionId = searchParams.get("auctionId") || params.id;
   const isHost = auctionData?.host === account.embedded.wallets?.[0]?.address;
 
-  // Initialize contract service and fetch auction data
+  // Initialize contract service and fetch auction data with Para wallet
   useEffect(() => {
     const initContract = async () => {
+      if (!account.isConnected || !account.embedded?.wallets?.length) {
+        // For read operations, we can still initialize without Para wallet
+        try {
+          const service = new MeetingAuctionService('FUJI');
+          // Create a basic service for read operations only
+          setContractService(service);
+          setIsContractInitialized(false); // No write operations available
+          
+          if (auctionId) {
+            await fetchAuctionData(service);
+          }
+        } catch (error) {
+          console.error('Failed to initialize contract service:', error);
+          toast.error('Failed to connect to blockchain');
+        } finally {
+          setIsLoading(false);
+        }
+        return;
+      }
+
       try {
         const service = new MeetingAuctionService('FUJI');
-        const initialized = await service.initialize();
+        
+        // Pass the signTransaction hook to the service
+        const signHook = { signTransactionAsync, isPending, error: signError };
+        
+        const initialized = await service.initialize(account, signHook);
         setContractService(service);
         setIsContractInitialized(initialized);
         
-        if (initialized && auctionId) {
+        if (auctionId) {
           await fetchAuctionData(service);
         }
       } catch (error) {
         console.error('Failed to initialize contract service:', error);
-        toast.error('Failed to connect to blockchain');
+        toast.error('Failed to connect to blockchain with Para wallet');
       } finally {
         setIsLoading(false);
       }
     };
 
     initContract();
-  }, [auctionId]);
+  }, [auctionId, account.isConnected, account.embedded?.wallets, signTransactionAsync, isPending, signError]);
 
   const fetchAuctionData = async (service: MeetingAuctionService) => {
     try {
+      // For read operations, we need to initialize with basic provider
+      if (!service.isInitialized()) {
+        // Create a basic provider for read operations
+        const provider = new ethers.providers.JsonRpcProvider('https://api.avax-test.network/ext/bc/C/rpc');
+        // Initialize contract for read operations only
+        await service.initializeReadOnly();
+      }
+      
       const auction = await service.getAuction(parseInt(auctionId as string));
       console.log('📊 Fetched auction data:', auction);
       setAuctionData(auction);
@@ -506,8 +568,12 @@ const HostEventDetails = () => {
   };
 
   const handleOpenBidModal = () => {
-    if (!account.isConnected) {
-      toast.error('Please connect your wallet to place a bid');
+    if (!isLoggedIn || !account.isConnected) {
+      toast.error('Please login with Para wallet to place a bid');
+      return;
+    }
+    if (!account.embedded?.wallets?.length) {
+      toast.error('Para wallet not properly connected');
       return;
     }
     setIsBidModalOpen(true);
@@ -627,12 +693,20 @@ const HostEventDetails = () => {
                   Mint Event
                 </Button>
                 <Button
-                  
                   className="rounded-md-med px-3 md:px-4 text-sm md:text-lblm w-full"
                   onClick={handleOpenBidModal}
+                  disabled={!isLoggedIn || !account.isConnected}
                 >
-                  Make a bid
+                  {!isLoggedIn || !account.isConnected 
+                    ? 'Login with Para Wallet to Bid' 
+                    : 'Make a bid'
+                  }
                 </Button>
+                {(!isLoggedIn || !account.isConnected) && (
+                  <p className="text-xs text-gray-400 text-center">
+                    Para wallet authentication required for bidding
+                  </p>
+                )}
               </div>
             )}
           </div>

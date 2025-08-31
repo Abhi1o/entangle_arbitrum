@@ -10,7 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { FormButton } from "@/components/ui/form-button";
 import TrendingCard from "../cards/trending-card";
 import { MeetingAuctionService } from "@/lib/contract";
-import { useAccount } from "@getpara/react-sdk";
+import { useAccount, useSignTransaction } from "@getpara/react-sdk";
 import { toast } from "sonner";
 import { ethers } from "ethers";
 
@@ -45,6 +45,7 @@ export default function EventPostingModal({
 	onClose: () => void;
 }) {
 	const account = useAccount();
+	const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
 	
@@ -72,12 +73,16 @@ export default function EventPostingModal({
 			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0) {
 				try {
 					const service = new MeetingAuctionService('FUJI');
-					const initialized = await service.initialize(account);
+					
+					// Pass the signTransaction hook to the service
+					const signHook = { signTransactionAsync, isPending, error: signError };
+					
+					const initialized = await service.initialize(account, signHook);
 					setContractService(service);
 					setIsContractInitialized(initialized);
 					
 					if (initialized) {
-						console.log('✅ Contract service initialized for auction creation');
+						console.log('✅ Contract service initialized for auction creation with signTransaction hook');
 					}
 				} catch (error) {
 					console.error('❌ Failed to initialize contract service:', error);
@@ -87,7 +92,7 @@ export default function EventPostingModal({
 		};
 
 		initContract();
-	}, [account.isConnected, account.embedded.wallets]);
+	}, [account.isConnected, account.embedded.wallets, signTransactionAsync, isPending, signError]);
 
 	const handleOpenModal = () => {
 		setCurrentStep("create-event");
@@ -217,23 +222,47 @@ export default function EventPostingModal({
 					}, 2000);
 					
 				} catch (error: any) {
-					console.error('Failed to create auction:', error);
+					console.error('🔥 REAL AUCTION CREATION ERROR:', {
+						error: error,
+						message: error.message,
+						stack: error.stack,
+						details: error.details,
+						code: error.code,
+						reason: error.reason,
+						data: error.data,
+						name: error.name,
+						cause: error.cause
+					});
 					
 					// Show specific error messages
-					if (error.message.includes('insufficient funds')) {
-						toast.error('Insufficient funds for gas fees');
+					if (error.message.includes('Para Wallet Transaction Methods Not Available') || error.message.includes('All attempted transaction methods have failed')) {
+						toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.\n\n📧 Contact Para support for timeline.');
+					} else if (error.message.includes('Para Wallet Transaction API Not Available') || error.message.includes('does not expose transaction signing APIs')) {
+						toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.');
+					} else if (error.message.includes('Para Wallet Not Connected to Ethereum Provider')) {
+						toast.error('🚧 Para Wallet Not Connected to Ethereum Provider\n\nPara wallet is authenticated but not connected to the ethereum provider.\n\n✅ Authentication: Working\n❌ Transaction Signing: Not Available\n\nPlease wait for Para SDK updates.');
+					} else if (error.message.includes('Para wallet not properly connected')) {
+						toast.error('Please login with Para wallet and ensure connection is active');
+					} else if (error.message.includes('Para wallet transaction failed')) {
+						toast.error('Para wallet transaction failed. Please try again or check your wallet connection.');
+					} else if (error.message.includes('Signer address') && error.message.includes('doesn\'t match')) {
+						toast.error('Account mismatch detected. Please ensure Para wallet is connected to the correct account.');
+					} else if (error.message.includes('Para EVM provider not available')) {
+						toast.error('Para wallet EVM provider not available. Please refresh and try again.');
+					} else if (error.message.includes('Transaction cancelled')) {
+						toast.error('Transaction was cancelled by user');
+					} else if (error.message.includes('insufficient funds')) {
+						toast.error('Insufficient AVAX balance for transaction fees');
 					} else if (error.message.includes('user rejected')) {
-						toast.error('Transaction was cancelled');
+						toast.error('Transaction was rejected in wallet');
 					} else if (error.message.includes('Twitter ID already used')) {
 						toast.error('Twitter ID conflict detected. Please try again.');
 					} else if (error.message.includes('execution reverted')) {
 						// Extract the specific revert reason
 						const revertReason = error.message.match(/reason="([^"]+)"/)?.[1] || 'Transaction failed';
-						toast.error(`Transaction failed: ${revertReason}`);
+						toast.error(`Smart contract error: ${revertReason}`);
 					} else if (error.message.includes('value out-of-bounds')) {
 						toast.error('Invalid input values. Please check your form data.');
-					} else if (error.message.includes('Unable to get transaction hash')) {
-						toast.error('Transaction failed. Please check your wallet balance and try again.');
 					} else if (error.message.includes('network') || error.message.includes('connection')) {
 						toast.error('Network connection issue. Please check your internet and try again.');
 					} else {
