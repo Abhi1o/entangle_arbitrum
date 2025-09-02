@@ -11,6 +11,7 @@ import { FormButton } from "@/components/ui/form-button";
 import TrendingCard from "../cards/trending-card";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount, useSignTransaction } from "@getpara/react-sdk";
+import { useCachedUserMetadata } from "@/components/auth";
 import { toast } from "sonner";
 import { ethers } from "ethers";
 
@@ -46,6 +47,7 @@ export default function EventPostingModal({
 }) {
 	const account = useAccount();
 	const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
+	const { twitterData } = useCachedUserMetadata();
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
 	
@@ -54,7 +56,7 @@ export default function EventPostingModal({
 	const [eventData, setEventData] = useState<EventData>({
 		inviteCode: "",
 		eventName: "",
-		sellerName: "",
+		sellerName: twitterData?.displayName || "",
 		dateOfEvent: "",
 		startTime: "",
 		endTime: "",
@@ -94,6 +96,13 @@ export default function EventPostingModal({
 		initContract();
 	}, [account.isConnected, account.embedded.wallets, signTransactionAsync, isPending, signError]);
 
+	// Update seller name when Twitter data becomes available
+	useEffect(() => {
+		if (twitterData?.displayName && !eventData.sellerName) {
+			setEventData(prev => ({ ...prev, sellerName: twitterData.displayName || "" }));
+		}
+	}, [twitterData?.displayName, eventData.sellerName]);
+
 	const handleOpenModal = () => {
 		setCurrentStep("create-event");
 		setStepNumber(1);
@@ -106,7 +115,7 @@ export default function EventPostingModal({
 		setEventData({
 			inviteCode: "",
 			eventName: "",
-			sellerName: "",
+			sellerName: twitterData?.displayName || "",
 			dateOfEvent: "",
 			startTime: "",
 			endTime: "",
@@ -290,7 +299,7 @@ export default function EventPostingModal({
 		setEventData({
 			inviteCode: "",
 			eventName: "",
-			sellerName: "",
+			sellerName: twitterData?.displayName || "",
 			dateOfEvent: "",
 			startTime: "",
 			endTime: "",
@@ -707,9 +716,9 @@ export default function EventPostingModal({
 						</div>
 
 						<TrendingCard
-							profileImage="/images/avatar.png"
-							name="NFT Collection"
-							username="username"
+							profileImage={twitterData?.profileImageUrl || "/images/avatar.png"}
+							name={twitterData?.displayName || "User"}
+							username={twitterData?.username || "username"}
 							eventTitle={eventData.eventName || "NFT Collection"}
 							eventDate={eventData.dateOfEvent || "2024-06-15"}
 							eventTime={`${eventData.startTime} - ${eventData.endTime}`}

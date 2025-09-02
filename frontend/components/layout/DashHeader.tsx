@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { useModal } from "@getpara/react-sdk";
 import Container from "@/components/layout/container";
-import { UserAccountMenu, UserMetadataFetcher } from "@/components/auth";
+import { UserAccountMenu } from "@/components/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { ClientOnly } from "@/components/auth/ClientOnly";
 

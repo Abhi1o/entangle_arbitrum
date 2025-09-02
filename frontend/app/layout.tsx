@@ -5,7 +5,7 @@ import "./globals.css"
 // import '../lib/wdyr' // Disabled for performance optimization
 
 import { Providers } from "@/components/providers/para-provider";
-
+import { ParaWalletDebug } from "@/components/debug/ParaWalletDebug";
 
 const dm_sans = DM_Sans({ subsets: ["latin"],  variable: '--font-dm-sans', })
 
@@ -28,6 +28,7 @@ export default function RootLayout({
       <body className={dm_sans.variable}>
         <Providers>
           {children}
+          <ParaWalletDebug />
         </Providers>
       </body>
     </html>

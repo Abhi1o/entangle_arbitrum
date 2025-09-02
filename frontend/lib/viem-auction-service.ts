@@ -259,95 +259,203 @@ export class ViemAuctionService {
     const config = AVALANCHE_CONFIG[this.network];
 
     try {
+      console.log('🚀 Attempting Para wallet signing...');
+      
       // Method 1: Try useSignTransaction hook (latest Para SDK method)
       if (this.signTransactionHook?.signTransactionAsync) {
         console.log('🚀 Using Para useSignTransaction hook...');
         
-        // Get current nonce
-        const nonce = await this.publicClient!.getTransactionCount({
-          address: walletAddress,
-          blockTag: 'pending'
-        });
-
-        // Create transaction object for Para signing
-        const tx = {
-          nonce: BigInt(nonce),
-          gasPrice: parseEther('0.000000025'), // 25 gwei
-          gasLimit: BigInt(200000),
-          to: transaction.to,
-          value: transaction.value || BigInt(0),
-          data: transaction.data,
-          chainId: config.chain.id
-        };
-
-        // Encode transaction for Para wallet
-        const rlpEncoded = this.encodeTransactionForPara(tx);
-        
-        // Sign with Para wallet
-        const result = await this.signTransactionHook.signTransactionAsync({
-          walletId: this.accountData.embedded.wallets[0].id,
-          rlpEncodedTxBase64: Buffer.from(rlpEncoded).toString('base64')
-        });
-
-        if (result?.signature) {
-          console.log('✅ Transaction signed with Para wallet');
-          
-          // Send signed transaction
-          const hash = await this.publicClient!.sendRawTransaction({
-            serializedTransaction: result.signature
+        try {
+          // Get current nonce
+          const nonce = await this.publicClient!.getTransactionCount({
+            address: walletAddress,
+            blockTag: 'pending'
           });
 
-          // Wait for confirmation
-          const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
-          console.log('🎉 Transaction confirmed:', receipt.transactionHash);
-          return receipt;
+          // Create transaction object for Para signing
+          const tx = {
+            nonce: BigInt(nonce),
+            gasPrice: parseEther('0.000000025'), // 25 gwei
+            gasLimit: BigInt(200000),
+            to: transaction.to,
+            value: transaction.value || BigInt(0),
+            data: transaction.data,
+            chainId: config.chain.id
+          };
+
+          // Get wallet ID from account data
+          const walletId = this.accountData?.embedded?.wallets?.[0]?.id;
+          if (!walletId) {
+            throw new ParaWalletError('Wallet ID not available');
+          }
+
+          console.log('🔑 Using wallet ID:', walletId);
+
+          // Try to sign with Para wallet
+          const result = await this.signTransactionHook.signTransactionAsync({
+            walletId: walletId,
+            rlpEncodedTxBase64: Buffer.from(JSON.stringify(tx)).toString('base64')
+          });
+
+          if (result?.signature) {
+            console.log('✅ Transaction signed with Para wallet');
+            
+            // Send signed transaction
+            const hash = await this.publicClient!.sendRawTransaction({
+              serializedTransaction: result.signature
+            });
+
+            // Wait for confirmation
+            const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+            console.log('🎉 Transaction confirmed:', receipt.transactionHash);
+            return receipt;
+          } else {
+            throw new ParaWalletError('Failed to get signature from Para wallet');
+          }
+        } catch (error) {
+          console.error('❌ Para useSignTransaction failed:', error);
+          // Fall through to other methods
         }
       }
 
-      // Method 2: Try viem wallet client
+      // Method 2: Try Para direct methods if available
+      if (typeof window !== 'undefined' && (window as any).para) {
+        console.log('🚀 Trying Para direct methods...');
+        
+        try {
+          const para = (window as any).para;
+          
+          // Try para.transfer() method
+          if (para.transfer && transaction.to && transaction.value) {
+            console.log('🚀 Using para.transfer()...');
+            const result = await para.transfer({
+              to: transaction.to,
+              value: transaction.value.toString(),
+              chainId: config.chain.id
+            });
+            
+            if (result?.hash) {
+              console.log('✅ Transfer successful:', result.hash);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: result.hash });
+              return receipt;
+            }
+          }
+
+          // Try para.sendTransaction() method
+          if (para.sendTransaction) {
+            console.log('🚀 Using para.sendTransaction()...');
+            const result = await para.sendTransaction({
+              to: transaction.to,
+              data: transaction.data,
+              value: transaction.value || '0',
+              chainId: config.chain.id
+            });
+            
+            if (result?.hash) {
+              console.log('✅ Transaction successful:', result.hash);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: result.hash });
+              return receipt;
+            }
+          }
+
+          // Try para.request() method
+          if (para.request) {
+            console.log('🚀 Using para.request()...');
+            const result = await para.request({
+              method: 'eth_sendTransaction',
+              params: [{
+                to: transaction.to,
+                data: transaction.data,
+                value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0',
+                chainId: `0x${config.chain.id.toString(16)}`
+              }]
+            });
+            
+            if (result) {
+              console.log('✅ Transaction successful:', result);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: result });
+              return receipt;
+            }
+          }
+        } catch (error) {
+          console.error('❌ Para direct methods failed:', error);
+          // Fall through to other methods
+        }
+      }
+
+      // Method 3: Try viem wallet client
       if (this.walletClient) {
         console.log('🚀 Using viem wallet client...');
         
-        const hash = await this.walletClient.sendTransaction({
-          to: transaction.to!,
-          data: transaction.data,
-          value: transaction.value || BigInt(0),
-          account: this.walletClient.account!,
-          chain: config.chain
-        });
+        try {
+          const hash = await this.walletClient.sendTransaction({
+            account: walletAddress,
+            to: transaction.to!,
+            data: transaction.data,
+            value: transaction.value || BigInt(0),
+            chain: config.chain
+          });
 
-        const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
-        console.log('🎉 Transaction confirmed:', receipt.transactionHash);
-        return receipt;
+          const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+          console.log('🎉 Transaction confirmed via viem:', receipt.transactionHash);
+          return receipt;
+        } catch (error) {
+          console.error('❌ Viem wallet client failed:', error);
+          // Fall through to other methods
+        }
       }
 
-      // Method 3: Fallback to direct Para methods
-      if (typeof window !== 'undefined' && (window as any).para) {
-        console.log('🚀 Using direct Para methods...');
+      // Method 4: Try ethereum provider
+      if (typeof window !== 'undefined' && (window as any).ethereum) {
+        console.log('🚀 Using ethereum provider...');
         
-        const result = await (window as any).para.sendTransaction({
-          from: walletAddress,
-          to: transaction.to,
-          data: transaction.data,
-          value: transaction.value || '0x0',
-          chainId: config.chain.id
-        });
+        try {
+          const ethereum = (window as any).ethereum;
+          
+          // Request account access
+          const accounts = await ethereum.request({ method: 'eth_requestAccounts' });
+          if (accounts.length === 0) {
+            throw new ParaWalletError('No accounts available');
+          }
 
-        const receipt = await this.publicClient!.waitForTransactionReceipt({ 
-          hash: result.transactionHash || result.hash 
-        });
-        console.log('🎉 Transaction confirmed:', receipt.transactionHash);
-        return receipt;
+          const account = accounts[0];
+          if (account.toLowerCase() !== walletAddress.toLowerCase()) {
+            throw new ParaWalletError('Account mismatch between Para wallet and ethereum provider');
+          }
+
+          // Send transaction
+          const hash = await ethereum.request({
+            method: 'eth_sendTransaction',
+            params: [{
+              from: account,
+              to: transaction.to,
+              data: transaction.data,
+              value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0'
+            }]
+          });
+
+          const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+          console.log('🎉 Transaction confirmed via ethereum provider:', receipt.transactionHash);
+          return receipt;
+        } catch (error) {
+          console.error('❌ Ethereum provider failed:', error);
+        }
       }
 
-      throw new ParaWalletError('No transaction signing method available');
+      // If all methods fail, throw a comprehensive error
+      throw new ParaWalletError(
+        'All transaction signing methods failed. Please ensure your Para wallet is properly configured and try again.'
+      );
 
-    } catch (error: any) {
-      console.error('🔥 Transaction signing failed:', error);
-      throw new TransactionError(
-        error.message || 'Transaction failed',
-        error.transactionHash,
-        error
+    } catch (error) {
+      console.error('❌ Transaction signing failed:', error);
+      
+      if (error instanceof ParaWalletError) {
+        throw error;
+      }
+      
+      throw new ParaWalletError(
+        `Transaction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
   }

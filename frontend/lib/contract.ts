@@ -16,6 +16,8 @@ import {
 import { ethers } from 'ethers';
 import { avalancheFuji, avalanche } from 'viem/chains';
 import { useSignTransaction } from '@getpara/react-sdk';
+import RLP from 'rlp';
+import { Buffer } from 'buffer';
 
 // Enhanced contract configuration for Avalanche networks
 export const CONTRACT_CONFIG = {
@@ -261,16 +263,25 @@ export class MeetingAuctionService {
 
       // Create wallet client for Para wallet integration
       if (this.accountData?.embedded?.wallets?.[0]?.address) {
+        // Create a custom wallet client that works with Para wallet
         this.walletClient = createWalletClient({
           account: this.accountData.embedded.wallets[0].address as Address,
           chain: config.chain,
           transport: custom({
             async request({ method, params }) {
-              // Use Para wallet's request method if available
-              if (typeof window !== 'undefined' && (window as any).para?.request) {
-                return await (window as any).para.request({ method, params });
+              // For Para wallet, we need to handle specific methods
+              if (method === 'eth_sendRawTransaction') {
+                // This will be handled by the signAndSendTransaction method
+                throw new Error('Raw transaction signing not supported - use Para wallet hook');
               }
-              throw new Error('Para wallet not available');
+              
+              // For other methods, we can use the public client
+              if (method === 'eth_getTransactionCount' || method === 'eth_gasPrice' || method === 'eth_estimateGas') {
+                // These will be handled by the public client
+                return null;
+              }
+              
+              throw new Error(`Method ${method} not supported by Para wallet transport`);
             }
           })
         });
@@ -346,41 +357,210 @@ export class MeetingAuctionService {
     const config = CONTRACT_CONFIG[this.network];
 
     try {
-      // Skip Para wallet for now due to API issues - use viem wallet client directly
-      console.log('🚀 Using viem wallet client for transaction signing...');
+      console.log('🚀 Attempting Para wallet signing...');
+      
+      // Method 1: Use Para wallet's useSignTransaction hook if available
+      if (this.signTransactionHook) {
+        console.log('🚀 Using Para useSignTransaction hook...');
+        
+        try {
+          // Get transaction parameters
+          const nonce = await this.publicClient!.getTransactionCount({ address: walletAddress });
+          const gasPrice = await this.publicClient!.getGasPrice();
+          const gasLimit = await this.publicClient!.estimateGas({
+            account: walletAddress,
+            to: transaction.to!,
+            data: transaction.data,
+            value: transaction.value || BigInt(0)
+          });
 
-      // Primary method: Use viem wallet client
+          // Create transaction object for Para wallet
+          const txObject = {
+            nonce: nonce.toString(),
+            gasPrice: gasPrice.toString(),
+            gasLimit: gasLimit.toString(),
+            to: transaction.to!,
+            value: (transaction.value || BigInt(0)).toString(),
+            data: transaction.data || '0x',
+            chainId: config.chain.id
+          };
+
+          console.log('📋 Transaction object for Para wallet:', txObject);
+
+          // Get wallet ID from account data
+          const walletId = this.accountData?.embedded?.wallets?.[0]?.id;
+          if (!walletId) {
+            throw new ParaWalletError('Wallet ID not available');
+          }
+
+          console.log('🔑 Using wallet ID:', walletId);
+
+          // Try to sign with Para wallet
+          const result = await this.signTransactionHook.signTransactionAsync({
+            walletId: walletId,
+            rlpEncodedTxBase64: Buffer.from(JSON.stringify(txObject)).toString('base64')
+          });
+
+          if (result?.signature) {
+            console.log('✅ Transaction signed with Para wallet');
+            
+            // Send signed transaction
+            const hash = await this.publicClient!.sendRawTransaction({
+              serializedTransaction: result.signature
+            });
+
+            // Wait for confirmation
+            const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+            console.log('🎉 Transaction confirmed:', receipt.transactionHash);
+            return receipt;
+          } else {
+            throw new ParaWalletError('Failed to get signature from Para wallet');
+          }
+        } catch (error) {
+          console.error('❌ Para useSignTransaction failed:', error);
+          // Fall through to other methods
+        }
+      }
+
+      // Method 2: Try Para direct methods if available
+      if (typeof window !== 'undefined' && (window as any).para) {
+        console.log('🚀 Trying Para direct methods...');
+        
+        try {
+          const para = (window as any).para;
+          
+          // Try para.transfer() method
+          if (para.transfer && transaction.to && transaction.value) {
+            console.log('🚀 Using para.transfer()...');
+            const result = await para.transfer({
+              to: transaction.to,
+              value: transaction.value.toString(),
+              chainId: config.chain.id
+            });
+            
+            if (result?.hash) {
+              console.log('✅ Transfer successful:', result.hash);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: result.hash });
+              return receipt;
+            }
+          }
+
+          // Try para.sendTransaction() method
+          if (para.sendTransaction) {
+            console.log('🚀 Using para.sendTransaction()...');
+            const result = await para.sendTransaction({
+              to: transaction.to,
+              data: transaction.data,
+              value: transaction.value || '0',
+              chainId: config.chain.id
+            });
+            
+            if (result?.hash) {
+              console.log('✅ Transaction successful:', result.hash);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: result.hash });
+              return receipt;
+            }
+          }
+
+          // Try para.request() method
+          if (para.request) {
+            console.log('🚀 Using para.request()...');
+            const result = await para.request({
+              method: 'eth_sendTransaction',
+              params: [{
+                to: transaction.to,
+                data: transaction.data,
+                value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0',
+                chainId: `0x${config.chain.id.toString(16)}`
+              }]
+            });
+            
+            if (result) {
+              console.log('✅ Transaction successful:', result);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: result });
+              return receipt;
+            }
+          }
+        } catch (error) {
+          console.error('❌ Para direct methods failed:', error);
+          // Fall through to other methods
+        }
+      }
+
+      // Method 3: Try viem wallet client
       if (this.walletClient) {
-        console.log('🚀 Sending transaction with viem wallet client...');
+        console.log('🚀 Using viem wallet client...');
         
         try {
           const hash = await this.walletClient.sendTransaction({
+            account: walletAddress,
             to: transaction.to!,
             data: transaction.data,
             value: transaction.value || BigInt(0),
-            account: this.walletClient.account!,
             chain: config.chain
+            
           });
 
-          console.log('📡 Transaction sent, waiting for confirmation...');
           const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
-          console.log('🎉 Transaction confirmed:', receipt.transactionHash);
+          console.log('🎉 Transaction confirmed via viem:', receipt.transactionHash);
           return receipt;
-        } catch (viemError: any) {
-          console.error('❌ Viem wallet client error:', viemError);
-          throw new TransactionError(`Transaction failed: ${viemError.message || 'Unknown error'}`);
+        } catch (error) {
+          console.error('❌ Viem wallet client failed:', error);
+          // Fall through to other methods
         }
-      } else {
-        console.error('❌ Viem wallet client not available');
-        throw new ParaWalletError('No wallet client available for transaction signing');
       }
 
-    } catch (error: any) {
-      console.error('🔥 Transaction signing failed:', error);
-      throw new TransactionError(
-        error.message || 'Transaction failed',
-        error.transactionHash,
-        error
+      // Method 4: Try ethereum provider
+      if (typeof window !== 'undefined' && (window as any).ethereum) {
+        console.log('🚀 Using ethereum provider...');
+        
+        try {
+          const ethereum = (window as any).ethereum;
+          
+          // Request account access
+          const accounts = await ethereum.request({ method: 'eth_requestAccounts' });
+          if (accounts.length === 0) {
+            throw new ParaWalletError('No accounts available');
+          }
+
+          const account = accounts[0];
+          if (account.toLowerCase() !== walletAddress.toLowerCase()) {
+            throw new ParaWalletError('Account mismatch between Para wallet and ethereum provider');
+          }
+
+          // Send transaction
+          const hash = await ethereum.request({
+            method: 'eth_sendTransaction',
+            params: [{
+              from: account,
+              to: transaction.to,
+              data: transaction.data,
+              value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0'
+            }]
+          });
+
+          const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+          console.log('🎉 Transaction confirmed via ethereum provider:', receipt.transactionHash);
+          return receipt;
+        } catch (error) {
+          console.error('❌ Ethereum provider failed:', error);
+        }
+      }
+
+      // If all methods fail, throw a comprehensive error
+      throw new ParaWalletError(
+        'All transaction signing methods failed. Please ensure your Para wallet is properly configured and try again.'
+      );
+
+    } catch (error) {
+      console.error('❌ Transaction signing failed:', error);
+      
+      if (error instanceof ParaWalletError) {
+        throw error;
+      }
+      
+      throw new ParaWalletError(
+        `Transaction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
   }
@@ -388,15 +568,15 @@ export class MeetingAuctionService {
   // Encode transaction for Para wallet (RLP encoding)
   private encodeTransactionForPara(tx: any): string {
     try {
-      // Convert BigInt values to hex strings for RLP encoding
-      const nonce = ethers.BigNumber.from(tx.nonce).toHexString();
-      const gasPrice = ethers.BigNumber.from(tx.gasPrice).toHexString();
-      const gasLimit = ethers.BigNumber.from(tx.gasLimit).toHexString();
-      const value = ethers.BigNumber.from(tx.value).toHexString();
-      const chainId = ethers.BigNumber.from(tx.chainId).toHexString();
+      // Convert values to proper format for RLP encoding
+      const nonce = BigInt(tx.nonce);
+      const gasPrice = BigInt(tx.gasPrice);
+      const gasLimit = BigInt(tx.gasLimit);
+      const value = BigInt(tx.value);
+      const chainId = BigInt(tx.chainId);
       
       // RLP encode the transaction (EIP-155 format)
-      const rlpEncoded = ethers.utils.RLP.encode([
+      const rlpEncoded = RLP.encode([
         nonce,
         gasPrice,
         gasLimit,
@@ -409,7 +589,7 @@ export class MeetingAuctionService {
       ]);
       
       console.log('🔧 RLP encoded transaction:', rlpEncoded);
-      return rlpEncoded;
+      return `0x${Buffer.from(rlpEncoded).toString('hex')}`;
     } catch (error) {
       console.error('❌ RLP encoding failed:', error);
       throw new Error('Failed to encode transaction for Para wallet');
