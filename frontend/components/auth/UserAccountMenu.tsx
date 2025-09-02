@@ -26,7 +26,6 @@ const UserAccountMenu = () => {
   const getTwitterData = () => {
     if (twitterData) {
       return twitterData;
-      console.log('🔄 UserAccountMenu: Using twitterData:', twitterData);
     }
     
     // Fallback: try to get from localStorage directly
@@ -36,12 +35,11 @@ const UserAccountMenu = () => {
         if (cached) {
           const parsed = JSON.parse(cached);
           if (parsed?.twitterData) {
-            console.log('🔄 UserAccountMenu: Using localStorage fallback data:', parsed.twitterData);
             return parsed.twitterData;
           }
         }
       } catch (error) {
-        console.error('Failed to parse localStorage data:', error);
+        // Silent error handling
       }
     }
     
@@ -49,20 +47,6 @@ const UserAccountMenu = () => {
   };
 
   const currentTwitterData = getTwitterData();
-  
-  // Debug logging
-  console.log('🔍 UserAccountMenu Debug:', {
-    twitterData,
-    isCacheValid,
-    hasCachedData: !!cachedData,
-    rawTwitterJson: !!rawTwitterJson,
-    localStorage: typeof window !== 'undefined' ? localStorage.getItem('para_user_metadata') : null,
-    currentTwitterData,
-    twitterDataVersion,
-    displayName: currentTwitterData?.displayName,
-    username: currentTwitterData?.username,
-    profileImageUrl: currentTwitterData?.profileImageUrl
-  });
   
   // Re-run getTwitterData when version changes
   useEffect(() => {
@@ -78,12 +62,11 @@ const UserAccountMenu = () => {
           if (cached) {
             const parsed = JSON.parse(cached);
             if (parsed?.twitterData) {
-              console.log('🔄 UserAccountMenu: Refreshed Twitter data from localStorage:', parsed.twitterData);
               setTwitterDataVersion(prev => prev + 1);
             }
           }
         } catch (error) {
-          console.error('Failed to refresh Twitter data:', error);
+          // Silent error handling
         }
       }
     };
@@ -93,7 +76,6 @@ const UserAccountMenu = () => {
 
     // Listen for custom events
     const handleCustomEvent = () => {
-      console.log('🔄 UserAccountMenu: Received Twitter data update event');
       refreshTwitterData();
     };
 
@@ -120,13 +102,11 @@ const UserAccountMenu = () => {
             window.location.reload();
           },
           onError: (error) => {
-            console.error('Logout error:', error);
             toast.error('Failed to logout');
           },
         }
       );
     } catch (error) {
-      console.error('Logout error:', error);
       toast.error('Failed to logout');
     }
   }, [logout, auth]);
@@ -146,7 +126,7 @@ const UserAccountMenu = () => {
 
   const handleViewOnExplorer = useCallback(() => {
     if (walletAddress) {
-      window.open(`https://snowtrace.io/address/${walletAddress}`, '_blank');
+      window.open(`https://subnets-test.avax.network/c-chain/address/${walletAddress}`, '_blank');
     }
   }, [walletAddress]);
 
@@ -164,7 +144,6 @@ const UserAccountMenu = () => {
         if (cached) {
           const parsed = JSON.parse(cached);
           if (parsed?.twitterData) {
-            console.log('🔄 UserAccountMenu: Manual Twitter data refresh:', parsed.twitterData);
             setTwitterDataVersion(prev => prev + 1);
             toast.success('Twitter data refreshed!');
           } else {
@@ -174,7 +153,6 @@ const UserAccountMenu = () => {
           toast.error('No cached data found');
         }
       } catch (error) {
-        console.error('Failed to refresh Twitter data:', error);
         toast.error('Failed to refresh Twitter data');
       }
     }
@@ -229,7 +207,8 @@ const UserAccountMenu = () => {
           </Avatar>
           <div className="hidden lg:flex flex-col items-start">
             <span className="text-xs text-gray-300 font-mono">
-              {currentTwitterData?.displayName || 'User'}
+            {truncateAddress(walletAddress)}
+         
             </span>
           </div>
           <ChevronDown className="w-4 h-4 text-gray-300" />
@@ -240,30 +219,21 @@ const UserAccountMenu = () => {
         {/* User Info Header */}
         <div className="p-4 border-b border-border-light">
           <div className="flex items-center gap-3">
-            <Avatar className="w-12 h-12">
+            <Avatar className="w-11 h-11">
               <AvatarImage src={currentTwitterData?.profileImageUrl} alt="User" />
               <AvatarFallback className="bg-blue-600 text-white text-sm font-bold">
                 {getUserInitials()}
               </AvatarFallback>
             </Avatar>
             <div>
-              <span className="text-sm font-medium text-white">{currentTwitterData?.displayName || 'User'}</span>
-              <span className="text-xs text-green-400 flex items-center gap-1">
-                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                {currentTwitterData?.username ? `@${currentTwitterData?.username}` : 'User'}
+              <span className="text-lg font-semibold text-white">{currentTwitterData?.displayName || 'User'} 
+                <img src="/assets/home-page/socials/x.svg" alt="User" className="w-3 h-3 inline-block ml-2 opacity-45" />
               </span>
-              {!currentTwitterData && (
-                <span className="text-xs text-yellow-400">
-                  Twitter data loading...
-                </span>
-              )}
-              <button
-                onClick={handleRefreshTwitterData}
-                className="mt-1 p-1 hover:bg-white/10 rounded transition-colors"
-                title="Refresh Twitter data"
-              >
-                <RefreshCw className="w-3 h-3 text-gray-400" />
-              </button>
+
+              <span className="text-xs text-gray-400 flex items-center gap-1">
+                {currentTwitterData?.username ? `@${currentTwitterData?.username}` : `${account.embedded?.email || 'User'}`}
+              </span>
+              
             </div>
           </div>
         </div>
@@ -353,8 +323,7 @@ const UserAccountMenu = () => {
           </DropdownMenuItem>
           {isOpen && (
             <div>
-              <p>Modal is currently open</p>
-              <button onClick={closeModal}>Close Modal</button>
+             
             </div>
           )}
           <DropdownMenuItem 
@@ -369,7 +338,7 @@ const UserAccountMenu = () => {
             className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
           >
             <ExternalLink className="w-4 h-4" />
-            <span>View on Etherscan</span>
+            <span>View on Snowtrace</span>
           </DropdownMenuItem>
           <DropdownMenuItem 
             onClick={handleLogout}

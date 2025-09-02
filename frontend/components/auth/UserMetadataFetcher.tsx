@@ -49,25 +49,13 @@ export default function UserMetadataFetcher() {
   const [isFetchingTwitter, setIsFetchingTwitter] = useState(false);
   const [authTriggered, setAuthTriggered] = useState(false);
 
-  // Debug logging
-  console.log('🎯 UserMetadataFetcher: Component state:', {
-    isLoggedIn,
-    hasAccount: !!account,
-    hasLinkedAccounts: !!linkedAccountsWithMetadata,
-    authTriggered,
-    isFetchingTwitter,
-    hasCachedData: !!cachedData
-  });
-
   // Listen for authentication completion events
   useEffect(() => {
     const handleAuthComplete = (event: CustomEvent) => {
-      console.log('🎯 UserMetadataFetcher: Authentication complete event received:', event.detail);
       setAuthTriggered(true);
     };
 
     const handleSessionSyncComplete = (event: CustomEvent) => {
-      console.log('🎯 UserMetadataFetcher: Session sync complete event received:', event.detail);
       setAuthTriggered(true);
     };
 
@@ -86,7 +74,6 @@ export default function UserMetadataFetcher() {
   const fetchTwitterUserData = async (username: string): Promise<TwitterUserData | null> => {
     try {
       setIsFetchingTwitter(true);
-      console.log('🔄 Fetching Twitter data for username:', username);
       
       const response = await fetch(`https://twitter-api.justx.ai/api/twitter-user/${username}`);
       
@@ -95,27 +82,25 @@ export default function UserMetadataFetcher() {
       }
       
       const twitterData = await response.json();
-      console.log('✅ Twitter data fetched:', twitterData);
       
-              return {
-          username,
-          displayName: twitterData.name,
-          profileImageUrl: twitterData.profile_image_url,
-          followersCount: twitterData.public_metrics?.followers_count,
-          followingCount: twitterData.public_metrics?.following_count,
-          tweetCount: twitterData.public_metrics?.tweet_count,
-          listedCount: twitterData.public_metrics?.listed_count,
-          likeCount: twitterData.public_metrics?.like_count,
-          mediaCount: twitterData.public_metrics?.media_count,
-          description: twitterData.description,
-          verified: twitterData.verified,
-          createdAt: twitterData.created_at,
-          twitterId: twitterData.id,
-          cacheStatus: twitterData._cache,
-          rawJson: twitterData // Store the complete raw JSON response
-        };
+      return {
+        username,
+        displayName: twitterData.name,
+        profileImageUrl: twitterData.profile_image_url,
+        followersCount: twitterData.public_metrics?.followers_count,
+        followingCount: twitterData.public_metrics?.following_count,
+        tweetCount: twitterData.public_metrics?.tweet_count,
+        listedCount: twitterData.public_metrics?.listed_count,
+        likeCount: twitterData.public_metrics?.like_count,
+        mediaCount: twitterData.public_metrics?.media_count,
+        description: twitterData.description,
+        verified: twitterData.verified,
+        createdAt: twitterData.created_at,
+        twitterId: twitterData.id,
+        cacheStatus: twitterData._cache,
+        rawJson: twitterData
+      };
     } catch (error) {
-      console.error('❌ Failed to fetch Twitter data:', error);
       return null;
     } finally {
       setIsFetchingTwitter(false);
@@ -131,7 +116,7 @@ export default function UserMetadataFetcher() {
           const parsed = JSON.parse(cached);
           setCachedData(parsed);
         } catch (error) {
-          console.error('Failed to parse cached user metadata:', error);
+          // Silent error handling
         }
       }
     }
@@ -140,20 +125,11 @@ export default function UserMetadataFetcher() {
   // Process linked accounts metadata when data is available AND authentication is complete
   useEffect(() => {
     if (linkedAccountsWithMetadata && isLoggedIn && authTriggered) {
-      console.log('🎯 UserMetadataFetcher: Starting metadata processing after authentication...');
       const processUserData = async () => {
-        // Print raw metadata to console
-        console.log('=== PARA USER METADATA ===');
-        console.log('Raw Linked Accounts Data:', linkedAccountsWithMetadata);
-        console.log('User ID:', account.embedded?.userId);
-        console.log('========================');
-
         // Extract Twitter username from linked accounts
         let twitterData: TwitterUserData | undefined;
         
         try {
-          console.log('🔍 Analyzing linked accounts structure:', linkedAccountsWithMetadata);
-          
           // Try different possible structures for Twitter data
           let twitterUsername: string | null = null;
           
@@ -167,7 +143,6 @@ export default function UserMetadataFetcher() {
               );
               if (twitterAccount) {
                 twitterUsername = twitterAccount.username || twitterAccount.displayName || twitterAccount.name;
-                console.log('🐦 Found Twitter account (structure 1):', twitterAccount);
               }
             }
             
@@ -178,29 +153,24 @@ export default function UserMetadataFetcher() {
               );
               if (twitterAccount) {
                 twitterUsername = twitterAccount.username || twitterAccount.displayName || twitterAccount.name;
-                console.log('🐦 Found Twitter account (structure 2):', twitterAccount);
               }
             }
             
             // Structure 3: Direct properties
             if (!twitterUsername && linkedData.twitter) {
               twitterUsername = linkedData.twitter.username || linkedData.twitter.displayName;
-              console.log('🐦 Found Twitter account (structure 3):', linkedData.twitter);
             }
           }
           
           if (twitterUsername) {
             // Remove @ symbol if present
             const cleanUsername = twitterUsername.replace('@', '');
-            console.log('🐦 Clean Twitter username:', cleanUsername);
             
             // Fetch Twitter user data
             twitterData = await fetchTwitterUserData(cleanUsername) || undefined;
-          } else {
-            console.log('⚠️ No Twitter username found in linked accounts');
           }
         } catch (error) {
-          console.error('❌ Error extracting Twitter username:', error);
+          // Silent error handling
         }
 
         // Store the entire object in cache
@@ -215,8 +185,6 @@ export default function UserMetadataFetcher() {
           userId: account.embedded?.userId
         };
 
-        console.log('User Data with Twitter:', userData);
-
         // Update state
         setCachedData(userData);
         setLastFetch(new Date());
@@ -224,7 +192,6 @@ export default function UserMetadataFetcher() {
         // Store in localStorage
         if (typeof window !== 'undefined') {
           localStorage.setItem(CACHE_KEY, JSON.stringify(userData));
-          console.log('✅ User metadata with Twitter data cached successfully');
           
           // Dispatch event to notify other components that metadata is updated
           window.dispatchEvent(new CustomEvent('para_user_metadata_updated', {
@@ -243,7 +210,6 @@ export default function UserMetadataFetcher() {
       localStorage.removeItem(CACHE_KEY);
       setCachedData(null);
       setLastFetch(null);
-      console.log('🗑️ User metadata cache cleared');
     }
   }, [isLoggedIn]);
 
@@ -263,7 +229,7 @@ export const useCachedUserMetadata = () => {
           const parsed = JSON.parse(cached);
           setCachedData(parsed);
         } catch (error) {
-          console.error('Failed to parse cached user metadata:', error);
+          // Silent error handling
         }
       }
     }
@@ -293,7 +259,7 @@ export const getRawTwitterJson = (): any => {
       return parsed?.twitterData?.rawJson || null;
     }
   } catch (error) {
-    console.error('Failed to get raw Twitter JSON:', error);
+    // Silent error handling
   }
   
   return null;
@@ -322,7 +288,6 @@ export const getAllTwitterData = (): {
     
     return { processed: null, raw: null, username: null };
   } catch (error) {
-    console.error('Failed to get all Twitter data:', error);
     return { processed: null, raw: null, username: null };
   }
 };

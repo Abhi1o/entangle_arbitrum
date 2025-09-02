@@ -34,13 +34,11 @@ const AuthButton = ({ className }: AuthButtonProps) => {
             window.location.reload();
           },
           onError: (error) => {
-            console.error('Logout error:', error);
             toast.error('Failed to logout');
           },
         }
       );
     } catch (error) {
-      console.error('Logout error:', error);
       toast.error('Failed to logout');
     }
   }, [logout]);

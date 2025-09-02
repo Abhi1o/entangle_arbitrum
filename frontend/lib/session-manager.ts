@@ -47,53 +47,38 @@ class SessionManager {
    */
   async authenticateWithPara(paraClient: any): Promise<BackendSessionResponse | null> {
     try {
-      console.log('🔄 Starting Para authentication flow...');
-
       // Step 1: Try basic authentication with verification token
       const basicAuthResult = await this.basicAuthentication(paraClient);
       
       if (basicAuthResult?.success && basicAuthResult.token) {
-        console.log('✅ Basic authentication successful');
-        console.log('🎯 Storing JWT token from basic auth response...');
         this.setAuthToken(basicAuthResult.token);
         
         // Verify token was stored
         const storedToken = this.getAuthToken();
-        if (storedToken) {
-          console.log('✅ JWT token successfully stored in localStorage');
-          console.log('🔑 Token preview:', storedToken.substring(0, 20) + '...');
-        } else {
-          console.error('❌ Failed to store JWT token in localStorage');
+        if (!storedToken) {
+          // Token storage failed
         }
         
         return basicAuthResult;
       }
 
       // Step 2: If basic auth fails, try full session import
-      console.log('🔄 Basic auth failed, trying session import...');
       const sessionResult = await this.fullSessionImport(paraClient);
       
       if (sessionResult?.success && sessionResult.token) {
-        console.log('✅ Session import successful');
-        console.log('🎯 Storing JWT token from session import response...');
         this.setAuthToken(sessionResult.token);
         
         // Verify token was stored
         const storedToken = this.getAuthToken();
-        if (storedToken) {
-          console.log('✅ JWT token successfully stored in localStorage');
-          console.log('🔑 Token preview:', storedToken.substring(0, 20) + '...');
-        } else {
-          console.error('❌ Failed to store JWT token in localStorage');
+        if (!storedToken) {
+          // Token storage failed
         }
         
         return sessionResult;
       }
 
-      console.error('❌ All authentication methods failed');
       return null;
     } catch (error) {
-      console.error('Authentication flow error:', error);
       toast.error('Authentication failed');
       return null;
     }
@@ -106,23 +91,15 @@ class SessionManager {
     try {
       const verificationToken = await paraClient.getVerificationToken();
       
-      console.log('=== PARA VERIFICATION TOKEN ===');
-      console.log('Verification Token:', verificationToken);
-      console.log('============================');
-      
-      console.log('🔄 Making request to /api/auth/para-auth...');
       const response = await apiService.paraAuth(verificationToken);
-      console.log('📨 Response from /api/auth/para-auth:', response);
       
       if (response.success) {
         toast.success('Basic authentication successful');
         return response;
       } else {
-        console.log('Basic authentication failed:', response.error);
         return null;
       }
     } catch (error) {
-      console.error('Basic authentication error:', error);
       return null;
     }
   }
@@ -134,10 +111,6 @@ class SessionManager {
     try {
       const serializedSession = await paraClient.exportSession({ excludeSigners: true });
       
-      console.log('=== PARA SESSION EXPORT ===');
-      console.log('Serialized Session:', serializedSession);
-      console.log('========================');
-      
       // Store session data locally
       const sessionData: SessionData = {
         session: serializedSession,
@@ -146,19 +119,15 @@ class SessionManager {
       
       this.storeSessionLocally(sessionData);
 
-      console.log('🔄 Making request to /api/auth/import-session...');
       const response = await apiService.importSession(serializedSession);
-      console.log('📨 Response from /api/auth/import-session:', response);
       
       if (response.success) {
         toast.success('Session imported successfully!');
         return response;
       } else {
-        console.log('Session import failed:', response.error);
         return null;
       }
     } catch (error) {
-      console.error('Session import error:', error);
       return null;
     }
   }
@@ -170,10 +139,6 @@ class SessionManager {
     try {
       // Export session from Para client
       const serializedSession = await paraClient.exportSession({ excludeSigners });
-      
-      console.log('=== PARA SESSION EXPORT ===');
-      console.log('Serialized Session:', serializedSession);
-      console.log('========================');
       
       // Store session data locally
       const sessionData: SessionData = {
@@ -197,7 +162,6 @@ class SessionManager {
         return null;
       }
     } catch (error) {
-      console.error('Session export error:', error);
       toast.error('Failed to export session');
       return null;
     }
@@ -209,10 +173,6 @@ class SessionManager {
   async getVerificationTokenAndValidate(paraClient: any): Promise<BackendSessionResponse | null> {
     try {
       const verificationToken = await paraClient.getVerificationToken();
-      
-      console.log('=== PARA VERIFICATION TOKEN ===');
-      console.log('Verification Token:', verificationToken);
-      console.log('============================');
       
       const response = await apiService.paraAuth(verificationToken);
       
@@ -227,7 +187,6 @@ class SessionManager {
       
       return response;
     } catch (error) {
-      console.error('Session verification error:', error);
       toast.error('Failed to verify session');
       return null;
     }
@@ -244,14 +203,10 @@ class SessionManager {
     try {
       const token = this.getAuthToken();
       if (!token) {
-        console.log('❌ No auth token found for verification');
         return { isAuthenticated: false, hasWallet: false };
       }
 
-      console.log('🔄 Making request to /api/auth/verify...');
       const response = await apiService.verifyToken();
-      console.log('📨 Response from /api/auth/verify:', response);
-      
       
       return {
         isAuthenticated: response.success,
@@ -259,7 +214,6 @@ class SessionManager {
         user: response.user
       };
     } catch (error) {
-      console.error('Authentication status verification error:', error);
       return { isAuthenticated: false, hasWallet: false };
     }
   }
@@ -269,21 +223,16 @@ class SessionManager {
    */
   async refreshAuthentication(paraClient: any): Promise<BackendSessionResponse | null> {
     try {
-      console.log('🔄 Refreshing authentication...');
-      
       // Try to validate existing token first
       const authStatus = await this.verifyAuthenticationStatus();
       
       if (authStatus.isAuthenticated) {
-        console.log('✅ Existing token is valid');
         return { success: true, user: authStatus.user };
       }
 
       // If token is invalid, re-authenticate
-      console.log('🔄 Token invalid, re-authenticating...');
       return await this.authenticateWithPara(paraClient);
     } catch (error) {
-      console.error('Authentication refresh error:', error);
       return null;
     }
   }
@@ -294,27 +243,18 @@ class SessionManager {
   setAuthToken(token: string): void {
     try {
       if (!token || typeof token !== 'string') {
-        console.error('❌ Invalid token provided to setAuthToken:', token);
         return;
       }
-      
-      console.log('💾 Storing JWT token in localStorage...');
-      console.log('🔑 Token length:', token.length);
-      console.log('🔑 Token preview:', token.substring(0, 20) + '...');
       
       localStorage.setItem(this.TOKEN_KEY, token);
       
       // Verify the token was stored correctly
       const storedToken = localStorage.getItem(this.TOKEN_KEY);
-      if (storedToken === token) {
-        console.log('✅ JWT token successfully stored and verified in localStorage');
-      } else {
-        console.error('❌ Token storage verification failed');
-        console.error('Expected:', token.substring(0, 20) + '...');
-        console.error('Stored:', storedToken ? storedToken.substring(0, 20) + '...' : 'null');
+      if (storedToken !== token) {
+        // Token storage verification failed
       }
     } catch (error) {
-      console.error('❌ Failed to store auth token:', error);
+      // Silent error handling
     }
   }
 
@@ -324,15 +264,8 @@ class SessionManager {
   getAuthToken(): string | null {
     try {
       const token = localStorage.getItem(this.TOKEN_KEY);
-      if (token) {
-        console.log('🔑 Retrieved JWT token from localStorage');
-        console.log('🔑 Token preview:', token.substring(0, 20) + '...');
-      } else {
-        console.log('🔍 No JWT token found in localStorage');
-      }
       return token;
     } catch (error) {
-      console.error('❌ Failed to get auth token:', error);
       return null;
     }
   }
@@ -343,9 +276,8 @@ class SessionManager {
   clearAuthToken(): void {
     try {
       localStorage.removeItem(this.TOKEN_KEY);
-      console.log('✅ Auth token cleared');
     } catch (error) {
-      console.error('Failed to clear auth token:', error);
+      // Silent error handling
     }
   }
 
@@ -356,7 +288,7 @@ class SessionManager {
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(sessionData));
     } catch (error) {
-      console.error('Failed to store session locally:', error);
+      // Silent error handling
     }
   }
 
@@ -380,7 +312,6 @@ class SessionManager {
       
       return sessionData;
     } catch (error) {
-      console.error('Failed to get stored session:', error);
       return null;
     }
   }
@@ -393,7 +324,7 @@ class SessionManager {
       localStorage.removeItem(this.STORAGE_KEY);
       this.clearAuthToken();
     } catch (error) {
-      console.error('Failed to clear stored session:', error);
+      // Silent error handling
     }
   }
 
@@ -404,7 +335,6 @@ class SessionManager {
     try {
       return await apiService.isAvailable();
     } catch (error) {
-      console.error('Backend availability check failed:', error);
       return false;
     }
   }

@@ -35,7 +35,6 @@ const ParaWalletModal = ({
       // User will be redirected back after successful login
       
     } catch (error) {
-      console.error('Failed to open Para modal:', error);
       toast.error('Failed to open login modal');
     } finally {
       setIsConnecting(false);
@@ -48,7 +47,6 @@ const ParaWalletModal = ({
       toast.success('Successfully logged out');
       onClose();
     } catch (error) {
-      console.error('Logout error:', error);
       toast.error('Failed to logout');
     }
   };

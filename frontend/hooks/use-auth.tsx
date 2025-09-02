@@ -52,12 +52,10 @@ export const useAuth = () => {
    */
   const authenticateWithPara = useCallback(async (): Promise<BackendSessionResponse | null> => {
     if (!para || !isLoggedIn) {
-      console.error('Para client not available or user not logged in');
       return null;
     }
 
     if (!isApiAvailable) {
-      console.warn('Backend API not available, skipping authentication');
       return null;
     }
 
@@ -74,7 +72,6 @@ export const useAuth = () => {
       }
       return result;
     } catch (error) {
-      console.error('Authentication error:', error);
       return null;
     } finally {
       setIsSessionSyncing(false);
@@ -86,7 +83,6 @@ export const useAuth = () => {
    */
   const exportAndSyncSession = useCallback(async (excludeSigners: boolean = true): Promise<BackendSessionResponse | null> => {
     if (!para || !isLoggedIn) {
-      console.error('Para client not available or user not logged in');
       return null;
     }
 
@@ -103,7 +99,6 @@ export const useAuth = () => {
       }
       return result;
     } catch (error) {
-      console.error('Session export and sync error:', error);
       return null;
     } finally {
       setIsSessionSyncing(false);
@@ -115,16 +110,13 @@ export const useAuth = () => {
    */
   const exportSession = useCallback(async () => {
     if (!para || !isLoggedIn) {
-      console.error('Para client not available or user not logged in');
       return null;
     }
 
     try {
       const serializedSession = para.exportSession();
-      console.log('Serialized session:', serializedSession);
       return serializedSession;
     } catch (error) {
-      console.error('Session export error:', error);
       return null;
     }
   }, [para, isLoggedIn]);
@@ -150,7 +142,6 @@ export const useAuth = () => {
       }
       return result?.success || false;
     } catch (error) {
-      console.error('Session validation error:', error);
       return false;
     } finally {
       setIsSessionSyncing(false);
@@ -170,7 +161,6 @@ export const useAuth = () => {
       setAuthStatus(status);
       return status.isAuthenticated;
     } catch (error) {
-      console.error('Auth status verification error:', error);
       return false;
     }
   }, [sessionManager, isApiAvailable]);
@@ -196,7 +186,6 @@ export const useAuth = () => {
       }
       return result;
     } catch (error) {
-      console.error('Auth refresh error:', error);
       return null;
     } finally {
       setIsSessionSyncing(false);
@@ -240,10 +229,8 @@ export const useAuth = () => {
     try {
       // This is a placeholder implementation for Para SDK v2
       // In the actual implementation, this would trigger Twitter OAuth flow
-      console.log('Twitter login initiated (placeholder)');
       return { success: true, message: 'Twitter login initiated' };
     } catch (error) {
-      console.error('Twitter login error:', error);
       return { success: false, message: 'Twitter login failed' };
     }
   }, [para]);
@@ -269,7 +256,6 @@ export const useAuth = () => {
         const available = await apiService.isAvailable();
         setIsApiAvailable(available);
       } catch (error) {
-        console.error('Failed to check API availability:', error);
         setIsApiAvailable(false);
       }
     };
@@ -290,12 +276,10 @@ export const useAuth = () => {
   useEffect(() => {
     if (isLoggedIn && isHydrated && isApiAvailable) {
       const run = async () => {
-        console.log('🔄 User logged in, starting authentication flow...');
         const authResult = await authenticateWithPara();
         
         // If authentication is successful, trigger metadata fetching
         if (authResult?.success) {
-          console.log('✅ Authentication successful, triggering metadata fetch...');
           // Dispatch custom event to trigger metadata fetching
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('para_authentication_complete', {
@@ -311,7 +295,6 @@ export const useAuth = () => {
   // Trigger metadata fetching after successful session sync
   useEffect(() => {
     if (backendSession?.success && isLoggedIn) {
-      console.log('✅ Backend session established, triggering metadata fetch...');
       // Dispatch custom event to trigger metadata fetching
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('para_session_sync_complete', {

@@ -9,21 +9,7 @@ import { UserAccountMenu, UserMetadataFetcher } from "@/components/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { ClientOnly } from "@/components/auth/ClientOnly";
 
-// Temporary debug component
-const AuthFlowDebug = () => {
-  const { isLoggedIn, backendSession, isSessionSyncing } = useAuth();
-  
-  if (!isLoggedIn) return null;
-  
-  return (
-    <div className="fixed top-20 right-4 bg-black/80 text-white p-3 rounded-lg text-xs z-50">
-      <div>🔐 Logged In: {isLoggedIn ? 'Yes' : 'No'}</div>
-      <div>🔄 Session Syncing: {isSessionSyncing ? 'Yes' : 'No'}</div>
-      <div>✅ Backend Session: {backendSession?.success ? 'Yes' : 'No'}</div>
-      <div>📊 Metadata Fetcher: Active</div>
-    </div>
-  );
-};
+
 
 const DashHeader = () => {
   const { openModal } = useModal();
@@ -73,11 +59,9 @@ const DashHeader = () => {
                   </Link>
                   <UserAccountMenu />
                   
-                  {/* UserMetadataFetcher runs in background after login */}
-                  <UserMetadataFetcher />
+              
                   
-                  {/* Temporary debug component */}
-                  <AuthFlowDebug />
+                
                 </>
               ) : (
                 <Button
@@ -119,8 +103,7 @@ const DashHeader = () => {
         </header>
       </Container>
       
-      {/* Debug component outside nav for visibility */}
-      {isLoggedIn && <AuthFlowDebug />}
+    
     </div>
   );
 };
