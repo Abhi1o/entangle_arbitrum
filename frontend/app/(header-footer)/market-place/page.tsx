@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { MeetingAuctionService, ParaWalletNotConnectedError } from "@/lib/contract";
+import { MeetingAuctionService, ParaWalletError } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
 import { useAuth } from "@/hooks/use-auth";
 import { ethers } from "ethers";
@@ -58,20 +58,20 @@ const MarketPlace = () => {
       await service.initialize(account);
 
       // Get all active auctions (no limit to get all)
-      const activeAuctions = await service.getActiveAuctions(0);
+      const activeAuctions = await service.getActiveAuctions(BigInt(0));
       
       // Fetch detailed data for each auction
       const auctionDetails = await Promise.all(
-        activeAuctions.map(async (auctionId: any) => {
-          const auction = await service.getAuction(auctionId.toNumber());
+        (activeAuctions as bigint[]).map(async (auctionId: bigint) => {
+          const auction = await service.getAuction(auctionId);
           return auction;
         })
       );
 
-      setAuctions(auctionDetails);
+      setAuctions(auctionDetails as any[]);
     } catch (err) {
       console.error('Error fetching auctions:', err);
-      if (err instanceof ParaWalletNotConnectedError) {
+      if (err instanceof ParaWalletError) {
         setError('Please login with Para wallet to view auctions');
       } else {
         setError('Failed to load auctions');

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MeetingAuctionService, ParaWalletNotConnectedError } from '@/lib/contract';
+import { MeetingAuctionService, ParaWalletError } from '@/lib/contract';
 import { NFTList } from '@/components/nft/NFTList';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,7 @@ export default function NFTsPage() {
           
           if (initialized) {
             // Get current user address from Para wallet
-            const address = newService.getCurrentWalletAddress();
+            const address = newService.getWalletAddress();
             if (address) {
               setUserAddress(address);
             }
@@ -49,7 +49,7 @@ export default function NFTsPage() {
           setError('Please login with Para wallet to access NFTs');
         }
       } catch (err) {
-        if (err instanceof ParaWalletNotConnectedError) {
+        if (err instanceof ParaWalletError) {
           setService(newService);
           setIsInitialized(false);
           setError('Para wallet not connected');

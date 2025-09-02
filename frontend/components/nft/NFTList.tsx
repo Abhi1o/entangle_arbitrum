@@ -30,8 +30,8 @@ export const NFTList: React.FC<NFTListProps> = ({ service, userAddress }) => {
     
     try {
       setLoading(true);
-      const userNFTs = await service.getNFTsOwnedByUser(userAddress);
-      setNfts(userNFTs);
+      const userNFTs = await service.getNFTsOwnedByUser(userAddress as `0x${string}`);
+      setNfts(userNFTs as any);
     } catch (error) {
       console.error('Error loading user NFTs:', error);
       toast({

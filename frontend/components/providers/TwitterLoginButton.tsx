@@ -15,9 +15,6 @@ export default function TwitterLoginButton({ onSuccess }: TwitterLoginButtonProp
     verifyOAuth(
       {
         method: "TWITTER",
-        onOAuthPopup: (popup) => {
-          popupWindow.current = popup;
-        },
         isCanceled: () => popupWindow.current?.closed || false,
         onCancel: () => {
           console.log("Twitter login cancelled");

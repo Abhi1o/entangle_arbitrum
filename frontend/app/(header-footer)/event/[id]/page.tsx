@@ -197,7 +197,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
     setStatus("loading");
 
     try {
-      const tx = await contractService.placeBid(auctionId, bidAmount);
+      const tx = await contractService.placeBid(BigInt(auctionId), bidAmount);
       
       setStatus("success");
       onBidSuccess();
@@ -544,15 +544,13 @@ const HostEventDetails = () => {
     try {
       // For read operations, we need to initialize with basic provider
       if (!service.isInitialized()) {
-        // Create a basic provider for read operations
-        const provider = new ethers.providers.JsonRpcProvider('https://api.avax-test.network/ext/bc/C/rpc');
         // Initialize contract for read operations only
         await service.initializeReadOnly();
       }
       
-      const auction = await service.getAuction(parseInt(auctionId as string));
+      const auction = await service.getAuction(BigInt(parseInt(auctionId as string)));
       console.log('📊 Fetched auction data:', auction);
-      setAuctionData(auction);
+      setAuctionData(auction as any);
     } catch (error) {
       console.error('Failed to fetch auction data:', error);
       toast.error('Failed to load auction details');

@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { MeetingAuctionService, ParaWalletNotConnectedError } from "@/lib/contract";
+import { MeetingAuctionService, ParaWalletError } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
 import { useAuth } from "@/hooks/use-auth";
-import { ethers } from "ethers";
+import { formatEther } from "viem";
 
 import Container from "../layout/container";
 import TrendingCard from "../cards/trending-card";
@@ -55,20 +55,20 @@ const Trending = () => {
       await service.initialize(account);
 
       // Get active auctions (limit to 8 for trending)
-      const activeAuctions = await service.getActiveAuctions(8);
+      const activeAuctions = await service.getActiveAuctions(BigInt(8));
       
       // Fetch detailed data for each auction
       const auctionDetails = await Promise.all(
-        activeAuctions.map(async (auctionId: any) => {
-          const auction = await service.getAuction(auctionId.toNumber());
-          return auction;
+        (activeAuctions as bigint[]).map(async (auctionId: bigint) => {
+          const auction = await service.getAuction(auctionId);
+          return auction as AuctionData;
         })
       );
 
-      setAuctions(auctionDetails);
+      setAuctions(auctionDetails as AuctionData[]);
     } catch (err) {
       console.error('Error fetching trending auctions:', err);
-      if (err instanceof ParaWalletNotConnectedError) {
+      if (err instanceof ParaWalletError) {
         setError('Login with Para wallet to view auctions');
       } else {
         setError('Failed to load trending auctions');
@@ -94,8 +94,8 @@ const Trending = () => {
         year: 'numeric' 
       }),
       eventTime: `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
-      floorPrice: `${ethers.utils.formatEther(auction.reservePrice)} AVAX`,
-      currentBid: auction.highestBid ? `${ethers.utils.formatEther(auction.highestBid)} AVAX` : "No bids yet"
+             floorPrice: `${formatEther(BigInt(auction.reservePrice))} AVAX`,
+       currentBid: auction.highestBid ? `${formatEther(BigInt(auction.highestBid))} AVAX` : "No bids yet"
     };
   };
 

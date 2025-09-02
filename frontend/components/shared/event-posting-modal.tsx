@@ -382,14 +382,14 @@ export default function EventPostingModal({
 				calculatedDuration: meetingDurationMinutes
 			});
 
-			const tx = await contractService.createAuction(
-				account.embedded.wallets[0].address, // host
-				twitterId, // twitterId
-				durationInBlocks, // duration in blocks
-				eventData.floorPrice, // reserve price
-				metadataIPFS, // metadata IPFS
-				meetingDurationMinutes // meeting duration in minutes
-			);
+			const tx = await contractService.createAuction({
+				host: account.embedded.wallets[0].address as `0x${string}`,
+				twitterId,
+				duration: BigInt(durationInBlocks),
+				reservePrice: eventData.floorPrice,
+				metadataIPFS,
+				meetingDuration: BigInt(meetingDurationMinutes)
+			});
 
 			console.log('✅ Auction created successfully:', tx);
 			return tx;

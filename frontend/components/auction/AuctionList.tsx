@@ -26,7 +26,7 @@ export const AuctionList: React.FC<AuctionListProps> = ({ service }) => {
     try {
       setLoading(true);
       const activeAuctions = await service.getActiveAuctions();
-      setAuctions(activeAuctions.map((id: any) => id.toNumber()));
+      setAuctions((activeAuctions as bigint[]).map((id: bigint) => Number(id)));
     } catch (error) {
       console.error('Error loading auctions:', error);
       toast({

@@ -3,29 +3,106 @@
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ChevronDown, LogOut, Wallet, User, Settings, Copy, ExternalLink, RefreshCw, Shield, Key } from "lucide-react";
+import { ChevronDown, LogOut, Wallet, User, Settings, Copy, ExternalLink, RefreshCw, Shield } from "lucide-react";
 import { toast } from "sonner";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useLogout, useAccount, useModal } from "@getpara/react-sdk";
 import { useWalletData } from "@/hooks/use-wallet-data";
 import { useAuth } from "@/hooks/use-auth";
+import { useCachedUserMetadata } from "@/components/auth";
 
 const UserAccountMenu = () => {
   const { openModal, closeModal, isOpen } = useModal();
   const { logout, isPending: isLoggingOut } = useLogout();
   const { walletData, isLoading, lastUpdated, fetchWalletData } = useWalletData();
-  const { 
-    isLoggedIn, 
-    walletAddress, 
-    backendSession, 
-    isSessionSyncing,
-    exportAndSyncSession,
-    validateSession,
-    issueJwtToken,
-    clearSession
-  } = useAuth();
+  const auth = useAuth() as any;
+  const { isLoggedIn, walletAddress, backendSession } = auth;
   const account = useAccount();
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const [twitterDataVersion, setTwitterDataVersion] = useState(0);
+  const { twitterData, isCacheValid, cachedData, rawTwitterJson } = useCachedUserMetadata();
+
+  // Get Twitter data with fallback to localStorage
+  const getTwitterData = () => {
+    if (twitterData) {
+      return twitterData;
+      console.log('🔄 UserAccountMenu: Using twitterData:', twitterData);
+    }
+    
+    // Fallback: try to get from localStorage directly
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem('para_user_metadata');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.twitterData) {
+            console.log('🔄 UserAccountMenu: Using localStorage fallback data:', parsed.twitterData);
+            return parsed.twitterData;
+          }
+        }
+      } catch (error) {
+        console.error('Failed to parse localStorage data:', error);
+      }
+    }
+    
+    return null;
+  };
+
+  const currentTwitterData = getTwitterData();
+  
+  // Debug logging
+  console.log('🔍 UserAccountMenu Debug:', {
+    twitterData,
+    isCacheValid,
+    hasCachedData: !!cachedData,
+    rawTwitterJson: !!rawTwitterJson,
+    localStorage: typeof window !== 'undefined' ? localStorage.getItem('para_user_metadata') : null,
+    currentTwitterData,
+    twitterDataVersion,
+    displayName: currentTwitterData?.displayName,
+    username: currentTwitterData?.username,
+    profileImageUrl: currentTwitterData?.profileImageUrl
+  });
+  
+  // Re-run getTwitterData when version changes
+  useEffect(() => {
+    getTwitterData();
+  }, [twitterDataVersion]);
+
+  // Refresh Twitter data when component mounts or when hook data changes
+  useEffect(() => {
+    const refreshTwitterData = () => {
+      if (typeof window !== 'undefined') {
+        try {
+          const cached = localStorage.getItem('para_user_metadata');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed?.twitterData) {
+              console.log('🔄 UserAccountMenu: Refreshed Twitter data from localStorage:', parsed.twitterData);
+              setTwitterDataVersion(prev => prev + 1);
+            }
+          }
+        } catch (error) {
+          console.error('Failed to refresh Twitter data:', error);
+        }
+      }
+    };
+
+    // Refresh on mount
+    refreshTwitterData();
+
+    // Listen for custom events
+    const handleCustomEvent = () => {
+      console.log('🔄 UserAccountMenu: Received Twitter data update event');
+      refreshTwitterData();
+    };
+
+    window.addEventListener('para_user_metadata_updated', handleCustomEvent);
+    
+    return () => {
+      window.removeEventListener('para_user_metadata_updated', handleCustomEvent);
+    };
+  }, [twitterData, isCacheValid]);
 
   const handleLogout = useCallback(() => {
     try {
@@ -35,7 +112,7 @@ const UserAccountMenu = () => {
           onSuccess: () => {
             toast.success('Successfully logged out!');
             // Clear session data
-            clearSession();
+            auth.clearSession?.();
             // Clear any cached data
             localStorage.clear();
             sessionStorage.clear();
@@ -52,7 +129,7 @@ const UserAccountMenu = () => {
       console.error('Logout error:', error);
       toast.error('Failed to logout');
     }
-  }, [logout, clearSession]);
+  }, [logout, auth]);
 
   const handleCopyAddress = useCallback(async () => {
     try {
@@ -69,62 +146,42 @@ const UserAccountMenu = () => {
 
   const handleViewOnExplorer = useCallback(() => {
     if (walletAddress) {
-      window.open(`https://etherscan.io/address/${walletAddress}`, '_blank');
+      window.open(`https://snowtrace.io/address/${walletAddress}`, '_blank');
     }
   }, [walletAddress]);
 
-  const handleSettings = useCallback(() => {
-    toast.info('Settings page coming soon!');
-  }, []);
+  
 
   const handleRefresh = useCallback(() => {
     fetchWalletData(true);
     toast.success('Wallet data refreshed!');
   }, [fetchWalletData]);
 
-  const handleSyncSession = useCallback(async () => {
-    try {
-      const result = await exportAndSyncSession();
-      if (result?.success) {
-        toast.success('Session synchronized with backend!');
-      } else {
-        toast.error('Failed to sync session');
+  const handleRefreshTwitterData = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem('para_user_metadata');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.twitterData) {
+            console.log('🔄 UserAccountMenu: Manual Twitter data refresh:', parsed.twitterData);
+            setTwitterDataVersion(prev => prev + 1);
+            toast.success('Twitter data refreshed!');
+          } else {
+            toast.error('No Twitter data available');
+          }
+        } else {
+          toast.error('No cached data found');
+        }
+      } catch (error) {
+        console.error('Failed to refresh Twitter data:', error);
+        toast.error('Failed to refresh Twitter data');
       }
-    } catch (error) {
-      console.error('Session sync error:', error);
-      toast.error('Session sync failed');
     }
-  }, [exportAndSyncSession]);
+  }, []);
 
-  const handleValidateSession = useCallback(async () => {
-    try {
-      const isValid = await validateSession();
-      if (isValid) {
-        toast.success('Session validated successfully!');
-      } else {
-        toast.error('Session validation failed');
-      }
-    } catch (error) {
-      console.error('Session validation error:', error);
-      toast.error('Session validation failed');
-    }
-  }, [validateSession]);
-
-  const handleIssueJwt = useCallback(async () => {
-    try {
-      const jwtResult = await issueJwtToken();
-      if (jwtResult) {
-        toast.success('JWT token issued successfully!');
-        console.log('JWT Token:', jwtResult.token);
-        console.log('Key ID:', jwtResult.keyId);
-      } else {
-        toast.error('Failed to issue JWT token');
-      }
-    } catch (error) {
-      console.error('JWT issuance error:', error);
-      toast.error('JWT token issuance failed');
-    }
-  }, [issueJwtToken]);
+  
+  // JWT issuance removed per simplified session strategy
 
   const truncateAddress = useCallback((address: string) => {
     if (!address) return '';
@@ -132,11 +189,17 @@ const UserAccountMenu = () => {
   }, []);
 
   const getUserInitials = useCallback(() => {
+    if (currentTwitterData?.displayName) {
+      return currentTwitterData.displayName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
+    }
+    if (currentTwitterData?.username) {
+      return currentTwitterData.username.slice(0, 2).toUpperCase();
+    }
     if (walletAddress) {
       return walletAddress.slice(2, 4).toUpperCase();
     }
     return 'U';
-  }, [walletAddress]);
+  }, [currentTwitterData, walletAddress]);
 
   const formatTimeAgo = useCallback((timestamp: string) => {
     if (!timestamp) return 'Never';
@@ -159,14 +222,14 @@ const UserAccountMenu = () => {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="flex items-center gap-2 p-2 bg-black/40 hover:bg-black/60 rounded-full">
           <Avatar className="w-8 h-8">
-            <AvatarImage src="" alt="User" />
-            <AvatarFallback className="bg-black/40 text-white text-xs font-bold">
+            <AvatarImage src={currentTwitterData?.profileImageUrl} alt="User" />
+            <AvatarFallback className="bg-blue-600 text-white text-xs font-bold">
               {getUserInitials()}
             </AvatarFallback>
           </Avatar>
           <div className="hidden lg:flex flex-col items-start">
             <span className="text-xs text-gray-300 font-mono">
-              {truncateAddress(walletAddress)}
+              {currentTwitterData?.displayName || 'User'}
             </span>
           </div>
           <ChevronDown className="w-4 h-4 text-gray-300" />
@@ -178,37 +241,35 @@ const UserAccountMenu = () => {
         <div className="p-4 border-b border-border-light">
           <div className="flex items-center gap-3">
             <Avatar className="w-12 h-12">
-              <AvatarImage src="" alt="User" />
-              <AvatarFallback className="bg-black/50 text-white font-bold">
+              <AvatarImage src={currentTwitterData?.profileImageUrl} alt="User" />
+              <AvatarFallback className="bg-blue-600 text-white text-sm font-bold">
                 {getUserInitials()}
               </AvatarFallback>
             </Avatar>
             <div>
-              <span className="text-sm font-medium text-white">{account.embedded.email || 'User'}</span>
+              <span className="text-sm font-medium text-white">{currentTwitterData?.displayName || 'User'}</span>
               <span className="text-xs text-green-400 flex items-center gap-1">
                 <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                Active
+                {currentTwitterData?.username ? `@${currentTwitterData?.username}` : 'User'}
               </span>
+              {!currentTwitterData && (
+                <span className="text-xs text-yellow-400">
+                  Twitter data loading...
+                </span>
+              )}
+              <button
+                onClick={handleRefreshTwitterData}
+                className="mt-1 p-1 hover:bg-white/10 rounded transition-colors"
+                title="Refresh Twitter data"
+              >
+                <RefreshCw className="w-3 h-3 text-gray-400" />
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Session Status */}
-        <div className="p-4 border-b border-border-light">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-gray-300">Backend Session</span>
-              <span className={`text-xs ${backendSession ? 'text-green-400' : 'text-red-400'}`}>
-                {backendSession ? 'Connected' : 'Disconnected'}
-              </span>
-            </div>
-            {backendSession && (
-              <div className="text-xs text-gray-500">
-                User ID: {backendSession.user?.id}
-              </div>
-            )}
-          </div>
-        </div>
+
+        
 
         {/* Real-time Wallet Balance & Account Details */}
         <div className="p-4 border-b border-border-light">
@@ -232,10 +293,10 @@ const UserAccountMenu = () => {
                 <span className="text-2xl font-bold text-white">
                   {isLoading ? '...' : walletData.balance}
                 </span>
-                <span className="text-sm text-gray-400">ETH</span>
+                <span className="text-sm text-gray-400">AVAX</span>
               </div>
               <div className="text-xs text-gray-500 mt-1">
-                ≈ ${isLoading ? '...' : walletData.balanceUSD} USD
+                ≈ ${isLoading ? '...' : walletData.balanceUSD} USDC
               </div>
               <div className="text-xs text-gray-600 mt-1">
                 Last updated: {lastUpdated ? lastUpdated.toLocaleTimeString() : 'Never'}
@@ -274,39 +335,13 @@ const UserAccountMenu = () => {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-300">Total Gas Used</span>
-                <span className="text-xs text-gray-400">{isLoading ? '...' : `${walletData.gasUsed} ETH`}</span>
+                <span className="text-xs text-gray-400">{isLoading ? '...' : `${walletData.gasUsed} AVAX`}</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Session Management Actions */}
-        <div className="p-2 border-b border-border-light">
-          <DropdownMenuItem 
-            onClick={handleSyncSession}
-            disabled={isSessionSyncing}
-            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
-          >
-            <Shield className="w-4 h-4" />
-            <span>{isSessionSyncing ? 'Syncing...' : 'Sync Session'}</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem 
-            onClick={handleValidateSession}
-            disabled={isSessionSyncing}
-            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
-          >
-            <RefreshCw className={`w-4 h-4 ${isSessionSyncing ? 'animate-spin' : ''}`} />
-            <span>Validate Session</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem 
-            onClick={handleIssueJwt}
-            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
-          >
-            <Key className="w-4 h-4" />
-            <span>Issue JWT Token</span>
-          </DropdownMenuItem>
-        </div>
-
+        
         {/* Quick Actions */}
         <div className="p-2">
           <DropdownMenuItem 

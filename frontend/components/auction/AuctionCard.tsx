@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ethers } from 'ethers';
+import { formatEther } from 'viem';
 import { MeetingAuctionService } from '@/lib/contract';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,13 +45,13 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
 
   const loadAuction = async () => {
     try {
-      const auctionData = await service.getAuction(auctionId);
+      const auctionData = await service.getAuction(BigInt(auctionId));
       setAuction(auctionData);
       
       // Get pending return for current user
       if (currentUser) {
-        const pending = await service.getPendingReturn(auctionId, currentUser);
-        setPendingReturn(ethers.utils.formatEther(pending));
+        const pending = await service.getPendingReturn(BigInt(auctionId), currentUser as `0x${string}`);
+        setPendingReturn(formatEther(pending as bigint));
       }
     } catch (error) {
       console.error('Error loading auction:', error);
@@ -71,7 +71,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     setLoading(true);
     try {
       // Direct contract call - user signs transaction
-      const tx = await service.placeBid(auctionId, bidAmount);
+      const tx = await service.placeBid(BigInt(auctionId), bidAmount);
       toast({
         title: "Bid placed successfully!",
         description: `Transaction: ${tx.transactionHash}`,
@@ -118,7 +118,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
   const withdrawBid = async () => {
     setLoading(true);
     try {
-      const tx = await service.withdrawBid(auctionId);
+      const tx = await service.withdrawBid(BigInt(auctionId));
       toast({
         title: "Withdrawal successful!",
         description: `Transaction: ${tx.transactionHash}`,
@@ -140,7 +140,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     setLoading(true);
     try {
       // Direct contract call - host signs transaction
-      const tx = await service.endAuction(auctionId);
+      const tx = await service.endAuction(BigInt(auctionId));
       toast({
         title: "Auction ended successfully!",
         description: `Transaction: ${tx.transactionHash}`,
@@ -173,8 +173,8 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
 
   // Use the auction's ended status from the contract
   const isActive = !auction.ended;
-  const currentBid = ethers.utils.formatEther(auction.highestBid);
-  const reservePrice = ethers.utils.formatEther(auction.reservePrice);
+  const currentBid = formatEther(auction.highestBid as bigint);
+  const reservePrice = formatEther(auction.reservePrice as bigint);
   const isHost = currentUser.toLowerCase() === auction.host.toLowerCase();
 
   return (
@@ -269,7 +269,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
           </Button>
         )}
 
-        {!isActive && auction.highestBidder !== ethers.constants.AddressZero && (
+        {!isActive && auction.highestBidder !== '0x0000000000000000000000000000000000000000' && (
           <div className="p-3 bg-green-50 rounded-lg">
             <p className="text-sm font-semibold text-green-800">
               Winner: {auction.highestBidder.slice(0, 6)}...{auction.highestBidder.slice(-4)}

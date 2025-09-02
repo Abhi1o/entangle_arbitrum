@@ -28,7 +28,7 @@ export const MeetingNFT: React.FC<MeetingNFTProps> = ({ tokenId, service, onBurn
   const loadNFTMetadata = async () => {
     try {
       setLoading(true);
-      const nftData = await service.getNFTMetadata(tokenId);
+      const nftData = await service.getNFTMetadata(BigInt(tokenId));
       setMetadata(nftData);
     } catch (error) {
       console.error('Error loading NFT metadata:', error);
@@ -46,7 +46,7 @@ export const MeetingNFT: React.FC<MeetingNFTProps> = ({ tokenId, service, onBurn
     setBurning(true);
     try {
       // Direct contract call - user signs transaction
-      const tx = await service.burnNFTForMeeting(tokenId);
+      const tx = await service.burnNFTForMeeting(BigInt(tokenId));
       toast({
         title: "NFT Burned Successfully!",
         description: `Meeting access granted. Transaction: ${tx.transactionHash}`,

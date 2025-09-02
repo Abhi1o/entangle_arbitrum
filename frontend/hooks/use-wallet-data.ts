@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAccount } from '@getpara/react-sdk';
+import { ethers } from 'ethers';
+import { avalancheRpcUrl } from '@/config';
 
 interface WalletData {
   balance: string;
@@ -75,31 +77,32 @@ export const useWalletData = () => {
 
     setIsLoading(true);
     try {
-      // Use Promise.all to fetch data in parallel
-      const [balanceResponse, txResponse, priceResponse] = await Promise.all([
-        fetch(`https://api.etherscan.io/api?module=account&action=balance&address=${walletAddress}&tag=latest&apikey=${process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY || 'demo'}`),
-        fetch(`https://api.etherscan.io/api?module=account&action=txlist&address=${walletAddress}&startblock=0&endblock=99999999&page=1&offset=1&sort=desc&apikey=${process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY || 'demo'}`),
-        fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd')
+      // Configure Avalanche C-Chain RPC (allows override via env)
+      const avaxRpcUrl =
+      process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL! ||
+        'https://api.avax.network/ext/bc/C/rpc';
+
+      const provider = new ethers.providers.JsonRpcProvider(avaxRpcUrl);
+
+      // Fetch balance (AVAX) and AVAX price (USD ~ USDC) in parallel
+      const [balanceBigNumber, priceResponse] = await Promise.all([
+        provider.getBalance(walletAddress),
+        fetch('https://api.coingecko.com/api/v3/simple/price?ids=avalanche-2&vs_currencies=usd')
       ]);
 
-      const [balanceData, txData, priceData] = await Promise.all([
-        balanceResponse.json(),
-        txResponse.json(),
-        priceResponse.json()
-      ]);
-      
-      const ethPrice = priceData.ethereum?.usd || 0;
-      const balanceWei = parseInt(balanceData.result || '0');
-      const balanceEth = balanceWei / Math.pow(10, 18);
-      const balanceUSD = (balanceEth * ethPrice).toFixed(2);
-      
+      const priceData = await priceResponse.json();
+
+      const avaxPriceUsd = priceData['avalanche-2']?.usd || 0;
+      const balanceAvax = parseFloat(ethers.utils.formatEther(balanceBigNumber));
+      const balanceUsdc = (balanceAvax * avaxPriceUsd).toFixed(2);
+
       const newWalletData = {
-        balance: balanceEth.toFixed(4),
-        balanceUSD,
-        transactionCount: parseInt(txData.result?.length || '0'),
-        lastTransaction: txData.result?.[0]?.timeStamp,
-        gasUsed: "0.000000", // Simplified for performance
-        totalValue: balanceUSD
+        balance: balanceAvax.toFixed(4),
+        balanceUSD: balanceUsdc, // USDC approximation via USD price
+        transactionCount: 0, // Not requested to fetch for AVAX; keeping simple
+        lastTransaction: undefined,
+        gasUsed: "0.000000",
+        totalValue: balanceUsdc
       };
 
       setWalletData(newWalletData);

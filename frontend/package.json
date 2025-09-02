@@ -22,7 +22,7 @@
     "@cosmjs/tendermint-rpc": "0.32.4",
     "@farcaster/mini-app-solana": "1.0.8",
     "@farcaster/miniapp-sdk": "0.1.9",
-    "@farcaster/miniapp-wagmi-connector": "1.0.0",
+    "@farcaster/miniapp-wagmi-connector": "^1.0.0",
     "@getpara/ethers-v6-integration": "2.0.0-alpha.51",
     "@getpara/graz": "2.0.0-alpha.14",
     "@getpara/react-sdk": "^2.0.0-alpha.51",
@@ -90,7 +90,7 @@
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^1.0.0",
     "viem": "2.36.0",
-    "wagmi": "2.16.8",
+    "wagmi": "^2.16.8",
     "zod": "^3.24.1"
   },
   "devDependencies": {
@@ -98,8 +98,10 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "9.34.0",
+    "eslint-config-next": "15.5.2",
     "postcss": "^8",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5"
+    "typescript": "^5.9.2"
   }
 }

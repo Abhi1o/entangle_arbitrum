@@ -1,15 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
-import { SessionManager } from "@/components/auth";
 import Container from "@/components/layout/container";
 import { OptimizedImage } from "@/components/shared/OptimizedImage";
+import { UserMetadataFetcher } from "@/components/auth";
+
 
 const Hero = () => {
   const { isLoggedIn } = useAuth();
 
   return (
-    <section className="w-full relative min-h-screen bg-gradient-to-br from-gray-900 to-gray-800">
+    <section className="w-full relative min-h-screen ">
       {/* Background image with proper fallback */}
       <div 
         className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-20"
@@ -52,10 +53,7 @@ const Hero = () => {
                     Go to app
                   </Link>
                   
-                  {/* Session Management for logged-in users */}
-                  <div className="mt-4">
-                    <SessionManager showDetails={true} />
-                  </div>
+                  
                 </div>
               ) : (
                 <Link
@@ -89,6 +87,11 @@ const Hero = () => {
             />
           </div>
         </div>
+        <div className="mt-4">{/* UserMetadataFetcher runs in background to cache user data */}
+                  <UserMetadataFetcher />
+                  {/* Temporary debug component */}
+                
+                  </div>
       </Container>
     </section>
   );

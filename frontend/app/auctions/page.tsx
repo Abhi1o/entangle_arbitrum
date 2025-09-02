@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MeetingAuctionService, ParaWalletNotConnectedError } from '@/lib/contract';
+import { MeetingAuctionService, ParaWalletError } from '@/lib/contract';
 import { AuctionList } from '@/components/auction/AuctionList';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -43,7 +43,7 @@ export default function AuctionsPage() {
           setError('Please login with Para wallet to access auctions');
         }
       } catch (err) {
-        if (err instanceof ParaWalletNotConnectedError) {
+        if (err instanceof ParaWalletError) {
           const newService = new MeetingAuctionService('FUJI');
           setService(newService);
           setIsInitialized(false);
@@ -92,7 +92,7 @@ export default function AuctionsPage() {
         });
       }
     } catch (err) {
-      if (err instanceof ParaWalletNotConnectedError) {
+      if (err instanceof ParaWalletError) {
         setShowParaModal(true);
       } else {
         setError('Failed to initialize contract service');

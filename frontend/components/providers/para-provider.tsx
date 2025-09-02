@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ParaProvider } from "@getpara/react-sdk";
 import "@getpara/react-sdk/styles.css";
 import { ClientOnly } from "./hydration-safe";
+import { Environment } from "@getpara/react-sdk";
+import { paraApiKey } from "@/config";
+
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,6 +33,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ParaProvider
           paraClientConfig={{
             apiKey: process.env.NEXT_PUBLIC_PARA_API_KEY!, // Your API key
+            env: Environment.DEVELOPMENT,
           }}
           config={{
             appName: "Entangle",
@@ -38,6 +42,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
             // Enable Twitter OAuth
             logo: "/assets/logos/hero_logo.svg",
             oAuthMethods: ["TWITTER"],
+            // Hide wallet connections to show only Twitter OAuth
+            hideWallets: true,
             // Enable on-ramp in test mode (set to false for production)
             onRampTestMode: true,
             disableEmailLogin: true,
@@ -55,6 +61,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
             recoverySecretStepEnabled: true,
             twoFactorAuthEnabled: false,
           }}
+          externalWalletConfig={{
+            wallets: [], // Empty array = no external wallets
+          }}  
         >
           {children}
         </ParaProvider>
