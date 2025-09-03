@@ -292,9 +292,19 @@ export class ViemAuctionService {
           console.log('🔑 Using wallet ID:', walletId);
 
           // Try to sign with Para wallet
+          console.log('📝 Signing transaction with Para wallet...');
           const result = await this.signTransactionHook.signTransactionAsync({
             walletId: walletId,
-            rlpEncodedTxBase64: Buffer.from(JSON.stringify(tx)).toString('base64')
+            transaction: {
+              nonce: `0x${tx.nonce.toString(16)}`,
+              gasPrice: `0x${tx.gasPrice.toString(16)}`,
+              gasLimit: `0x${tx.gasLimit.toString(16)}`,
+              to: tx.to,
+              value: `0x${tx.value.toString(16)}`,
+              data: tx.data,
+              chainId: tx.chainId,
+              chain: config.chain
+            }
           });
 
           if (result?.signature) {

@@ -31,10 +31,15 @@ const TrendingCard = ({
             src={profileImage}
             alt={`${name}'s profile`}
             className="w-full h-full object-cover"
+            onError={(e) => {
+              // Fallback to default image if external image fails
+              const target = e.target as HTMLImageElement;
+              target.src = "/assets/home-page/person.png";
+            }}
           />
         </div>
         <div className="font-[400] text-text-med">
-          <p className="text-sm md:text-bodys">{name}</p>
+          <p className="text-lg md:text-body">{name}</p>
           <p className="text-xs md:text-bodyxs">@{username}</p>
         </div>
       </div>

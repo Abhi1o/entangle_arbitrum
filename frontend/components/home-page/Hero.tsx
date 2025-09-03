@@ -1,9 +1,9 @@
+'use client';
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import Container from "@/components/layout/container";
 import { OptimizedImage } from "@/components/shared/OptimizedImage";
-import { UserMetadataFetcher } from "@/components/auth";
 
 
 const Hero = () => {
@@ -87,11 +87,7 @@ const Hero = () => {
             />
           </div>
         </div>
-        <div className="mt-4">{/* UserMetadataFetcher runs in background to cache user data */}
-                  <UserMetadataFetcher />
-                  {/* Temporary debug component */}
-                
-                  </div>
+        
       </Container>
     </section>
   );

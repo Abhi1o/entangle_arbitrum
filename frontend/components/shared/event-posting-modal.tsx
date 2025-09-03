@@ -14,6 +14,7 @@ import { useAccount, useSignTransaction } from "@getpara/react-sdk";
 import { useCachedUserMetadata } from "@/components/auth";
 import { toast } from "sonner";
 import { ethers } from "ethers";
+import { motion, AnimatePresence } from "framer-motion";
 
 type ModalStep =
 	| "invite-code"
@@ -50,6 +51,7 @@ export default function EventPostingModal({
 	const { twitterData } = useCachedUserMetadata();
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
+	const [showConnectionStatus, setShowConnectionStatus] = useState(true);
 	
 	const [currentStep, setCurrentStep] = useState<ModalStep>("create-event");
 	const [stepNumber, setStepNumber] = useState(1);
@@ -103,6 +105,17 @@ export default function EventPostingModal({
 		}
 	}, [twitterData?.displayName, eventData.sellerName]);
 
+	// Hide connection status after 2 seconds
+	useEffect(() => {
+		if (account.isConnected && isContractInitialized) {
+			const timer = setTimeout(() => {
+				setShowConnectionStatus(false);
+			}, 2000);
+			
+			return () => clearTimeout(timer);
+		}
+	}, [account.isConnected, isContractInitialized]);
+
 	const handleOpenModal = () => {
 		setCurrentStep("create-event");
 		setStepNumber(1);
@@ -112,6 +125,7 @@ export default function EventPostingModal({
 		onClose();
 		setCurrentStep("create-event");
 		setStepNumber(1);
+		setShowConnectionStatus(true);
 		setEventData({
 			inviteCode: "",
 			eventName: "",
@@ -296,6 +310,7 @@ export default function EventPostingModal({
 	const handleStartOver = () => {
 		setCurrentStep("create-event");
 		setStepNumber(1);
+		setShowConnectionStatus(true);
 		setEventData({
 			inviteCode: "",
 			eventName: "",
@@ -498,31 +513,39 @@ export default function EventPostingModal({
 
 						{/* Authentication Status */}
 						{!account.isConnected && (
-							<div className="bg-red-900/20 border border-red-500/30 rounded-lg p-4">
+							<div className="bg-red-900/20 border border-red-500/30 rounded-2xl p-4">
 								<p className="text-red-400 text-sm">
-									⚠️ Please connect your wallet to create an auction
+									Please connect your wallet to create an auction
 								</p>
 							</div>
 						)}
 
 						{account.isConnected && !isContractInitialized && (
-							<div className="bg-yellow-900/20 border border-yellow-500/30 rounded-lg p-4">
+							<div className="bg-yellow-900/20 border border-yellow-500/30 rounded-2xl p-4">
 								<p className="text-yellow-400 text-sm">
-									🔄 Connecting to blockchain...
+									Connecting to blockchain...
 								</p>
 							</div>
 						)}
 
-						{account.isConnected && isContractInitialized && (
-							<div className="bg-green-900/20 border border-green-500/30 rounded-lg p-4">
-								<p className="text-green-400 text-sm">
-									✅ Connected to Avalanche Fuji Testnet
-								</p>
-								<p className="text-green-400/70 text-xs mt-1">
-									Wallet: {account.embedded.wallets?.[0]?.address?.slice(0, 6)}...{account.embedded.wallets?.[0]?.address?.slice(-4)}
-								</p>
-							</div>
-						)}
+						<AnimatePresence>
+							{account.isConnected && isContractInitialized && showConnectionStatus && (
+								<motion.div 
+									initial={{ opacity: 0, y: 20 }}
+									animate={{ opacity: 1, y: 0 }}
+									exit={{ opacity: 0, y: -20 }}
+									transition={{ duration: 0.5, ease: "easeOut" }}
+									className="bg-green-900/20 border border-green-500/30 rounded-2xl p-4"
+								>
+									<p className="text-green-400 text-sm">
+										Connected to Avalanche Fuji Testnet
+									</p>
+									<p className="text-green-400/70 text-xs mt-1">
+										Wallet: {account.embedded.wallets?.[0]?.address?.slice(0, 6)}...{account.embedded.wallets?.[0]?.address?.slice(-4)}
+									</p>
+								</motion.div>
+							)}
+						</AnimatePresence>
 
 						<div className="space-y-3 md:space-y-4">
 							<FormInput
@@ -716,7 +739,7 @@ export default function EventPostingModal({
 						</div>
 
 						<TrendingCard
-							profileImage={twitterData?.profileImageUrl || "/images/avatar.png"}
+							profileImage={twitterData?.profileImageUrl || "/assets/home-page/person.png"}
 							name={twitterData?.displayName || "User"}
 							username={twitterData?.username || "username"}
 							eventTitle={eventData.eventName || "NFT Collection"}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAccount } from '@getpara/react-sdk';
+import { ParaTransactionTest } from './ParaTransactionTest';
 
 export function ParaWalletDebug() {
   const accountData = useAccount();
@@ -234,8 +235,13 @@ export function ParaWalletDebug() {
           </div>
         </div>
 
+        {/* Para Transaction Test */}
+        <div className="mt-6 col-span-full">
+          <ParaTransactionTest />
+        </div>
+
         {/* Raw Debug Info */}
-        <div className="mt-6">
+        <div className="mt-6 col-span-full">
           <h3 className="font-bold mb-2">Raw Debug Info</h3>
           <pre className="bg-gray-800 p-4 rounded text-xs overflow-auto max-h-40">
             {JSON.stringify(debugInfo, null, 2)}

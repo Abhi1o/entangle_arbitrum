@@ -11,7 +11,7 @@ const nextConfig = {
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 60,
     // Add domains for external images if needed
-    domains: [],
+    domains: ['pbs.twimg.com', 'abs.twimg.com', 'pbs.twimg.com'],
     // Configure for Vercel deployment
     loader: 'default',
     path: '/_next/image',
@@ -19,25 +19,37 @@ const nextConfig = {
   
   transpilePackages: [
     "@getpara/react-sdk",
-    "@getpara/react-components", 
     "@getpara/web-sdk",
-    "@getpara/core-sdk"
+    "@getpara/core-sdk",
+    "@getpara/react-components"
   ],
   
-  webpack: (config, { isServer }) => {
+  webpack: (config, { isServer, webpack }) => {
     // Fix for Para SDK Stencil components
     config.externals = config.externals || [];
     config.externals.push('pino-pretty', 'lokijs', 'encoding');
     
-    // Add fallbacks for browser
+    // Add fallbacks for browser (Para SDK requirements)
     if (!isServer) {
       config.resolve.fallback = {
         ...config.resolve.fallback,
         fs: false,
         net: false,
         tls: false,
-        crypto: false,
+        crypto: 'crypto-browserify',
+        stream: 'stream-browserify',
+        buffer: 'buffer',
+        process: 'process/browser',
+        util: 'util',
       };
+      
+      // Provide global polyfills for Para SDK
+      config.plugins.push(
+        new webpack.ProvidePlugin({
+          Buffer: ['buffer', 'Buffer'],
+          process: 'process/browser',
+        })
+      );
     }
     
     // Handle ES modules

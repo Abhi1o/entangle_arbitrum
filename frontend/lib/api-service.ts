@@ -94,7 +94,7 @@ export class ApiService {
     baseUrl: string = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
     getAuthToken: () => string | null = () => {
       if (typeof window !== 'undefined') {
-        return localStorage.getItem('authToken');
+        return localStorage.getItem('auth_token');
       }
       return null;
     },
@@ -115,11 +115,36 @@ export class ApiService {
     const url = `${this.baseUrl}${endpoint}`;
     const token = this.getAuthToken();
 
+    // Add debugging for token-related requests
+    if (endpoint === '/api/auth/verify') {
+      console.log('🔍 API Service: Making verify request...');
+      console.log('🔑 Token retrieved:', token ? 'Token found' : 'No token');
+      if (token) {
+        console.log('🔑 Token length:', token.length);
+        console.log('🔑 Token preview:', token.substring(0, 20) + '...');
+      } else {
+        console.log('⚠️ API Service: No token found in localStorage for verify request');
+        // Let's also check what's actually in localStorage
+        if (typeof window !== 'undefined') {
+          const allKeys = Object.keys(localStorage);
+          console.log('🔍 All localStorage keys:', allKeys);
+          const authToken = localStorage.getItem('auth_token');
+          console.log('🔍 Direct localStorage check for auth_token:', authToken ? 'Found' : 'Not found');
+        }
+      }
+    }
+
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       ...(token && { 'Authorization': `Bearer ${token}` }),
       ...options.headers
     };
+
+    // Add debugging for token-related requests
+    if (endpoint === '/api/auth/verify') {
+      console.log('🔍 API Service: Final headers for verify request:', headers);
+      console.log('🔍 API Service: Authorization header present:', !!(headers as any).Authorization);
+    }
 
     try {
       const response = await fetch(url, {
@@ -330,6 +355,7 @@ export class ApiService {
       }
 
       const response = await this.verifyToken();
+      console.log('response', response);
       return {
         isAuthenticated: response.success,
         hasWallet: response.user?.hasWallet || false,

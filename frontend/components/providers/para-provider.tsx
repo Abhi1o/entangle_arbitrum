@@ -100,7 +100,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             paraModalConfig={{
               // Enable Twitter OAuth
               logo: "/assets/logos/hero_logo.svg",
-              oAuthMethods: ["TWITTER","GOOGLE"],
+              oAuthMethods: ["TWITTER"],
               // Hide wallet connections to show only Twitter OAuth
               hideWallets: true,
               // Enable on-ramp in test mode (set to false for production)

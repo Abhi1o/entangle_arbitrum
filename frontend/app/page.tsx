@@ -4,11 +4,13 @@ import Image from "next/image"
 import Link from "next/link"
 import { useAuth } from "@/hooks/use-auth";
 import { ClientOnly } from "@/components/auth/ClientOnly";
+import React from "react";
+import Footer from "@/components/layout/footer";
+
 
 import Hero from "@/components/home-page/Hero"
 import MMSection from "@/components/home-page/mm-section"
 import Trending from "@/components/home-page/trending"
-import Footer from "@/components/layout/footer"
 
 export default function Home() {
   const { isLoggedIn, isHydrated } = useAuth();
@@ -47,7 +49,7 @@ export default function Home() {
           </div>
 
           <div className="mb-6 sm:mb-8">
-            <p className="text-bodyl text-gray-400">
+            <p className="text-bodyl text-text-med">
               Write a 3 step way to do it:
               <br />
               <br />
@@ -101,8 +103,6 @@ export default function Home() {
           </p>
         </div>
       </ClientOnly>
-
-      {/* Footer */}
       <Footer />
     </main>
   )

@@ -376,13 +376,14 @@ export class MeetingAuctionService {
 
           // Create transaction object for Para wallet
           const txObject = {
-            nonce: nonce.toString(),
-            gasPrice: gasPrice.toString(),
-            gasLimit: gasLimit.toString(),
+            nonce: `0x${nonce.toString(16)}`,
+            gasPrice: `0x${gasPrice.toString(16)}`,
+            gasLimit: `0x${gasLimit.toString(16)}`,
             to: transaction.to!,
-            value: (transaction.value || BigInt(0)).toString(),
+            value: `0x${(transaction.value || BigInt(0)).toString(16)}`,
             data: transaction.data || '0x',
-            chainId: config.chain.id
+            chainId: config.chain.id,
+            chain: config.chain
           };
 
           console.log('📋 Transaction object for Para wallet:', txObject);
@@ -396,17 +397,27 @@ export class MeetingAuctionService {
           console.log('🔑 Using wallet ID:', walletId);
 
           // Try to sign with Para wallet
+          console.log('📝 Signing transaction with Para wallet...');
           const result = await this.signTransactionHook.signTransactionAsync({
             walletId: walletId,
-            rlpEncodedTxBase64: Buffer.from(JSON.stringify(txObject)).toString('base64')
+            transaction: txObject // Pass transaction object directly
           });
 
-          if (result?.signature) {
-            console.log('✅ Transaction signed with Para wallet');
+          if (result?.transactionHash) {
+            console.log('✅ Transaction sent with Para wallet:', result.transactionHash);
+            
+            // Wait for confirmation
+            const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+              hash: result.transactionHash as `0x${string}` 
+            });
+            console.log('🎉 Transaction confirmed:', receipt.transactionHash);
+            return receipt;
+          } else if (result?.signature) {
+            console.log('✅ Transaction signed with Para wallet, sending...');
             
             // Send signed transaction
             const hash = await this.publicClient!.sendRawTransaction({
-              serializedTransaction: result.signature
+              serializedTransaction: result.signature as `0x${string}`
             });
 
             // Wait for confirmation
@@ -414,7 +425,7 @@ export class MeetingAuctionService {
             console.log('🎉 Transaction confirmed:', receipt.transactionHash);
             return receipt;
           } else {
-            throw new ParaWalletError('Failed to get signature from Para wallet');
+            throw new ParaWalletError('Failed to get signature or transaction hash from Para wallet');
           }
         } catch (error) {
           console.error('❌ Para useSignTransaction failed:', error);
@@ -809,6 +820,29 @@ export class MeetingAuctionService {
       return auction;
     } catch (error) {
       console.error('❌ Failed to get auction:', error);
+      
+      // Handle specific contract errors gracefully
+      if (error instanceof Error) {
+        const errorMessage = error.message;
+        
+        // Check for specific error types
+        if (errorMessage.includes('Bytes value') && errorMessage.includes('is not a valid boolean')) {
+          console.warn(`⚠️ Auction ${auctionId} has corrupted boolean data - skipping`);
+          return null; // Return null instead of throwing
+        }
+        
+        if (errorMessage.includes('Position') && errorMessage.includes('is out of bounds')) {
+          console.warn(`⚠️ Auction ${auctionId} has corrupted data structure - skipping`);
+          return null; // Return null instead of throwing
+        }
+        
+        if (errorMessage.includes('execution reverted')) {
+          console.warn(`⚠️ Auction ${auctionId} execution reverted - skipping`);
+          return null; // Return null instead of throwing
+        }
+      }
+      
+      // For other errors, still throw to maintain existing behavior
       throw error;
     }
   }
@@ -829,6 +863,193 @@ export class MeetingAuctionService {
     } catch (error) {
       console.error('❌ Failed to get active auctions:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Get auction data safely with error handling and fallback values
+   */
+  async getAuctionSafe(auctionId: bigint) {
+    try {
+      const auction = await this.getAuction(auctionId);
+      if (!auction) {
+        // Return a safe fallback auction object
+        return {
+          id: auctionId,
+          host: '0x0000000000000000000000000000000000000000' as Address,
+          startBlock: BigInt(0),
+          endBlock: BigInt(0),
+          reservePrice: BigInt(0),
+          highestBid: BigInt(0),
+          highestBidder: '0x0000000000000000000000000000000000000000' as Address,
+          meetingMetadataIPFS: '',
+          hostTwitterId: '',
+          ended: true, // Mark as ended to prevent interaction
+          meetingScheduled: false,
+          duration: BigInt(0),
+          nftTokenId: BigInt(0)
+        };
+      }
+      return auction;
+    } catch (error) {
+      console.error(`❌ Failed to get auction ${auctionId} safely:`, error);
+      // Return fallback auction object
+      return {
+        id: auctionId,
+        host: '0x0000000000000000000000000000000000000000' as Address,
+        startBlock: BigInt(0),
+        endBlock: BigInt(0),
+        reservePrice: BigInt(0),
+        highestBid: BigInt(0),
+        highestBidder: '0x0000000000000000000000000000000000000000' as Address,
+        meetingMetadataIPFS: '',
+        hostTwitterId: '',
+        ended: true, // Mark as ended to prevent interaction
+        meetingScheduled: false,
+        duration: BigInt(0),
+        nftTokenId: BigInt(0)
+      };
+    }
+  }
+
+  /**
+   * Get multiple auctions safely, filtering out corrupted ones
+   */
+  async getAuctionsSafe(auctionIds: bigint[]): Promise<any[]> {
+    const safeAuctions: any[] = [];
+    
+    for (const auctionId of auctionIds) {
+      try {
+        const auction = await this.getAuction(auctionId);
+        if (auction && this.isValidAuction(auction)) {
+          safeAuctions.push(auction);
+        } else {
+          console.warn(`⚠️ Skipping corrupted auction ${auctionId}`);
+        }
+      } catch (error) {
+        console.warn(`⚠️ Skipping auction ${auctionId} due to error:`, error);
+      }
+    }
+    
+    return safeAuctions;
+  }
+
+  /**
+   * Get all auctions (both active and ended) safely
+   */
+  async getAllAuctionsSafe(): Promise<any[]> {
+    try {
+      const counter = await this.getAuctionCounter();
+      if (!counter || counter === BigInt(0)) {
+        return [];
+      }
+
+      const allAuctions: any[] = [];
+      
+      // Get all auctions from 1 to counter
+      for (let i = BigInt(1); i <= counter; i++) {
+        try {
+          const auction = await this.getAuction(i);
+          if (auction && this.isValidAuction(auction)) {
+            allAuctions.push(auction);
+          } else {
+            console.warn(`⚠️ Skipping corrupted auction ${i}`);
+          }
+        } catch (error) {
+          console.warn(`⚠️ Skipping auction ${i} due to error:`, error);
+        }
+      }
+      
+      return allAuctions;
+    } catch (error) {
+      console.error('❌ Failed to get all auctions:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get active auctions safely (not ended and not expired)
+   */
+  async getActiveAuctionsSafe(): Promise<any[]> {
+    try {
+      const allAuctions = await this.getAllAuctionsSafe();
+      
+      // Filter for active auctions (not ended and not expired)
+      const activeAuctions = allAuctions.filter(auction => {
+        if (!auction || !auction.ended || !auction.endBlock) {
+          return false;
+        }
+        
+        // Check if auction is still active (not ended and not expired)
+        return !auction.ended && auction.endBlock > BigInt(0);
+      });
+      
+      return activeAuctions;
+    } catch (error) {
+      console.error('❌ Failed to get active auctions safely:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Validate auction data structure
+   */
+  private isValidAuction(auction: any): boolean {
+    try {
+      // Check if auction has required properties
+      if (!auction || typeof auction !== 'object') {
+        return false;
+      }
+
+      // Check required fields
+      const requiredFields = [
+        'id', 'host', 'startBlock', 'endBlock', 'reservePrice',
+        'highestBid', 'highestBidder', 'meetingMetadataIPFS',
+        'hostTwitterId', 'ended', 'meetingScheduled', 'duration', 'nftTokenId'
+      ];
+
+      for (const field of requiredFields) {
+        if (!(field in auction)) {
+          console.warn(`⚠️ Auction missing required field: ${field}`);
+          return false;
+        }
+      }
+
+      // Validate boolean fields
+      if (typeof auction.ended !== 'boolean') {
+        console.warn(`⚠️ Auction ${auction.id} has invalid 'ended' field:`, auction.ended);
+        return false;
+      }
+
+      if (typeof auction.meetingScheduled !== 'boolean') {
+        console.warn(`⚠️ Auction ${auction.id} has invalid 'meetingScheduled' field:`, auction.meetingScheduled);
+        return false;
+      }
+
+      // Validate address fields
+      if (typeof auction.host !== 'string' || !auction.host.startsWith('0x')) {
+        console.warn(`⚠️ Auction ${auction.id} has invalid 'host' field:`, auction.host);
+        return false;
+      }
+
+      if (typeof auction.highestBidder !== 'string' || !auction.highestBidder.startsWith('0x')) {
+        console.warn(`⚠️ Auction ${auction.id} has invalid 'highestBidder' field:`, auction.highestBidder);
+        return false;
+      }
+
+      // Validate bigint fields
+      const bigintFields = ['startBlock', 'endBlock', 'reservePrice', 'highestBid', 'duration', 'nftTokenId'];
+      for (const field of bigintFields) {
+        if (typeof auction[field] !== 'bigint') {
+          console.warn(`⚠️ Auction ${auction.id} has invalid '${field}' field:`, auction[field]);
+          return false;
+        }
+      }
+
+      return true;
+    } catch (error) {
+      console.error(`❌ Error validating auction:`, error);
+      return false;
     }
   }
 

@@ -51,12 +51,15 @@ class SessionManager {
       const basicAuthResult = await this.basicAuthentication(paraClient);
       
       if (basicAuthResult?.success && basicAuthResult.token) {
+        console.log('🎯 SessionManager: Basic auth successful, storing token...');
         this.setAuthToken(basicAuthResult.token);
         
         // Verify token was stored
         const storedToken = this.getAuthToken();
         if (!storedToken) {
-          // Token storage failed
+          console.error('❌ Token storage verification failed - no token retrieved after storage');
+        } else {
+          console.log('✅ Token storage verification successful - token retrieved:', storedToken.substring(0, 20) + '...');
         }
         
         return basicAuthResult;
@@ -71,7 +74,9 @@ class SessionManager {
         // Verify token was stored
         const storedToken = this.getAuthToken();
         if (!storedToken) {
-          // Token storage failed
+          console.error('❌ Token storage verification failed - no token retrieved after storage');
+        } else {
+          console.log('✅ Token storage verification successful - token retrieved:', storedToken.substring(0, 20) + '...');
         }
         
         return sessionResult;
@@ -201,12 +206,16 @@ class SessionManager {
     user?: any;
   }> {
     try {
+      console.log('🔍 SessionManager: Starting authentication verification...');
       const token = this.getAuthToken();
       if (!token) {
+        console.log('⚠️ SessionManager: No token found, returning unauthenticated');
         return { isAuthenticated: false, hasWallet: false };
       }
 
+      console.log('🔍 SessionManager: Token found, calling API to verify...');
       const response = await apiService.verifyToken();
+      console.log('✅ SessionManager: API verification response:', response);
       
       return {
         isAuthenticated: response.success,
@@ -214,6 +223,7 @@ class SessionManager {
         user: response.user
       };
     } catch (error) {
+      console.error('❌ SessionManager: Authentication verification failed:', error);
       return { isAuthenticated: false, hasWallet: false };
     }
   }
@@ -243,18 +253,22 @@ class SessionManager {
   setAuthToken(token: string): void {
     try {
       if (!token || typeof token !== 'string') {
+        console.log('⚠️ Invalid token provided to setAuthToken');
         return;
       }
       
+      console.log('🔐 Storing auth token in localStorage...');
       localStorage.setItem(this.TOKEN_KEY, token);
       
       // Verify the token was stored correctly
       const storedToken = localStorage.getItem(this.TOKEN_KEY);
       if (storedToken !== token) {
-        // Token storage verification failed
+        console.error('❌ Token storage verification failed');
+      } else {
+        console.log('✅ Auth token stored successfully in localStorage');
       }
     } catch (error) {
-      // Silent error handling
+      console.error('❌ Error storing auth token:', error);
     }
   }
 
@@ -264,8 +278,14 @@ class SessionManager {
   getAuthToken(): string | null {
     try {
       const token = localStorage.getItem(this.TOKEN_KEY);
+      if (token) {
+        console.log('🔑 Retrieved auth token from localStorage');
+      } else {
+        console.log('⚠️ No auth token found in localStorage');
+      }
       return token;
     } catch (error) {
+      console.error('❌ Error retrieving auth token:', error);
       return null;
     }
   }
