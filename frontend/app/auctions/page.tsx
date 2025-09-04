@@ -26,7 +26,7 @@ export default function AuctionsPage() {
         
         // Only initialize if user is logged in and has account data
         if (isLoggedIn && account.isConnected && account.embedded?.wallets && account.embedded.wallets.length > 0) {
-          const initialized = await newService.initialize(account);
+          const initialized = await newService.initializeReadOnly();
           setService(newService);
           setIsInitialized(initialized);
           setError(null);
@@ -81,7 +81,7 @@ export default function AuctionsPage() {
     if (!service) return;
     
     try {
-      const initialized = await service.initialize(account);
+      const initialized = await service.initializeReadOnly();
       setIsInitialized(initialized);
       setError(null);
       

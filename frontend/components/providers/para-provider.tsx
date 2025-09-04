@@ -101,8 +101,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
               // Enable Twitter OAuth
               logo: "/assets/logos/hero_logo.svg",
               oAuthMethods: ["TWITTER"],
-              // Hide wallet connections to show only Twitter OAuth
-              hideWallets: true,
+              // Enable wallet injection for transaction signing
+              hideWallets: false,
               // Enable on-ramp in test mode (set to false for production)
               onRampTestMode: true,
               disableEmailLogin: true,
@@ -120,9 +120,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               recoverySecretStepEnabled: true,
               twoFactorAuthEnabled: false,
             }}
-            externalWalletConfig={{
-              wallets: [], // Empty array = no external wallets
-            }}  
+            // Remove externalWalletConfig to allow Para to inject its own wallet  
           >
             {children}
           </ParaProvider>

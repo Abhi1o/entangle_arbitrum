@@ -159,7 +159,7 @@ curl -X GET http://localhost:5009/api/auth/verify \
 ```typescript
 // hooks/use-auth.tsx
 const verifyToken = useCallback(async (): Promise<boolean> => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('auth_token');
   if (!token) return false;
   
   try {
@@ -352,7 +352,7 @@ curl -X GET http://localhost:5009/api/auctions/user \
 ```typescript
 // hooks/use-auctions.ts
 const fetchUserAuctions = useCallback(async () => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('auth_token');
   if (!token) return [];
   
   try {
@@ -404,7 +404,7 @@ curl -X GET http://localhost:5009/api/meetings/my-meetings \
 ```typescript
 // components/meeting/MyMeetings.tsx
 const fetchMyMeetings = useCallback(async () => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('auth_token');
   if (!token) return [];
   
   try {
@@ -451,7 +451,7 @@ curl -X GET http://localhost:5009/api/meetings/my-auction-nfts \
 ```typescript
 // components/meeting/MyAuctionNFTs.tsx
 const fetchMyAuctionNFTs = useCallback(async () => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('auth_token');
   if (!token) return [];
   
   try {
@@ -503,7 +503,7 @@ curl -X POST http://localhost:5009/api/meetings/access-winner-meeting \
 ```typescript
 // components/meeting/WinnerMeetingAccess.tsx
 const verifyWinnerAccess = useCallback(async (auctionId: string, nftTokenId: string) => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('auth_token');
   if (!token) return null;
   
   try {
@@ -559,7 +559,7 @@ curl -X POST http://localhost:5009/api/meetings/burn-nft-access \
 ```typescript
 // components/meeting/WinnerMeetingAccess.tsx
 const burnNFTAndAccess = useCallback(async (auctionId: string, nftTokenId: string, transactionHash: string) => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('auth_token');
   if (!token) return null;
   
   try {
@@ -899,7 +899,7 @@ class ApiService {
 
 export const apiService = new ApiService(
   process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
-  () => localStorage.getItem('authToken')
+  () => localStorage.getItem('auth_token')
 );
 ```
 

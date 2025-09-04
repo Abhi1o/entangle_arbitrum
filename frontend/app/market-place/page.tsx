@@ -56,27 +56,43 @@ const MarketPlace = () => {
 
   useEffect(() => {
     fetchAllAuctions();
-  }, [isLoggedIn, account.isConnected]);
+  }, [isLoggedIn]);
 
   const fetchAllAuctions = async () => {
     try {
       setLoading(true);
       setError(null);
       
-      // Check if user is logged in with Para wallet
-      if (!isLoggedIn || !account.isConnected || !account.embedded?.wallets?.length) {
-        // For public data, we can still try to initialize without authentication
-        // This will show placeholder data or handle gracefully
+      console.log('🌐 Initializing MeetingAuctionService for market-place...');
+      const service = new MeetingAuctionService('FUJI');
+      await service.initializeReadOnly();
+
+      console.log('✅ MeetingAuctionService initialized in read-only mode for market-place.');
+      console.log('🌐 Attempting to fetch all auctions from the blockchain...');
+
+      // First, let's check the auction counter
+      const auctionCounter = await service.getAuctionCounter();
+      console.log('📊 Auction counter from blockchain:', auctionCounter?.toString() || '0');
+
+      // Get active auctions safely (using the working getActiveAuctions function)
+      const allAuctions = await service.getActiveAuctionsSafe();
+      console.log('📋 Active auctions fetched from blockchain:', allAuctions.length);
+      
+      if (allAuctions.length === 0) {
+        // Check if there are any auctions on the blockchain at all
+        const auctionCounter = await service.getAuctionCounter();
+        if (auctionCounter && typeof auctionCounter === 'bigint' && auctionCounter > BigInt(0)) {
+          setError(`Found ${auctionCounter.toString()} auctions on the blockchain, but no active auctions are currently available. All auctions may have ended or there may be a data issue. Please try creating a new auction.`);
+          console.warn('⚠️ No active auctions found, all may have ended or have data issues.');
+        } else {
+          setError('No auctions found on the blockchain. Be the first to create one!');
+          console.log('ℹ️ No auctions exist on the blockchain yet.');
+        }
         setAuctions([]);
-        setError('.');
         return;
       }
 
-      const service = new MeetingAuctionService('FUJI');
-      await service.initialize(account);
-
-      // Get all auctions safely (both active and ended)
-      const allAuctions = await service.getAllAuctionsSafe();
+      console.log(`✅ Successfully fetched ${allAuctions.length} valid auctions from the blockchain.`);
       
       // Transform contract data to frontend format
       const validAuctions: AuctionData[] = allAuctions
@@ -104,12 +120,15 @@ const MarketPlace = () => {
         }));
 
       setAuctions(validAuctions);
+      console.log(`✅ Successfully processed ${validAuctions.length} auctions for display.`);
     } catch (err) {
-      console.error('Error fetching auctions:', err);
+      console.error('❌ Error fetching auctions:', err);
       if (err instanceof ParaWalletError) {
-        setError('.');
+        setError('Blockchain connection or Para wallet issue. Please ensure your wallet is configured and try again.');
+      } else if (err instanceof Error) {
+        setError(`Failed to load auctions: ${err.message}. Please try again.`);
       } else {
-        setError('Failed to load auctions');
+        setError('Failed to load auctions due to an unknown error.');
       }
     } finally {
       setLoading(false);
@@ -188,9 +207,25 @@ const MarketPlace = () => {
                 <p className="text-black-400 mb-4">{error}</p>
                 {error.includes('Login') && (
                   <p className="text-black text-sm">
-                    .
+                    Please connect your wallet to view auctions.
                   </p>
                 )}
+                <div className="flex gap-3 mt-4">
+                  <button 
+                    onClick={fetchAllAuctions}
+                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                  >
+                    Retry
+                  </button>
+                  {error.includes('corrupted data') && (
+                    <Link 
+                      href="/create-event"
+                      className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+                    >
+                      Create New Auction
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           </Container>

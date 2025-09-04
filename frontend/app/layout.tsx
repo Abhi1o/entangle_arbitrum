@@ -78,6 +78,45 @@ export default function RootLayout({
         
         {/* Manifest */}
         <link rel="manifest" href="/site.webmanifest" />
+        
+        {/* Para wallet initialization script */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                console.log('🔧 Para wallet initialization script loaded');
+                
+                // Function to check and dispatch para-ready event
+                function checkParaWallet() {
+                  if (window.para) {
+                    console.log('🎯 Para wallet detected, dispatching ready event');
+                    window.dispatchEvent(new CustomEvent('para-ready'));
+                    return true;
+                  }
+                  return false;
+                }
+                
+                // Check immediately
+                if (!checkParaWallet()) {
+                  // Check periodically until found
+                  const interval = setInterval(function() {
+                    if (checkParaWallet()) {
+                      clearInterval(interval);
+                    }
+                  }, 100);
+                  
+                  // Also check after a longer delay as fallback
+                  setTimeout(function() {
+                    clearInterval(interval);
+                    if (!window.para) {
+                      console.warn('⚠️ Para wallet not detected after timeout');
+                    }
+                  }, 10000);
+                }
+              })();
+            `
+          }}
+        />
       </head>
       <body className={dm_sans.variable}>
         <Providers>

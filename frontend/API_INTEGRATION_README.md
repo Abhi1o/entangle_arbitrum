@@ -371,7 +371,7 @@ const handleApiError = (error: Error, endpoint: string) => {
 
 const apiService = new ApiService(
   process.env.NEXT_PUBLIC_BACKEND_URL,
-  () => localStorage.getItem('authToken'),
+  () => localStorage.getItem('auth_token'),
   handleApiError
 );
 ```

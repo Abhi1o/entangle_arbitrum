@@ -371,7 +371,7 @@ export class ApiService {
    */
   clearAuth(): void {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('authToken');
+      localStorage.removeItem('auth_token');
     }
   }
 
@@ -380,7 +380,7 @@ export class ApiService {
    */
   setAuthToken(token: string): void {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('authToken', token);
+      localStorage.setItem('auth_token', token);
     }
   }
 }
@@ -402,7 +402,7 @@ export const useApi = () => {
 
   const apiService = new ApiService(
     process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
-    () => localStorage.getItem('authToken'),
+    () => localStorage.getItem('auth_token'),
     (error: Error, endpoint: string) => {
       console.error(`API Error in ${endpoint}:`, error);
       setError(error.message);
@@ -574,7 +574,7 @@ export const apiService = new ApiService(
   process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
   () => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('authToken');
+      return localStorage.getItem('auth_token');
     }
     return null;
   }

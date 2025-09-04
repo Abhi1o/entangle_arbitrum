@@ -10,7 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { FormButton } from "@/components/ui/form-button";
 import TrendingCard from "../cards/trending-card";
 import { MeetingAuctionService } from "@/lib/contract";
-import { useAccount, useSignTransaction } from "@getpara/react-sdk";
+import { useAccount, useSignTransaction, useClient } from "@getpara/react-sdk";
 import { useCachedUserMetadata } from "@/components/auth";
 import { toast } from "sonner";
 import { ethers } from "ethers";
@@ -47,6 +47,7 @@ export default function EventPostingModal({
 	onClose: () => void;
 }) {
 	const account = useAccount();
+	const paraClient = useClient();
 	const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
 	const { twitterData } = useCachedUserMetadata();
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
@@ -57,36 +58,36 @@ export default function EventPostingModal({
 	const [stepNumber, setStepNumber] = useState(1);
 	const [eventData, setEventData] = useState<EventData>({
 		inviteCode: "",
-		eventName: "",
+		eventName: "meeting",
 		sellerName: twitterData?.displayName || "",
-		dateOfEvent: "",
-		startTime: "",
-		endTime: "",
-		closingDate: "",
-		closingTime: "",
-		floorPrice: "",
+		dateOfEvent: "2025-09-05",
+		startTime: "10:00",
+		endTime: "11:00",
+		closingDate: "2025-09-05",
+		closingTime: "11:00",
+		floorPrice: "0.1",
 		
 		generatedLink: "entangle.club/customURL",
 	});
 
 	const [errors, setErrors] = useState<Record<string, string>>({});
+	
 
 	// Initialize contract service when user is authenticated
 	useEffect(() => {
 		const initContract = async () => {
-			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0) {
+			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0 && paraClient) {
 				try {
+					console.log('🚀 Initializing contract service with Para SDK v2 alpha...');
 					const service = new MeetingAuctionService('FUJI');
 					
-					// Pass the signTransaction hook to the service
-					const signHook = { signTransactionAsync, isPending, error: signError };
-					
-					const initialized = await service.initialize(account, signHook);
+					// Use the correct Para SDK v2 alpha initialization
+					const initialized = await service.initialize(paraClient, account);
 					setContractService(service);
 					setIsContractInitialized(initialized);
 					
 					if (initialized) {
-						console.log('✅ Contract service initialized for auction creation with signTransaction hook');
+						console.log('✅ Contract service initialized for auction creation with Para SDK v2 alpha');
 					}
 				} catch (error) {
 					console.error('❌ Failed to initialize contract service:', error);
@@ -96,7 +97,7 @@ export default function EventPostingModal({
 		};
 
 		initContract();
-	}, [account.isConnected, account.embedded.wallets, signTransactionAsync, isPending, signError]);
+	}, [account.isConnected, account.embedded.wallets, paraClient]);
 
 	// Update seller name when Twitter data becomes available
 	useEffect(() => {

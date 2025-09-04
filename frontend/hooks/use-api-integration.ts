@@ -161,9 +161,10 @@ export const useApiIntegration = () => {
       // 1. Create auction on blockchain
       const blockchainResult = await contractService.createAuction(auctionData);
       
-      if (!blockchainResult.success) {
+      // Check if transaction was successful (TransactionReceipt has status property)
+      if (!blockchainResult || blockchainResult.status !== 'success') {
         toast.error('Failed to create auction on blockchain');
-        return blockchainResult;
+        return { success: false, error: 'Blockchain transaction failed' };
       }
 
       // 2. Record in backend database
