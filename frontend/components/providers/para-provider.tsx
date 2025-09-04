@@ -29,10 +29,21 @@ function ParaErrorBoundary({ children }: { children: React.ReactNode }) {
       setHasError(true);
     };
 
+    // Listen for Para SDK import errors (like PARA_STORAGE_PREFIX)
+    const handleImportError = (event: any) => {
+      if (event.message && event.message.includes('PARA_STORAGE_PREFIX')) {
+        console.warn('⚠️ Para SDK import error detected (non-critical):', event.message);
+        // Don't set hasError for import errors as they're non-critical
+        return;
+      }
+    };
+
     window.addEventListener('para-error', handleParaError);
+    window.addEventListener('error', handleImportError);
     
     return () => {
       window.removeEventListener('para-error', handleParaError);
+      window.removeEventListener('error', handleImportError);
     };
   }, []);
 

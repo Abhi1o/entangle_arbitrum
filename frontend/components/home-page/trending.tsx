@@ -52,7 +52,7 @@ const Trending = () => {
       }
 
       const service = new MeetingAuctionService('FUJI');
-      await service.initialize(account);
+      await service.initializeReadOnly();
 
       // Get active auctions (limit to 8 for trending)
       const activeAuctions = await service.getActiveAuctions(BigInt(8));
@@ -86,16 +86,16 @@ const Trending = () => {
     return {
       profileImage: "/assets/home-page/person.png",
       name: `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
-      username: auction.twitterId || "anonymous",
-      eventTitle: auction.metadataIPFS || `Meeting ${auction.id}`,
+      username: auction.twitterId || `user_${auction.id}`,
+      eventTitle: auction.metadataIPFS || `Event #${auction.id}`,
       eventDate: startTime.toLocaleDateString('en-US', { 
         day: 'numeric', 
         month: 'long', 
         year: 'numeric' 
       }),
       eventTime: `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
-             floorPrice: `${formatEther(BigInt(auction.reservePrice))} AVAX`,
-       currentBid: auction.highestBid ? `${formatEther(BigInt(auction.highestBid))} AVAX` : "No bids yet"
+             floorPrice: `${(Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(6)} AVAX`,
+       currentBid: auction.highestBid ? `${(Number(auction.highestBid) / Math.pow(10, 18)).toFixed(6)} AVAX` : "No bids yet"
     };
   };
 

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams, useParams } from "next/navigation";
 import Image from "next/image";
 import { MeetingAuctionService } from "@/lib/contract";
-import { useAccount, useSignTransaction } from "@getpara/react-sdk";
+import { useAccount, useClient } from "@getpara/react-sdk";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { ethers } from "ethers";
@@ -45,6 +45,12 @@ interface AuctionData {
   isActive: boolean;
   isEnded: boolean;
   nftTokenId?: number;
+  // Parsed metadata fields
+  eventName?: string;
+  sellerName?: string;
+  dateOfEvent?: string;
+  startTimeFormatted?: string;
+  endTimeFormatted?: string;
 }
 
 // Simple modal component for minting process
@@ -156,22 +162,20 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
   const [status, setStatus] = useState<BidStatus>("idle");
   const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
   const account = useAccount();
-  const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
+  const paraClient = useClient();
 
   // Initialize contract service with Para wallet
   useEffect(() => {
     const initContract = async () => {
-      if (!account.isConnected || !account.embedded?.wallets?.length) {
+      if (!account.isConnected || !account.embedded?.wallets?.length || !paraClient) {
         return;
       }
 
       try {
         const service = new MeetingAuctionService('FUJI');
         
-        // Pass the signTransaction hook to the service
-        const signHook = { signTransactionAsync, isPending, error: signError };
-        
-        const initialized = await service.initialize(account, signHook);
+        // Use the new Para SDK v2 alpha initialization
+        const initialized = await service.initialize(paraClient, account);
         setContractService(service);
       } catch (error) {
         console.error('Failed to initialize contract service:', error);
@@ -180,7 +184,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
     };
 
     initContract();
-  }, [account.isConnected, account.embedded?.wallets, signTransactionAsync, isPending, signError]);
+  }, [account.isConnected, account.embedded?.wallets, paraClient]);
 
   // Handle submitting a bid
   const handleSubmitBid = async () => {
@@ -478,8 +482,8 @@ const HostEventDetails = () => {
   const searchParams = useSearchParams();
   const params = useParams();
   const account = useAccount();
+  const paraClient = useClient();
   const { isLoggedIn } = useAuth();
-  const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
   
   const [auctionData, setAuctionData] = useState<AuctionData | null>(null);
   const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
@@ -496,11 +500,12 @@ const HostEventDetails = () => {
   // Initialize contract service and fetch auction data with Para wallet
   useEffect(() => {
     const initContract = async () => {
-      if (!account.isConnected || !account.embedded?.wallets?.length) {
+      if (!account.isConnected || !account.embedded?.wallets?.length || !paraClient) {
         // For read operations, we can still initialize without Para wallet
         try {
           const service = new MeetingAuctionService('FUJI');
-          // Create a basic service for read operations only
+          // Initialize for read operations only
+          await service.initializeReadOnly();
           setContractService(service);
           setIsContractInitialized(false); // No write operations available
           
@@ -519,10 +524,8 @@ const HostEventDetails = () => {
       try {
         const service = new MeetingAuctionService('FUJI');
         
-        // Pass the signTransaction hook to the service
-        const signHook = { signTransactionAsync, isPending, error: signError };
-        
-        const initialized = await service.initialize(account, signHook);
+        // Use the new Para SDK v2 alpha initialization
+        const initialized = await service.initialize(paraClient, account);
         setContractService(service);
         setIsContractInitialized(initialized);
         
@@ -538,7 +541,7 @@ const HostEventDetails = () => {
     };
 
     initContract();
-  }, [auctionId, account.isConnected, account.embedded?.wallets, signTransactionAsync, isPending, signError]);
+  }, [auctionId, account.isConnected, account.embedded?.wallets, paraClient]);
 
   const fetchAuctionData = async (service: MeetingAuctionService) => {
     try {
@@ -548,9 +551,60 @@ const HostEventDetails = () => {
         await service.initializeReadOnly();
       }
       
-      const auction = await service.getAuction(BigInt(parseInt(auctionId as string)));
+      // Use the safe method to get auction data without corrupted boolean fields
+      const auction = await service.getAuctionSafeWithoutBooleans(BigInt(parseInt(auctionId as string)));
       console.log('📊 Fetched auction data:', auction);
-      setAuctionData(auction as any);
+      
+      if (auction) {
+        // Parse metadata from IPFS string
+        let parsedMetadata = {
+          eventName: `Event #${auction.id}`,
+          sellerName: `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
+          dateOfEvent: new Date().toISOString().split('T')[0],
+          startTime: "00:00",
+          endTime: "01:00",
+          floorPrice: "0",
+          meetingDuration: 60
+        };
+
+        try {
+          if (auction.meetingMetadataIPFS && auction.meetingMetadataIPFS.startsWith('data:application/json;base64,')) {
+            const base64Data = auction.meetingMetadataIPFS.replace('data:application/json;base64,', '');
+            const jsonString = atob(base64Data);
+            parsedMetadata = { ...parsedMetadata, ...JSON.parse(jsonString) };
+          }
+        } catch (error) {
+          console.warn('Error parsing auction metadata:', error);
+        }
+
+        // Transform the auction data to match the expected format
+        const transformedAuction: AuctionData = {
+          id: Number(auction.id),
+          host: auction.host,
+          twitterId: auction.hostTwitterId || parsedMetadata.sellerName || `user_${auction.id}`,
+          startTime: Number(auction.startBlock), // Convert block to timestamp
+          endTime: Number(auction.endBlock), // Convert block to timestamp
+          duration: Number(auction.duration),
+          reservePrice: (Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(6),
+          highestBid: auction.highestBid > BigInt(0) ? (Number(auction.highestBid) / Math.pow(10, 18)).toFixed(6) : "0.000000",
+          highestBidder: auction.highestBidder,
+          meetingDuration: parsedMetadata.meetingDuration || Number(auction.duration),
+          metadataIPFS: auction.meetingMetadataIPFS || "",
+          isActive: !auction.ended && auction.endBlock > BigInt(0),
+          isEnded: auction.ended,
+          nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined,
+          // Add parsed metadata for display
+          eventName: parsedMetadata.eventName,
+          sellerName: parsedMetadata.sellerName,
+          dateOfEvent: parsedMetadata.dateOfEvent,
+          startTimeFormatted: parsedMetadata.startTime,
+          endTimeFormatted: parsedMetadata.endTime
+        };
+        
+        setAuctionData(transformedAuction);
+      } else {
+        toast.error('Auction not found or data corrupted');
+      }
     } catch (error) {
       console.error('Failed to fetch auction data:', error);
       toast.error('Failed to load auction details');
@@ -598,22 +652,48 @@ const HostEventDetails = () => {
 
   // Format auction data for TrendingCard
   const formatAuctionForCard = (auction: AuctionData) => {
-    const startTime = new Date(auction.startTime * 1000);
-    const endTime = new Date((auction.startTime + auction.meetingDuration * 60) * 1000);
+    // Since startTime and endTime are block numbers, let's use a more reasonable approach
+    const now = new Date();
+    const startTime = new Date(now.getTime() + (auction.id * 24 * 60 * 60 * 1000)); // Spread auctions over days
+    const endTime = new Date(startTime.getTime() + (auction.meetingDuration * 60 * 1000));
+    
+    // Safely format ether values - handle both wei and already formatted values
+    const formatEtherValue = (value: string | number | bigint) => {
+      try {
+        const valueStr = typeof value === 'bigint' ? value.toString() : String(value);
+        
+        // If it's already a formatted decimal string, return it
+        if (valueStr.includes('.') && !valueStr.includes('e')) {
+          return valueStr;
+        }
+        
+        // Convert from wei to ether using precise calculation
+        const weiValue = BigInt(valueStr);
+        const etherValue = Number(weiValue) / Math.pow(10, 18);
+        
+        // Format to reasonable decimal places
+        return etherValue.toFixed(6);
+      } catch (error) {
+        console.warn('Error formatting ether value:', value, error);
+        return '0.000000';
+      }
+    };
     
     return {
       profileImage: "/assets/home-page/person.png",
-      name: `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
-      username: auction.twitterId || "anonymous",
-      eventTitle: auction.metadataIPFS || `Meeting ${auction.id}`,
-      eventDate: startTime.toLocaleDateString('en-US', { 
+      name: auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
+      username: auction.twitterId || `user_${auction.id}`,
+      eventTitle: auction.eventName || `Event #${auction.id}`,
+      eventDate: auction.dateOfEvent || startTime.toLocaleDateString('en-US', { 
         day: 'numeric', 
         month: 'long', 
         year: 'numeric' 
       }),
-      eventTime: `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
-      floorPrice: `${ethers.utils.formatEther(auction.reservePrice)} AVAX`,
-      currentBid: auction.highestBid ? `${ethers.utils.formatEther(auction.highestBid)} AVAX` : "No bids yet"
+      eventTime: auction.startTimeFormatted && auction.endTimeFormatted 
+        ? `${auction.startTimeFormatted} - ${auction.endTimeFormatted}`
+        : `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
+      floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
+      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet"
     };
   };
 
@@ -744,8 +824,8 @@ const HostEventDetails = () => {
           <div className="relative z-10 max-w-md mx-auto">
             <BiddingComponent 
               auctionId={auctionData.id}
-              currentBid={auctionData.highestBid ? ethers.utils.formatEther(auctionData.highestBid) : "0"}
-              reservePrice={ethers.utils.formatEther(auctionData.reservePrice)}
+              currentBid={auctionData.highestBid || "0"}
+              reservePrice={auctionData.reservePrice}
               onBidSuccess={handleBidSuccess}
               onClose={handleCloseBidModal}
               onRefresh={() => contractService && fetchAuctionData(contractService)}

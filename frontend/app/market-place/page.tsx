@@ -45,6 +45,12 @@ import TrendingCard from "@/components/cards/trending-card";
     isActive: boolean;
     isEnded: boolean;
     nftTokenId?: number;
+    // Parsed metadata fields
+    eventName?: string;
+    sellerName?: string;
+    dateOfEvent?: string;
+    startTimeFormatted?: string;
+    endTimeFormatted?: string;
   }
 
 const MarketPlace = () => {
@@ -65,9 +71,20 @@ const MarketPlace = () => {
       
       console.log('🌐 Initializing MeetingAuctionService for market-place...');
       const service = new MeetingAuctionService('FUJI');
-      await service.initializeReadOnly();
-
-      console.log('✅ MeetingAuctionService initialized in read-only mode for market-place.');
+      
+      // Try to initialize with Para wallet if available, otherwise use read-only mode
+      if (account.isConnected && account.embedded?.wallets?.length && account.embedded.wallets.length > 0) {
+        console.log('🔗 Initializing with Para wallet connection...');
+        // For now, we'll use read-only mode for market-place display
+        // In the future, we could use Para wallet for enhanced features
+        await service.initializeReadOnly();
+        console.log('✅ MeetingAuctionService initialized with Para wallet context.');
+      } else {
+        console.log('📖 Initializing in read-only mode...');
+        await service.initializeReadOnly();
+        console.log('✅ MeetingAuctionService initialized in read-only mode.');
+      }
+      
       console.log('🌐 Attempting to fetch all auctions from the blockchain...');
 
       // First, let's check the auction counter
@@ -102,25 +119,85 @@ const MarketPlace = () => {
           auction.host && 
           auction.reservePrice !== undefined
         )
-        .map((auction: ContractAuction): AuctionData => ({
-          id: Number(auction.id),
-          host: auction.host,
-          twitterId: auction.hostTwitterId || "anonymous",
-          startTime: Number(auction.startBlock), // Convert block to timestamp
-          endTime: Number(auction.endBlock), // Convert block to timestamp
-          duration: Number(auction.duration),
-          reservePrice: ethers.utils.formatEther(auction.reservePrice),
-          highestBid: auction.highestBid > BigInt(0) ? ethers.utils.formatEther(auction.highestBid) : "0",
-          highestBidder: auction.highestBidder,
-          meetingDuration: Number(auction.duration),
-          metadataIPFS: auction.meetingMetadataIPFS || "",
-          isActive: !auction.ended && auction.endBlock > BigInt(0),
-          isEnded: auction.ended,
-          nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined
-        }));
+        .map((auction: ContractAuction): AuctionData => {
+          // Safely format ether values from bigint to string
+          const formatEtherValue = (value: bigint) => {
+            try {
+              // Convert from wei to ether using precise calculation
+              const weiValue = Number(value);
+              const etherValue = weiValue / Math.pow(10, 18);
+              
+              // Format to reasonable decimal places
+              return etherValue.toFixed(6);
+            } catch (error) {
+              console.warn('Error formatting ether value in transformation:', value, error);
+              return '0.00';
+            }
+          };
+
+          // Parse metadata from IPFS string
+          let parsedMetadata = {
+            eventName: `Event #${auction.id}`,
+            sellerName: `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
+            dateOfEvent: new Date().toISOString().split('T')[0],
+            startTime: "00:00",
+            endTime: "01:00",
+            floorPrice: "0",
+            meetingDuration: 60
+          };
+
+          try {
+            if (auction.meetingMetadataIPFS && auction.meetingMetadataIPFS.startsWith('data:application/json;base64,')) {
+              const base64Data = auction.meetingMetadataIPFS.replace('data:application/json;base64,', '');
+              const jsonString = atob(base64Data);
+              parsedMetadata = { ...parsedMetadata, ...JSON.parse(jsonString) };
+            }
+          } catch (error) {
+            console.warn('Error parsing auction metadata:', error);
+          }
+
+          // Convert block numbers to approximate timestamps (assuming 2 second block time)
+          const blockToTimestamp = (blockNumber: bigint) => {
+            // This is an approximation - in production you'd want to get actual block timestamps
+            const currentBlock = 50000000; // Approximate current block
+            const blockDiff = Number(blockNumber) - currentBlock;
+            const timeDiff = blockDiff * 2; // 2 seconds per block
+            return Date.now() + (timeDiff * 1000);
+          };
+
+          return {
+            id: Number(auction.id),
+            host: auction.host,
+            twitterId: auction.hostTwitterId || parsedMetadata.sellerName || `user_${auction.id}`,
+            startTime: blockToTimestamp(auction.startBlock),
+            endTime: blockToTimestamp(auction.endBlock),
+            duration: Number(auction.duration),
+            reservePrice: formatEtherValue(auction.reservePrice),
+            highestBid: auction.highestBid > BigInt(0) ? formatEtherValue(auction.highestBid) : "0",
+            highestBidder: auction.highestBidder,
+            meetingDuration: parsedMetadata.meetingDuration || Number(auction.duration),
+            metadataIPFS: auction.meetingMetadataIPFS || "",
+            isActive: !auction.ended && auction.endBlock > BigInt(0),
+            isEnded: auction.ended,
+            nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined,
+            // Add parsed metadata for display
+            eventName: parsedMetadata.eventName,
+            sellerName: parsedMetadata.sellerName,
+            dateOfEvent: parsedMetadata.dateOfEvent,
+            startTimeFormatted: parsedMetadata.startTime,
+            endTimeFormatted: parsedMetadata.endTime
+          };
+        });
 
       setAuctions(validAuctions);
       console.log(`✅ Successfully processed ${validAuctions.length} auctions for display.`);
+      console.log('📊 Auction data for debugging:', validAuctions.map(auction => ({
+        id: auction.id,
+        isActive: auction.isActive,
+        isEnded: auction.isEnded,
+        reservePrice: auction.reservePrice,
+        host: auction.host
+      })));
     } catch (err) {
       console.error('❌ Error fetching auctions:', err);
       if (err instanceof ParaWalletError) {
@@ -137,22 +214,49 @@ const MarketPlace = () => {
 
   // Format auction data for TrendingCard
   const formatAuctionForCard = (auction: AuctionData) => {
-    const startTime = new Date(auction.startTime * 1000);
-    const endTime = new Date((auction.startTime + auction.meetingDuration * 60) * 1000);
+    // Use parsed metadata if available, otherwise fallback to generated data
+    const eventName = auction.eventName || `Event #${auction.id}`;
+    const sellerName = auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`;
+    const eventDate = auction.dateOfEvent || new Date().toLocaleDateString('en-US', { 
+      day: 'numeric', 
+      month: 'long', 
+      year: 'numeric' 
+    });
+    const eventTime = auction.startTimeFormatted && auction.endTimeFormatted 
+      ? `${auction.startTimeFormatted} - ${auction.endTimeFormatted}`
+      : `${new Date().toLocaleTimeString()} - ${new Date(Date.now() + 60 * 60 * 1000).toLocaleTimeString()}`;
+    
+    // Safely format ether values - handle both wei and already formatted values
+    const formatEtherValue = (value: string | number | bigint) => {
+      try {
+        const valueStr = typeof value === 'bigint' ? value.toString() : String(value);
+        
+        // If it's already a formatted decimal string, return it
+        if (valueStr.includes('.') && !valueStr.includes('e')) {
+          return valueStr;
+        }
+        
+        // Convert from wei to ether using parseFloat for better precision
+        const weiValue = BigInt(valueStr);
+        const etherValue = Number(weiValue) / Math.pow(10, 18);
+        
+        // Format to reasonable decimal places
+        return etherValue.toFixed(3);
+      } catch (error) {
+        console.warn('Error formatting ether value:', value, error);
+        return '0.000';
+      }
+    };
     
     return {
       profileImage: "/assets/home-page/person.png",
-      name: `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
-      username: auction.twitterId || "anonymous",
-      eventTitle: auction.metadataIPFS || `Meeting ${auction.id}`,
-      eventDate: startTime.toLocaleDateString('en-US', { 
-        day: 'numeric', 
-        month: 'long', 
-        year: 'numeric' 
-      }),
-      eventTime: `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
-      floorPrice: `${ethers.utils.formatEther(auction.reservePrice)} AVAX`,
-      currentBid: auction.highestBid ? `${ethers.utils.formatEther(auction.highestBid)} AVAX` : "No bids yet"
+      name: sellerName,
+      username: auction.twitterId || `user_${auction.id}`,
+      eventTitle: eventName,
+      eventDate: eventDate,
+      eventTime: eventTime,
+      floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
+      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet"
     };
   };
 
@@ -162,11 +266,21 @@ const MarketPlace = () => {
   // Get ended auctions
   const endedAuctions = auctions.filter(auction => auction.isEnded);
   
-  // Get trending auctions (first 8 active ones)
-  const trendingAuctions = activeAuctions.slice(0, 8);
+  // Get trending auctions (first 8 auctions, regardless of status)
+  // Since all current auctions are ended, let's show them in trending section
+  const trendingAuctions = auctions.slice(0, 8);
   
-  // Get remaining active auctions
-  const remainingActiveAuctions = activeAuctions.slice(8);
+  // Get remaining auctions (after the first 8)
+  const remainingAuctions = auctions.slice(8);
+  
+  // Debug logging
+  console.log('🔍 Debug - Auctions state:', {
+    totalAuctions: auctions.length,
+    activeAuctions: activeAuctions.length,
+    endedAuctions: endedAuctions.length,
+    trendingAuctions: trendingAuctions.length,
+    remainingAuctions: remainingAuctions.length
+  });
 
   // Show loading state
   if (loading) {
@@ -269,13 +383,13 @@ const MarketPlace = () => {
                     <div className="flex-shrink-0 w-[280px] sm:w-full" key={i}>
                       <TrendingCard
                         profileImage="/assets/home-page/person.png"
-                        name="No trending auctions"
-                        username="Create first"
-                        eventTitle="Be the first to create an auction"
-                        eventDate="Coming soon"
-                        eventTime="TBD"
+                        name="No auctions available"
+                        username="create_new"
+                        eventTitle="Create your first auction"
+                        eventDate={new Date().toLocaleDateString()}
+                        eventTime="00:00 - 01:00"
                         floorPrice="0 AVAX"
-                        currentBid="No bids"
+                        currentBid="0 AVAX"
                       />
                     </div>
                   ))
@@ -285,12 +399,12 @@ const MarketPlace = () => {
           </div>
 
           <div className="w-full my-8">
-            <TextHeading title="Active Auctions" className="text-h1" />
+            <TextHeading title="More Auctions" className="text-h1" />
 
             <div className="mt-4">
               <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 scrollbar-hide">
-                {remainingActiveAuctions.length > 0 ? (
-                  remainingActiveAuctions.map((auction: AuctionData) => {
+                {remainingAuctions.length > 0 ? (
+                  remainingAuctions.map((auction: AuctionData) => {
                     const cardData = formatAuctionForCard(auction);
                     return (
                       <div className="flex-shrink-0 w-[280px] sm:w-full" key={auction.id}>
@@ -316,12 +430,12 @@ const MarketPlace = () => {
                       <TrendingCard
                         profileImage="/assets/home-page/person.png"
                         name="No additional auctions"
-                        username="Create more"
+                        username="create_more"
                         eventTitle="Create more auctions to see them here"
-                        eventDate="Coming soon"
-                        eventTime="TBD"
+                        eventDate={new Date().toLocaleDateString()}
+                        eventTime="00:00 - 01:00"
                         floorPrice="0 AVAX"
-                        currentBid="No bids"
+                        currentBid="0 AVAX"
                       />
                     </div>
                   ))

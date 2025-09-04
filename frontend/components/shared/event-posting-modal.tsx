@@ -58,7 +58,7 @@ export default function EventPostingModal({
 	const [stepNumber, setStepNumber] = useState(1);
 	const [eventData, setEventData] = useState<EventData>({
 		inviteCode: "",
-		eventName: "meeting",
+		eventName: "",
 		sellerName: twitterData?.displayName || "",
 		dateOfEvent: "2025-09-05",
 		startTime: "10:00",
@@ -369,14 +369,29 @@ export default function EventPostingModal({
 		// Ensure minimum duration of 1 minute
 		meetingDurationMinutes = Math.max(meetingDurationMinutes, 1);
 
-		// Create metadata IPFS hash (simplified for demo)
-		const metadataIPFS = `ipfs://event_${Date.now()}_${eventData.eventName.replace(/\s+/g, '_')}`;
+		// Create comprehensive metadata object
+		const eventMetadata = {
+			eventName: eventData.eventName,
+			sellerName: eventData.sellerName,
+			dateOfEvent: eventData.dateOfEvent,
+			startTime: eventData.startTime,
+			endTime: eventData.endTime,
+			closingDate: eventData.closingDate,
+			closingTime: eventData.closingTime,
+			floorPrice: eventData.floorPrice,
+			meetingDuration: meetingDurationMinutes,
+			createdAt: new Date().toISOString(),
+			hostWallet: account.embedded.wallets[0].address
+		};
 
-		// Generate unique Twitter ID (combine user ID with timestamp)
-		const uniqueId = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-		const twitterId = account.embedded.userId ? 
-			`${account.embedded.userId}_${uniqueId}` : 
-			`user_${uniqueId}`;
+		// For now, we'll use a JSON string as metadata (in production, this would be uploaded to IPFS)
+		const metadataIPFS = `data:application/json;base64,${btoa(JSON.stringify(eventMetadata))}`;
+
+		// Use the actual Twitter username if available, otherwise use a generated ID
+		const twitterId = twitterData?.username || 
+			(account.embedded.userId ? 
+				`user_${account.embedded.userId}` : 
+				`user_${Date.now()}`);
 
 		// Check wallet balance and network
 		try {
