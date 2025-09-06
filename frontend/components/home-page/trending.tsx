@@ -60,12 +60,33 @@ const Trending = () => {
       // Fetch detailed data for each auction
       const auctionDetails = await Promise.all(
         (activeAuctions as bigint[]).map(async (auctionId: bigint) => {
-          const auction = await service.getAuction(auctionId);
-          return auction as AuctionData;
+          const auction = await service.getAuctionSafeWithoutBooleans(auctionId);
+          if (!auction) return null;
+          
+          // Transform the auction data to match AuctionData interface
+          return {
+            id: Number(auction.id),
+            host: auction.host,
+            twitterId: auction.hostTwitterId || `user_${auction.id}`,
+            startTime: Number(auction.startBlock),
+            endTime: Number(auction.endBlock),
+            duration: Number(auction.duration),
+            reservePrice: auction.reservePrice.toString(),
+            highestBid: auction.highestBid.toString(),
+            highestBidder: auction.highestBidder,
+            meetingDuration: Number(auction.duration),
+            metadataIPFS: auction.meetingMetadataIPFS || "",
+            isActive: !auction.ended,
+            isEnded: auction.ended,
+            nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined
+          } as AuctionData;
         })
       );
 
-      setAuctions(auctionDetails as AuctionData[]);
+      // Filter out null values
+      const validAuctions = auctionDetails.filter(auction => auction !== null) as AuctionData[];
+
+      setAuctions(validAuctions);
     } catch (err) {
       console.error('Error fetching trending auctions:', err);
       if (err instanceof ParaWalletError) {
@@ -94,8 +115,8 @@ const Trending = () => {
         year: 'numeric' 
       }),
       eventTime: `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
-             floorPrice: `${(Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(6)} AVAX`,
-       currentBid: auction.highestBid ? `${(Number(auction.highestBid) / Math.pow(10, 18)).toFixed(6)} AVAX` : "No bids yet"
+      floorPrice: `${(Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(3)} AVAX`,
+      currentBid: auction.highestBid && Number(auction.highestBid) > 0 ? `${(Number(auction.highestBid) / Math.pow(10, 18)).toFixed(3)} AVAX` : "No bids yet"
     };
   };
 

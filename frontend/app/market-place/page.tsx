@@ -27,6 +27,13 @@ import TrendingCard from "@/components/cards/trending-card";
     meetingScheduled: boolean;
     duration: bigint;
     nftTokenId: bigint;
+    // NEW: Marketplace display fields from contract
+    sellerName: string;
+    eventName: string;
+    eventDate: bigint;
+    eventStartTime: bigint;
+    eventEndTime: bigint;
+    profilePicture: string;
   }
 
   // Interface for formatted auction data for frontend
@@ -45,12 +52,13 @@ import TrendingCard from "@/components/cards/trending-card";
     isActive: boolean;
     isEnded: boolean;
     nftTokenId?: number;
-    // Parsed metadata fields
+    // NEW: Marketplace display fields from contract
     eventName?: string;
     sellerName?: string;
     dateOfEvent?: string;
     startTimeFormatted?: string;
     endTimeFormatted?: string;
+    profilePicture?: string;
   }
 
 const MarketPlace = () => {
@@ -135,26 +143,26 @@ const MarketPlace = () => {
             }
           };
 
-          // Parse metadata from IPFS string
-          let parsedMetadata = {
-            eventName: `Event #${auction.id}`,
-            sellerName: `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
-            dateOfEvent: new Date().toISOString().split('T')[0],
-            startTime: "00:00",
-            endTime: "01:00",
-            floorPrice: "0",
-            meetingDuration: 60
+          // Use marketplace fields directly from contract (no IPFS parsing needed!)
+          const formatTimestamp = (timestamp: bigint) => {
+            try {
+              return new Date(Number(timestamp) * 1000).toISOString().split('T')[0];
+            } catch (error) {
+              return new Date().toISOString().split('T')[0];
+            }
           };
 
-          try {
-            if (auction.meetingMetadataIPFS && auction.meetingMetadataIPFS.startsWith('data:application/json;base64,')) {
-              const base64Data = auction.meetingMetadataIPFS.replace('data:application/json;base64,', '');
-              const jsonString = atob(base64Data);
-              parsedMetadata = { ...parsedMetadata, ...JSON.parse(jsonString) };
+          const formatTime = (timestamp: bigint) => {
+            try {
+              return new Date(Number(timestamp) * 1000).toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                hour12: false 
+              });
+            } catch (error) {
+              return "00:00";
             }
-          } catch (error) {
-            console.warn('Error parsing auction metadata:', error);
-          }
+          };
 
           // Convert block numbers to approximate timestamps (assuming 2 second block time)
           const blockToTimestamp = (blockNumber: bigint) => {
@@ -168,24 +176,25 @@ const MarketPlace = () => {
           return {
             id: Number(auction.id),
             host: auction.host,
-            twitterId: auction.hostTwitterId || parsedMetadata.sellerName || `user_${auction.id}`,
+            twitterId: auction.hostTwitterId || `user_${auction.id}`,
             startTime: blockToTimestamp(auction.startBlock),
             endTime: blockToTimestamp(auction.endBlock),
             duration: Number(auction.duration),
             reservePrice: formatEtherValue(auction.reservePrice),
             highestBid: auction.highestBid > BigInt(0) ? formatEtherValue(auction.highestBid) : "0",
             highestBidder: auction.highestBidder,
-            meetingDuration: parsedMetadata.meetingDuration || Number(auction.duration),
+            meetingDuration: Number(auction.duration),
             metadataIPFS: auction.meetingMetadataIPFS || "",
             isActive: !auction.ended && auction.endBlock > BigInt(0),
             isEnded: auction.ended,
             nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined,
-            // Add parsed metadata for display
-            eventName: parsedMetadata.eventName,
-            sellerName: parsedMetadata.sellerName,
-            dateOfEvent: parsedMetadata.dateOfEvent,
-            startTimeFormatted: parsedMetadata.startTime,
-            endTimeFormatted: parsedMetadata.endTime
+            // NEW: Use marketplace fields directly from contract (no IPFS parsing!)
+            eventName: auction.eventName || `Event #${auction.id}`,
+            sellerName: auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
+            dateOfEvent: formatTimestamp(auction.eventDate),
+            startTimeFormatted: formatTime(auction.eventStartTime),
+            endTimeFormatted: formatTime(auction.eventEndTime),
+            profilePicture: auction.profilePicture || "/assets/home-page/person.png"
           };
         });
 
@@ -249,7 +258,7 @@ const MarketPlace = () => {
     };
     
     return {
-      profileImage: "/assets/home-page/person.png",
+      profileImage: auction.profilePicture || "/assets/home-page/person.png", // Use profile picture from contract
       name: sellerName,
       username: auction.twitterId || `user_${auction.id}`,
       eventTitle: eventName,

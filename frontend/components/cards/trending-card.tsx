@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { useState } from "react";
 
 interface TrendingCardProps {
   profileImage: string;
@@ -21,6 +22,13 @@ const TrendingCard = ({
   floorPrice,
   currentBid,
 }: TrendingCardProps) => {
+  const [imageError, setImageError] = useState(false);
+  
+  // Use fallback image if there's an error or if the image URL is invalid
+  const imageSrc = imageError || !profileImage || profileImage === '' 
+    ? "/assets/home-page/person.png" 
+    : profileImage;
+
   return (
     <div className="py-8 md:py-12 px-4 md:px-6 border-light bg-surface-level2 rounded-2xl md:rounded-3xl transform transition-transform hover:scale-105 duration-300">
       <div className="flex items-center mb-3 md:mb-4">
@@ -28,14 +36,11 @@ const TrendingCard = ({
           <Image
             width={48}
             height={48}
-            src={profileImage}
+            src={imageSrc}
             alt={`${name}'s profile`}
             className="w-full h-full object-cover"
-            onError={(e) => {
-              // Fallback to default image if external image fails
-              const target = e.target as HTMLImageElement;
-              target.src = "/assets/home-page/person.png";
-            }}
+            onError={() => setImageError(true)}
+            unoptimized={imageSrc.startsWith('/assets/')} // Don't optimize local assets
           />
         </div>
         <div className="font-[400] text-text-med">

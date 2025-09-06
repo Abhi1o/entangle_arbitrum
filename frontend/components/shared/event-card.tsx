@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
 interface EventCardProps {
   profileImage: string;
@@ -24,6 +25,13 @@ const EventCard = ({
   currentBid,
   href
 }: EventCardProps) => {
+  const [imageError, setImageError] = useState(false);
+  
+  // Use fallback image if there's an error or if the image URL is invalid
+  const imageSrc = imageError || !profileImage || profileImage === '' 
+    ? "/assets/home-page/person.png" 
+    : profileImage;
+
   return (
     <Link href={href || "#"}>
     <div className="font-sans py-12 px-6 bg-surface-level2 rounded-3xl max-w-sm transform transition-transform hover:scale-105 duration-300">
@@ -32,9 +40,11 @@ const EventCard = ({
           <Image
             width={48}
             height={48}
-            src={profileImage}
+            src={imageSrc}
             alt="Profile"
             className="w-full h-full object-cover"
+            onError={() => setImageError(true)}
+            unoptimized={imageSrc.startsWith('/assets/')} // Don't optimize local assets
           />
         </div>
         <div className="font-[400] text-medium-emphasis">

@@ -1,7 +1,7 @@
 {
-  "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
-  "network": "hardhat",
-  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "timestamp": "2025-08-28T05:10:09.250Z",
-  "transactionHash": "0x772a9399758dd13ec66d37db10c88f8f7f62f706a858d0b8f096e1a3a2360cd0"
+  "address": "0xfD3e18e33f88d6e54B72f7a25F4d7765A6f501f4",
+  "network": "fuji",
+  "deployer": "0xE129236aAf50E8890a3eaad082FF37232bAB37b2",
+  "timestamp": "2025-09-06T14:10:50.445Z",
+  "transactionHash": "0xda72ee54312beb29db40d92beffcf81dd1e4931a86dcceb86c57e5ad4118141f"
 }

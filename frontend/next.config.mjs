@@ -11,7 +11,14 @@ const nextConfig = {
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 60,
     // Add domains for external images if needed
-    domains: ['pbs.twimg.com', 'abs.twimg.com', 'pbs.twimg.com'],
+    domains: [
+      'pbs.twimg.com', 
+      'abs.twimg.com', 
+      'example.com', // For test data
+      'via.placeholder.com', // For placeholder images
+      'images.unsplash.com', // For additional image sources
+      'cdn.pixabay.com' // For additional image sources
+    ],
     // Configure for Vercel deployment
     loader: 'default',
     path: '/_next/image',

@@ -21,6 +21,13 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         bool meetingScheduled;
         uint256 duration; // Meeting duration in minutes
         uint256 nftTokenId; // NFT token ID minted for winner
+        // Marketplace display fields
+        string sellerName; // Host display name
+        string eventName; // Event title
+        uint256 eventDate; // Unix timestamp
+        uint256 eventStartTime; // Unix timestamp
+        uint256 eventEndTime; // Unix timestamp
+        string profilePicture; // Host profile image URL
     }
     
     // Storage optimization: pack multiple values
@@ -44,7 +51,7 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     mapping(uint256 => Auction) public auctions;
     mapping(uint256 => mapping(address => uint256)) public pendingReturns;
     mapping(address => BidderInfo) public bidderStats;
-    mapping(string => bool) public usedTwitterIds;
+    mapping(string => uint256) public twitterIdAuctionCount; // Track number of auctions per Twitter ID
     mapping(uint256 => NFTMetadata) public nftMetadata; // NFT token ID to metadata
     mapping(uint256 => bool) public nftUsedForMeeting; // tokenId => used status
     
@@ -55,6 +62,7 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     uint256 public constant MIN_BID_INCREMENT = 0.01 ether;
     uint256 public constant ANTI_SNIPE_BLOCKS = 50; // ~10 minutes
     uint256 public constant EXTENSION_BLOCKS = 25; // ~5 minutes
+    uint256 public constant MAX_AUCTIONS_PER_TWITTER_ID = 3; // Maximum auctions per Twitter ID
     
     // Events
     event AuctionCreated(
@@ -118,9 +126,16 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         uint256 _duration, // blocks until end
         uint256 _reservePrice,
         string memory _metadataIPFS,
-        uint256 _meetingDuration
+        uint256 _meetingDuration,
+        // Marketplace display fields
+        string memory _sellerName,
+        string memory _eventName,
+        uint256 _eventDate,
+        uint256 _eventStartTime,
+        uint256 _eventEndTime,
+        string memory _profilePicture
     ) external whenNotPaused returns (uint256) {
-        require(!usedTwitterIds[_twitterId], "Twitter ID already used");
+        require(twitterIdAuctionCount[_twitterId] < MAX_AUCTIONS_PER_TWITTER_ID, "Twitter ID auction limit exceeded");
         require(_duration > ANTI_SNIPE_BLOCKS, "Duration too short");
         require(_reservePrice >= MIN_BID_INCREMENT, "Reserve too low");
         
@@ -140,10 +155,17 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
             ended: false,
             meetingScheduled: false,
             duration: _meetingDuration,
-            nftTokenId: 0
+            nftTokenId: 0,
+            // Marketplace display fields
+            sellerName: _sellerName,
+            eventName: _eventName,
+            eventDate: _eventDate,
+            eventStartTime: _eventStartTime,
+            eventEndTime: _eventEndTime,
+            profilePicture: _profilePicture
         });
         
-        usedTwitterIds[_twitterId] = true;
+        twitterIdAuctionCount[_twitterId]++;
         
         emit AuctionCreated(
             auctionId,
@@ -524,5 +546,31 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
      */
     function getContractBalance() external view returns (uint256) {
         return address(this).balance;
+    }
+    
+    /**
+     * @dev Get the number of auctions created by a Twitter ID
+     * @param _twitterId The Twitter ID to check
+     * @return The number of auctions created by this Twitter ID
+     */
+    function getTwitterIdAuctionCount(string memory _twitterId) external view returns (uint256) {
+        return twitterIdAuctionCount[_twitterId];
+    }
+    
+    /**
+     * @dev Check if a Twitter ID can create more auctions
+     * @param _twitterId The Twitter ID to check
+     * @return True if the Twitter ID can create more auctions, false otherwise
+     */
+    function canCreateAuction(string memory _twitterId) external view returns (bool) {
+        return twitterIdAuctionCount[_twitterId] < MAX_AUCTIONS_PER_TWITTER_ID;
+    }
+    
+    /**
+     * @dev Get the maximum number of auctions allowed per Twitter ID
+     * @return The maximum number of auctions per Twitter ID
+     */
+    function getMaxAuctionsPerTwitterId() external pure returns (uint256) {
+        return MAX_AUCTIONS_PER_TWITTER_ID;
     }
 }

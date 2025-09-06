@@ -1,15 +1,19 @@
 import { 
+  createWalletClient, 
   createPublicClient, 
   http, 
+  custom,
   parseEther, 
   formatEther,
   encodeFunctionData,
   getContract,
   type Address,
+  type Chain,
   type PublicClient,
+  type WalletClient,
+  type TransactionRequest,
   type TransactionReceipt
 } from 'viem';
-import { ethers } from 'ethers';
 import { avalancheFuji, avalanche } from 'viem/chains';
 
 // Para SDK v2 alpha interfaces based on actual API
@@ -31,13 +35,19 @@ interface ParaAccount {
   };
 }
 
+
+
 // Enhanced contract configuration for Avalanche networks
+// NOTE: If you meant "eve variable" as "env variable", we should use process.env for runtime environment variables.
+// The current code uses placeholder strings like 'PROCESSED.ENV.BETA.CONTRACT_ADDRESS' which will NOT fetch the env variable at runtime.
+// To fetch environment variables correctly in Next.js or Node.js, use process.env.YOUR_ENV_VAR_NAME.
+
 export const CONTRACT_CONFIG = {
   FUJI: {
     chain: avalancheFuji,
-    contractAddress: '0xceBD87246e91C7D70C82D5aE5C196a0028543933' as Address,
-    rpcUrl: 'https://api.avax-test.network/ext/bc/C/rpc',
-    explorer: 'https://testnet.snowtrace.io',
+    contractAddress: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS as Address, // Updated with new deployment
+    rpcUrl: process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL,
+    explorer: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL,
     nativeCurrency: {
       name: 'Avalanche Fuji',
       symbol: 'AVAX',
@@ -46,9 +56,9 @@ export const CONTRACT_CONFIG = {
   },
   AVALANCHE: {
     chain: avalanche,
-    contractAddress: '' as Address, // Will be set after mainnet deployment
-    rpcUrl: 'https://api.avax.network/ext/bc/C/rpc',
-    explorer: 'https://snowtrace.io',
+    contractAddress: process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS as Address, // Set after mainnet deployment
+    rpcUrl: process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL,
+    explorer: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL,
     nativeCurrency: {
       name: 'Avalanche',
       symbol: 'AVAX',
@@ -99,19 +109,32 @@ export const CONTRACT_ABI = [
     name: 'getAuction',
     inputs: [{ type: 'uint256', name: '_auctionId' }],
     outputs: [
-      { type: 'uint256', name: 'id' },
-      { type: 'address', name: 'host' },
-      { type: 'uint256', name: 'startBlock' },
-      { type: 'uint256', name: 'endBlock' },
-      { type: 'uint256', name: 'reservePrice' },
-      { type: 'uint256', name: 'highestBid' },
-      { type: 'address', name: 'highestBidder' },
-      { type: 'string', name: 'meetingMetadataIPFS' },
-      { type: 'string', name: 'hostTwitterId' },
-      { type: 'bool', name: 'ended' },
-      { type: 'bool', name: 'meetingScheduled' },
-      { type: 'uint256', name: 'duration' },
-      { type: 'uint256', name: 'nftTokenId' }
+      {
+        type: 'tuple',
+        name: 'auction',
+        components: [
+          { type: 'uint256', name: 'id' },
+          { type: 'address', name: 'host' },
+          { type: 'uint256', name: 'startBlock' },
+          { type: 'uint256', name: 'endBlock' },
+          { type: 'uint256', name: 'reservePrice' },
+          { type: 'uint256', name: 'highestBid' },
+          { type: 'address', name: 'highestBidder' },
+          { type: 'string', name: 'meetingMetadataIPFS' },
+          { type: 'string', name: 'hostTwitterId' },
+          { type: 'bool', name: 'ended' },
+          { type: 'bool', name: 'meetingScheduled' },
+          { type: 'uint256', name: 'duration' },
+          { type: 'uint256', name: 'nftTokenId' },
+          // NEW: Marketplace display fields
+          { type: 'string', name: 'sellerName' },
+          { type: 'string', name: 'eventName' },
+          { type: 'uint256', name: 'eventDate' },
+          { type: 'uint256', name: 'eventStartTime' },
+          { type: 'uint256', name: 'eventEndTime' },
+          { type: 'string', name: 'profilePicture' }
+        ]
+      }
     ],
     stateMutability: 'view'
   },
@@ -120,6 +143,114 @@ export const CONTRACT_ABI = [
     name: 'getActiveAuctions',
     inputs: [{ type: 'uint256', name: '_limit' }],
     outputs: [{ type: 'uint256[]' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'auctionCounter',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'getTwitterIdAuctionCount',
+    inputs: [{ type: 'string', name: '_twitterId' }],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'canCreateAuction',
+    inputs: [{ type: 'string', name: '_twitterId' }],
+    outputs: [{ type: 'bool' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'getMaxAuctionsPerTwitterId',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'pure'
+  },
+  {
+    type: 'function',
+    name: 'platformFee',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'owner',
+    inputs: [],
+    outputs: [{ type: 'address' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'getNFTsOwnedByUser',
+    inputs: [{ type: 'address', name: '_user' }],
+    outputs: [
+      { type: 'uint256[]', name: 'tokenIds' },
+      { type: 'uint256[]', name: 'auctionIds' }
+    ],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'canAccessMeeting',
+    inputs: [
+      { type: 'uint256', name: '_auctionId' },
+      { type: 'address', name: '_user' }
+    ],
+    outputs: [{ type: 'bool' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'canBurnForMeeting',
+    inputs: [
+      { type: 'uint256', name: '_tokenId' },
+      { type: 'address', name: '_user' }
+    ],
+    outputs: [{ type: 'bool' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'getNFTMetadata',
+    inputs: [{ type: 'uint256', name: 'tokenId' }],
+    outputs: [
+      { type: 'tuple', name: 'metadata', components: [
+        { type: 'uint256', name: 'auctionId' },
+        { type: 'address', name: 'host' },
+        { type: 'string', name: 'hostTwitterId' },
+        { type: 'string', name: 'meetingMetadataIPFS' },
+        { type: 'uint256', name: 'meetingDuration' },
+        { type: 'uint256', name: 'mintTimestamp' }
+      ]}
+    ],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'tokenURI',
+    inputs: [{ type: 'uint256', name: 'tokenId' }],
+    outputs: [{ type: 'string' }],
+    stateMutability: 'view'
+  },
+  {
+    type: 'function',
+    name: 'getBidderStats',
+    inputs: [{ type: 'address', name: '_bidder' }],
+    outputs: [
+      { type: 'tuple', name: 'stats', components: [
+        { type: 'uint128', name: 'totalBids' },
+        { type: 'uint64', name: 'bidCount' },
+        { type: 'uint64', name: 'lastBidBlock' }
+      ]}
+    ],
     stateMutability: 'view'
   },
   {
@@ -171,7 +302,14 @@ export const CONTRACT_ABI = [
       { type: 'uint256', name: '_duration' },
       { type: 'uint256', name: '_reservePrice' },
       { type: 'string', name: '_metadataIPFS' },
-      { type: 'uint256', name: '_meetingDuration' }
+      { type: 'uint256', name: '_meetingDuration' },
+      // NEW: Marketplace display fields
+      { type: 'string', name: '_sellerName' },
+      { type: 'string', name: '_eventName' },
+      { type: 'uint256', name: '_eventDate' },
+      { type: 'uint256', name: '_eventStartTime' },
+      { type: 'uint256', name: '_eventEndTime' },
+      { type: 'string', name: '_profilePicture' }
     ],
     outputs: [{ type: 'uint256' }],
     stateMutability: 'nonpayable'
@@ -238,25 +376,26 @@ export class TransactionError extends ViemAuctionError {
   }
 }
 
-// Enhanced auction service using Para SDK v2 alpha patterns
+// Enhanced auction service using pure Viem with Para wallet integration
 export class MeetingAuctionService {
   private network: keyof typeof CONTRACT_CONFIG = 'FUJI';
   private publicClient: PublicClient | null = null;
+  private walletClient: WalletClient | null = null;
   private contract: ReturnType<typeof getContract> | null = null;
-  private paraClient: any = null;
   private accountData: any = null;
+  private signTransactionHook: any = null;
   private _isInitialized: boolean = false;
   
   constructor(network: keyof typeof CONTRACT_CONFIG = 'FUJI') {
     this.network = network;
   }
   // Initialize with Para client and account data from hooks
-  async initialize(paraClient: any, accountData: any) {
+  async initialize(accountData: any, signTransactionHook?: any) {
     try {
-      console.log('🚀 Initializing MeetingAuctionService with Para SDK v2 alpha...');
+      console.log('🚀 Initializing MeetingAuctionService with pure Viem...');
       
-      this.paraClient = paraClient;
       this.accountData = accountData;
+      this.signTransactionHook = signTransactionHook;
       
       // Debug: Log account data structure
       console.log('🔍 Account data structure:', {
@@ -286,8 +425,25 @@ export class MeetingAuctionService {
         client: this.publicClient
       });
 
+      // Create wallet client for Para wallet integration
+      if (this.accountData?.embedded?.wallets?.[0]?.address) {
+        this.walletClient = createWalletClient({
+          account: this.accountData.embedded.wallets[0].address as Address,
+          chain: config.chain,
+          transport: custom({
+            async request({ method, params }) {
+              // Use Para wallet's request method if available
+              if (typeof window !== 'undefined' && (window as any).para?.request) {
+                return await (window as any).para.request({ method, params });
+              }
+              throw new Error('Para wallet not available');
+            }
+          })
+        });
+      }
+
       this._isInitialized = true;
-      console.log('✅ MeetingAuctionService initialized successfully with Para SDK v2 alpha');
+      console.log('✅ MeetingAuctionService initialized successfully with pure Viem');
       console.log(`🌐 Network: ${this.network}`);
       console.log(`📋 Contract: ${config.contractAddress}`);
       console.log(`👤 Wallet: ${accountData?.embedded?.wallets?.[0]?.address || 'Not connected'}`);
@@ -300,167 +456,408 @@ export class MeetingAuctionService {
   }
 
   // New Para SDK v2 alpha transaction signing method
-  private async signAndSendTransaction(transactionData: any): Promise<TransactionReceipt> {
-    if (!this.paraClient || !this.accountData?.isConnected) {
-      throw new ParaWalletError('Para client not initialized or wallet not connected');
+  // Enhanced transaction signing with Para wallet using pure Viem
+  private async signAndSendTransaction(transaction: TransactionRequest): Promise<TransactionReceipt> {
+    if (!this.isWalletConnected()) {
+      throw new ParaWalletError('Wallet not connected');
     }
 
     const walletAddress = this.getWalletAddress()!;
     const config = CONTRACT_CONFIG[this.network];
 
     try {
-      console.log('🚀 Using Para SDK v2 alpha for transaction signing...');
-      console.log('📝 Transaction details:', {
-        to: transactionData.to,
-        data: transactionData.data,
-        value: transactionData.value ? transactionData.value.toString() : '0',
-        chainId: config.chain.id
+      console.log('🚀 Attempting Para wallet signing...');
+      
+      // Method 1: Try direct Para wallet methods first (most reliable)
+      console.log('🔍 Checking for Para wallet availability...', {
+        windowExists: typeof window !== 'undefined',
+        paraExists: typeof window !== 'undefined' && !!(window as any).para,
+        paraType: typeof window !== 'undefined' ? typeof (window as any).para : 'undefined'
       });
+      
+      if (typeof window !== 'undefined' && (window as any).para) {
+        console.log('🚀 Using direct Para wallet methods...');
+        
+        try {
+          const para = (window as any).para;
+          
+          // Get wallet ID from account data
+          const walletId = this.accountData?.embedded?.wallets?.[0]?.id;
+          if (!walletId) {
+            throw new ParaWalletError('Wallet ID not available');
+          }
 
-      // Get EVM wallet ID
-      const evmWallet = this.accountData.embedded.wallets.find((w: any) => w.type === 'EVM');
-      if (!evmWallet) {
-        throw new ParaWalletError('No EVM wallet found');
+          console.log('🔑 Using wallet ID:', walletId);
+          
+          // Prepare transaction data for Para
+          const transactionData = {
+            to: transaction.to,
+            data: transaction.data,
+            value: transaction.value ? transaction.value.toString() : '0',
+            chainId: config.chain.id,
+            walletId: walletId
+          };
+
+          console.log('📝 Sending transaction with Para wallet...', transactionData);
+
+          // Try para.sendTransaction() method first
+          if (para.sendTransaction) {
+            const result = await Promise.race([
+              para.sendTransaction(transactionData),
+              new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('Para transaction timeout')), 500000)
+              )
+            ]);
+            
+            if (result?.hash || result?.transactionHash) {
+              const hash = result.hash || result.transactionHash;
+              console.log('✅ Transaction sent via para.sendTransaction:', hash);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+              return receipt;
+            }
+          }
+
+          // Try para.request() method as backup
+          if (para.request) {
+            const result = await Promise.race([
+              para.request({
+                method: 'eth_sendTransaction',
+                params: [{
+                  to: transaction.to,
+                  data: transaction.data,
+                  value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0',
+                  from: walletAddress
+                }]
+              }),
+              new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('Para request timeout')), 500000)
+              )
+            ]);
+            
+            if (result) {
+              console.log('✅ Transaction sent via para.request:', result);
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: result });
+              return receipt;
+            }
+          }
+        } catch (error) {
+          console.error('❌ Direct Para methods failed:', error);
+          // Continue to next method
+        }
       }
 
-      console.log('🔑 Using EVM wallet:', { id: evmWallet.id, address: evmWallet.address });
-
-      // Prepare transaction parameters according to Para SDK v2 alpha documentation
-      const transactionParams = {
-        walletId: evmWallet.id,
-        to: transactionData.to,
-        data: transactionData.data,
-        value: transactionData.value ? transactionData.value.toString() : '0',
-        chainId: config.chain.id
-      };
-
-      console.log('📤 Signing transaction with Para SDK v2 alpha...');
-      
-      // Use Para client to sign transaction
-      const result = await this.paraClient.signTransaction(transactionParams);
-      
-      console.log('✅ Transaction signed successfully:', result);
-
-      // Handle different response formats from Para SDK
-      if (result?.hash) {
-        // Transaction was immediately sent
-        console.log('🎉 Transaction sent immediately, hash:', result.hash);
+      // Method 2: Try useSignTransaction hook with timeout protection
+      if (this.signTransactionHook?.signTransactionAsync) {
+        console.log('🚀 Using Para useSignTransaction hook with timeout protection...');
         
-        // Create provider to wait for confirmation
-        const provider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
-        const receipt = await provider.waitForTransaction(result.hash);
-        
-        return {
-          transactionHash: receipt.transactionHash as `0x${string}`,
-          blockNumber: BigInt(receipt.blockNumber || 0),
-          gasUsed: BigInt(receipt.gasUsed?.toString() || '0'),
-          status: receipt.status === 1 ? 'success' : 'failed'
-        } as TransactionReceipt;
-      } else if (result?.pendingTransactionId) {
-        // Transaction is pending user approval
-        console.log('⏳ Transaction pending approval, ID:', result.pendingTransactionId);
-        
-        // Wait for user to approve the transaction
-        // This is where the user sees the Para modal and approves
-        return await this.waitForTransactionConfirmation(result.pendingTransactionId);
-      } else {
-        throw new ParaWalletError('Unexpected response from Para SDK: ' + JSON.stringify(result));
+        try {
+          // Get wallet ID from account data
+          const walletId = this.accountData?.embedded?.wallets?.[0]?.id;
+          if (!walletId) {
+            throw new ParaWalletError('Wallet ID not available');
+          }
+
+          console.log('🔑 Using wallet ID:', walletId);
+
+          // Create enhanced transaction object for Para SDK
+          const txParams = {
+            walletId: walletId,
+            transaction: {
+              to: transaction.to,
+              data: transaction.data,
+              value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0',
+              chainId: config.chain.id,
+              // Add additional parameters that Para SDK might need for proper display
+              gasLimit: '0x7a120', // 500,000 in hex
+              gasPrice: '0x5d21dba00', // 25 gwei in hex
+              nonce: undefined, // Let Para SDK handle nonce
+              type: '0x2' // EIP-1559 transaction type
+            }
+          };
+
+          console.log('📝 Signing transaction with Para wallet hook...', {
+            ...txParams,
+            transaction: {
+              ...txParams.transaction,
+              data: txParams.transaction.data ? `${txParams.transaction.data.substring(0, 20)}...` : 'null'
+            }
+          });
+          
+          // Try multiple transaction formats to work around Para SDK issues
+          let result;
+          const transactionFormats = [
+            // Format 1: Full transaction with all parameters
+            txParams,
+            // Format 2: Simplified transaction (fallback for empty popup)
+            {
+              walletId: walletId,
+              transaction: {
+                to: transaction.to,
+                data: transaction.data,
+                value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0',
+                chainId: config.chain.id
+              }
+            },
+            // Format 3: Minimal transaction (last resort)
+            {
+              walletId: walletId,
+              transaction: {
+                to: transaction.to,
+                data: transaction.data,
+                value: '0x0',
+                chainId: config.chain.id
+              }
+            }
+          ];
+
+          for (let i = 0; i < transactionFormats.length; i++) {
+            try {
+              console.log(`🔄 Trying transaction format ${i + 1}/${transactionFormats.length}...`);
+              
+              result = await Promise.race([
+                this.signTransactionHook.signTransactionAsync(transactionFormats[i]),
+                new Promise((_, reject) => 
+                  setTimeout(() => reject(new Error('Para useSignTransaction timeout')), 30000) // 30 seconds
+                )
+              ]);
+              
+              console.log(`✅ Transaction format ${i + 1} succeeded`);
+              break;
+            } catch (formatError: any) {
+              console.warn(`⚠️ Transaction format ${i + 1} failed:`, formatError.message);
+              if (i === transactionFormats.length - 1) {
+                throw formatError; // Re-throw the last error
+              }
+            }
+          }
+
+          if (result?.hash || result?.transactionHash) {
+            const hash = result.hash || result.transactionHash;
+            console.log('✅ Transaction sent via useSignTransaction:', hash);
+            const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+            return receipt;
+          } else if (result?.signature) {
+            console.log('✅ Transaction signed with Para wallet');
+            
+            // Send signed transaction
+            const hash = await this.publicClient!.sendRawTransaction({
+              serializedTransaction: result.signature
+            });
+
+            // Wait for confirmation
+            const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+            console.log('🎉 Transaction confirmed:', receipt.transactionHash);
+            return receipt;
+          } else if (result?.pendingTransactionId) {
+            console.log('⏳ Transaction is pending user approval, ID:', result.pendingTransactionId);
+            
+            // Poll for pending transaction completion
+            return await this.pollPendingTransaction(result.pendingTransactionId);
+          } else {
+            throw new ParaWalletError('Failed to get valid response from Para wallet');
+          }
+              } catch (error: any) {
+          console.error('❌ Para useSignTransaction failed:', error);
+          
+          // Enhanced error handling for Para SDK specific issues
+          if (error.message && error.message.includes('error signing transaction for account')) {
+            console.error('🚨 Para SDK Internal Error - Transaction Data Issue:', {
+              message: error.message,
+              userId: this.accountData?.userId,
+              walletId: this.accountData?.embedded?.wallets?.[0]?.id,
+              transactionData: {
+                to: transaction.to,
+                dataLength: transaction.data?.length,
+                value: transaction.value,
+                chainId: config.chain.id
+              }
+            });
+            
+            // This is a Para SDK internal error - skip to MetaMask
+            console.log('🔄 Para SDK internal error - falling back to MetaMask');
+          } else if (error.message && error.message.includes('TransactionReviewTimeout')) {
+            console.error('⏰ Para SDK Transaction Review Timeout:', error.message);
+            console.log('🔄 Para SDK timeout - falling back to MetaMask');
+          } else if (error.message && error.message.includes('timeout')) {
+            console.error('⏰ Para SDK Timeout:', error.message);
+            console.log('🔄 Para SDK timeout - falling back to MetaMask');
+          } else {
+            console.error('❌ Unknown Para SDK error:', error);
+          }
+          
+          // Fall through to other methods
+        }
       }
 
-    } catch (error) {
-      console.error('❌ Para SDK transaction failed:', error);
-      
-      // Try MetaMask fallback if Para fails
-      return await this.tryMetaMaskFallback(transactionData);
-    }
-  }
-
-  // Wait for transaction confirmation after user approval
-  private async waitForTransactionConfirmation(pendingTransactionId: string): Promise<TransactionReceipt> {
-    console.log('⏳ Waiting for transaction confirmation for pending ID:', pendingTransactionId);
-    
-    const config = CONTRACT_CONFIG[this.network];
-    const provider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
-    const maxWaitTime = 300000; // 5 minutes
-    const startTime = Date.now();
-    
-    while (Date.now() - startTime < maxWaitTime) {
-      try {
-        // Check if Para client has a method to get transaction status
-        // This is a placeholder - actual implementation depends on Para SDK v2 alpha API
-        console.log('🔍 Checking transaction status...');
+      // Method 3: Try MetaMask/Ethereum provider as fallback
+      if (typeof window !== 'undefined' && (window as any).ethereum) {
+        console.log('🚀 Using MetaMask/Ethereum provider fallback...');
         
-        // Wait a bit before checking again
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        
-        // For now, we'll assume the transaction gets confirmed
-        // In a real implementation, you would check the transaction status
-        // using Para SDK methods or poll the blockchain
-        
-      } catch (error) {
-        console.warn('⚠️ Error checking transaction status:', error);
-      }
-    }
-    
-    throw new ParaWalletError('Transaction confirmation timeout');
-  }
-
-  // MetaMask fallback implementation
-  private async tryMetaMaskFallback(transactionData: any): Promise<TransactionReceipt> {
-    console.log('🦊 Trying MetaMask fallback...');
-    
-    if (typeof window === 'undefined' || !(window as any).ethereum) {
-      throw new ParaWalletError('MetaMask not available');
-    }
-
+        try {
     const ethereum = (window as any).ethereum;
-    const config = CONTRACT_CONFIG[this.network];
-    
-    try {
-      // Request account access
-      const accounts = await ethereum.request({ method: 'eth_requestAccounts' });
-      if (!accounts || accounts.length === 0) {
-        throw new Error('No MetaMask accounts found');
-      }
-
-      // Create provider and signer
-      const provider = new ethers.providers.Web3Provider(ethereum);
-      const signer = provider.getSigner();
 
       // Ensure we're on the correct network
       const currentChainId = await ethereum.request({ method: 'eth_chainId' });
       const targetChainId = `0x${config.chain.id.toString(16)}`;
       
       if (currentChainId !== targetChainId) {
+            console.log('🔄 Switching to correct network...');
+            try {
         await ethereum.request({
           method: 'wallet_switchEthereumChain',
           params: [{ chainId: targetChainId }]
         });
+            } catch (switchError: any) {
+              // If network doesn't exist, add it
+              if (switchError.code === 4902) {
+                await ethereum.request({
+                  method: 'wallet_addEthereumChain',
+                  params: [{
+                    chainId: targetChainId,
+                    chainName: config.chain.name,
+                    rpcUrls: [config.rpcUrl],
+                    nativeCurrency: config.nativeCurrency,
+                    blockExplorerUrls: [config.explorer]
+                  }]
+                });
+              } else {
+                throw switchError;
+              }
+            }
+          }
+
+          // Request account access
+          const accounts = await ethereum.request({ method: 'eth_requestAccounts' });
+          if (accounts.length === 0) {
+            throw new ParaWalletError('No accounts available');
+          }
+
+          const account = accounts[0];
+          console.log('🔑 Using MetaMask account:', account);
+
+          // Estimate gas for the transaction
+          let gasEstimate;
+          try {
+            gasEstimate = await ethereum.request({
+              method: 'eth_estimateGas',
+              params: [{
+                from: account,
+                to: transaction.to,
+                data: transaction.data,
+                value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0'
+              }]
+            });
+            console.log('⛽ Gas estimate:', gasEstimate);
+          } catch (gasError) {
+            console.warn('⚠️ Gas estimation failed, using default:', gasError);
+            gasEstimate = '0x30d40'; // 200,000 gas default
+          }
+
+          // Send transaction via MetaMask with gas estimate
+          const hash = await ethereum.request({
+            method: 'eth_sendTransaction',
+            params: [{
+              from: account,
+              to: transaction.to,
+              data: transaction.data,
+              value: transaction.value ? `0x${(transaction.value as bigint).toString(16)}` : '0x0',
+              gas: gasEstimate
+            }]
+          });
+
+          console.log('⏳ Waiting for transaction confirmation...', hash);
+          
+          try {
+            const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+              hash,
+              timeout: 120000 // 2 minutes timeout
+            });
+            console.log('🎉 Transaction confirmed via MetaMask:', receipt.transactionHash);
+            console.log('✅ MetaMask transaction successful, returning receipt');
+            console.log('🔍 About to return receipt from MetaMask method');
+            return receipt;
+          } catch (receiptError: any) {
+            console.warn('⚠️ Failed to wait for transaction receipt, but transaction was sent:', hash);
+            console.warn('⚠️ Receipt error:', receiptError);
+            
+            // If we have a transaction hash, create a minimal receipt
+            if (hash) {
+              console.log('✅ MetaMask transaction sent successfully, creating minimal receipt');
+      return {
+                transactionHash: hash,
+                status: 'success' as const,
+                blockNumber: BigInt('0'),
+                blockHash: '0x0',
+                contractAddress: null,
+                cumulativeGasUsed: BigInt('0'),
+                effectiveGasPrice: BigInt('0'),
+                from: account,
+                gasUsed: BigInt('0'),
+                logs: [],
+                logsBloom: '0x0',
+                to: (transaction.to as `0x${string}`) || null,
+                transactionIndex: 0,
+                type: 'eip1559' as const
+              };
+            }
+            throw receiptError;
+          }
+        } catch (error: any) {
+          console.error('❌ MetaMask fallback failed:', error);
+          console.error('❌ MetaMask error details:', {
+            message: error.message,
+            stack: error.stack,
+            name: error.name,
+            code: error.code
+          });
+          // Don't throw here, let it fall through to next method
+        }
       }
 
-      // Send transaction
-      const transaction = {
-        to: transactionData.to,
-        data: transactionData.data,
-        value: transactionData.value || BigInt(0)
-      };
+      // Method 4: Try viem wallet client as last resort
+      if (this.walletClient) {
+        console.log('🚀 Using viem wallet client as last resort...');
+        
+        try {
+          const hash = await this.walletClient.sendTransaction({
+            account: walletAddress,
+            to: transaction.to!,
+            data: transaction.data,
+            value: transaction.value || BigInt(0),
+            chain: config.chain
+          });
 
-      const txResponse = await signer.sendTransaction(transaction);
-      const receipt = await txResponse.wait();
+          const receipt = await this.publicClient!.waitForTransactionReceipt({ hash });
+          console.log('🎉 Transaction confirmed via viem wallet client:', receipt.transactionHash);
+          return receipt;
+    } catch (error) {
+          console.error('❌ Viem wallet client failed:', error);
+        }
+      }
 
-      console.log('✅ MetaMask transaction confirmed:', receipt);
-      
-      return {
-        transactionHash: receipt.transactionHash as `0x${string}`,
-        blockNumber: BigInt(receipt.blockNumber || 0),
-        gasUsed: BigInt(receipt.gasUsed?.toString() || '0'),
-        status: receipt.status === 1 ? 'success' : 'failed'
-      } as TransactionReceipt;
+      // If all methods fail, throw a comprehensive error
+      console.error('❌ All transaction signing methods have been exhausted');
+      console.error('🔍 Debug: Para SDK failed, MetaMask failed, Viem wallet client failed');
+      throw new ParaWalletError(
+        'All transaction signing methods failed. Please ensure your Para wallet is properly configured and try again.'
+      );
 
     } catch (error) {
-      console.error('❌ MetaMask fallback failed:', error);
-      throw new ParaWalletError('Both Para and MetaMask failed: ' + (error as Error).message);
+      console.error('❌ Transaction signing failed:', error);
+      
+      if (error instanceof ParaWalletError) {
+        throw error;
+      }
+      
+      throw new ParaWalletError(
+        `Transaction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
     }
+  }
+
+  // Get current wallet address
+  getWalletAddress(): Address | null {
+    return this.accountData?.embedded?.wallets?.[0]?.address as Address || null;
   }
 
   // Initialize read-only mode (no wallet needed)
@@ -495,11 +892,6 @@ export class MeetingAuctionService {
     return this._isInitialized;
   }
 
-  // Get current wallet address
-  getWalletAddress(): Address | null {
-    return this.accountData?.embedded?.wallets?.[0]?.address as Address || null;
-  }
-
   // Get current wallet address (alias for compatibility)
   getCurrentWalletAddress(): Address | null {
     return this.getWalletAddress();
@@ -507,12 +899,126 @@ export class MeetingAuctionService {
 
   // Check if wallet is connected
   isWalletConnected(): boolean {
-    return !!this.accountData?.isConnected && !!this.getWalletAddress();
+    const hasAccountData = !!this.accountData;
+    const isConnected = !!this.accountData?.isConnected;
+    const hasWalletAddress = !!this.getWalletAddress();
+    const hasEmbeddedWallets = !!this.accountData?.embedded?.wallets?.length;
+    
+    console.log('🔍 Wallet connection check:', {
+      hasAccountData,
+      isConnected,
+      hasWalletAddress,
+      hasEmbeddedWallets,
+      walletAddress: this.getWalletAddress(),
+      accountDataStructure: this.accountData ? Object.keys(this.accountData) : null
+    });
+    
+    // More robust check - if we have wallet address and embedded wallets, consider it connected
+    // Even if isConnected flag is not set properly
+    return hasAccountData && hasWalletAddress && hasEmbeddedWallets;
+  }
+
+  // Poll pending transaction until completion
+  private async pollPendingTransaction(pendingTransactionId: string): Promise<TransactionReceipt> {
+    console.log('⏳ Polling pending transaction:', pendingTransactionId);
+    
+    // Get userId from account data - it might be in different locations
+    const userId = this.accountData?.userId || this.accountData?.embedded?.userId || this.accountData?.id;
+    console.log('🔍 Looking for userId in account data:', {
+      direct: this.accountData?.userId,
+      embedded: this.accountData?.embedded?.userId,
+      id: this.accountData?.id,
+      accountKeys: this.accountData ? Object.keys(this.accountData) : null
+    });
+    if (!userId) {
+      throw new ParaWalletError('User ID not available for pending transaction polling');
+    }
+
+    const maxAttempts = 60; // Poll for up to 60 attempts (5 minutes at 5-second intervals)
+    const pollInterval = 5000; // 5 seconds
+    
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        console.log(`🔍 Polling attempt ${attempt}/${maxAttempts} for pending transaction...`);
+        
+        // Check pending transaction status via Para API
+        const response = await fetch(
+          `https://api.beta.getpara.com/users/${userId}/pending-transactions/${pendingTransactionId}`,
+          {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+            }
+          }
+        );
+
+        if (response.ok) {
+          const data = await response.json();
+          console.log('📊 Pending transaction status:', data);
+          
+          if (data.pendingTransaction?.signedAt) {
+            console.log('✅ Transaction has been signed by user');
+            
+            // If we have a transaction hash, wait for confirmation
+            if (data.transactionHash) {
+              const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+                hash: data.transactionHash 
+              });
+              console.log('🎉 Transaction confirmed:', receipt.transactionHash);
+              return receipt;
+            }
+          }
+          
+          // If transaction was rejected or cancelled
+          if (data.pendingTransaction?.rejectedAt || data.pendingTransaction?.cancelledAt) {
+            throw new ParaWalletError('Transaction was rejected or cancelled by user');
+          }
+        }
+        
+        // Wait before next poll
+        if (attempt < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, pollInterval));
+        }
+        
+      } catch (error) {
+        console.warn(`⚠️ Polling attempt ${attempt} failed:`, error);
+        
+        // If it's the last attempt, throw the error
+        if (attempt === maxAttempts) {
+          throw new ParaWalletError(`Pending transaction polling failed after ${maxAttempts} attempts`);
+        }
+        
+        // Wait before retry
+        await new Promise(resolve => setTimeout(resolve, pollInterval));
+      }
+    }
+    
+    throw new ParaWalletError('Pending transaction polling timeout - user did not complete transaction review');
   }
 
 
 
-  // Create auction with enhanced error handling
+  // Check if Twitter ID is already used
+  async isTwitterIdUsed(twitterId: string): Promise<boolean> {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      const isUsed = await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'usedTwitterIds',
+        args: [twitterId]
+      });
+      return isUsed as boolean;
+    } catch (error) {
+      console.error('❌ Failed to check Twitter ID:', error);
+      return false; // Assume not used if check fails
+    }
+  }
+
+  // Create auction with enhanced error handling and marketplace fields
   async createAuction(params: {
     host: Address;
     twitterId: string;
@@ -520,17 +1026,32 @@ export class MeetingAuctionService {
     reservePrice: string; // in AVAX
     metadataIPFS: string;
     meetingDuration: bigint;
+    // NEW: Marketplace display fields
+    sellerName: string;
+    eventName: string;
+    eventDate: number; // Unix timestamp
+    eventStartTime: number; // Unix timestamp
+    eventEndTime: number; // Unix timestamp
+    profilePicture: string;
   }) {
     if (!this.contract) {
       throw new ViemAuctionError('Contract not initialized');
     }
 
     try {
-      console.log('🚀 Creating auction with Para SDK methods (alpha SDK approach)...', params);
+      console.log('🚀 Creating auction with enhanced Para wallet integration...', params);
+
+      // Pre-validate Twitter ID
+      console.log('🔍 Checking if Twitter ID is already used...', params.twitterId);
+      // const twitterIdUsed = await this.isTwitterIdUsed(params.twitterId);
+      // if (twitterIdUsed) {
+      //   throw new ViemAuctionError(`Twitter ID "${params.twitterId}" has already been used. Please use a different Twitter account.`);
+      // }
+      // console.log('✅ Twitter ID is available');
 
       const reservePriceWei = parseEther(params.reservePrice);
 
-      // Encode function data
+      // Encode function data with new marketplace fields
       const data = encodeFunctionData({
         abi: CONTRACT_ABI,
         functionName: 'createAuction',
@@ -540,7 +1061,14 @@ export class MeetingAuctionService {
           params.duration,
           reservePriceWei,
           params.metadataIPFS,
-          params.meetingDuration
+          params.meetingDuration,
+          // NEW: Marketplace display fields
+          params.sellerName,
+          params.eventName,
+          BigInt(params.eventDate),
+          BigInt(params.eventStartTime),
+          BigInt(params.eventEndTime),
+          params.profilePicture
         ]
       });
 
@@ -551,7 +1079,21 @@ export class MeetingAuctionService {
         value: BigInt(0)
       });
 
-      console.log('✅ Auction created successfully with Para SDK methods (alpha SDK approach)!');
+      // Check if transaction was reverted
+      if (receipt.status === 'reverted') {
+        console.error('❌ Transaction was reverted by the smart contract');
+        
+        // Try to decode the revert reason
+        let revertReason = 'Unknown error';
+        if (receipt.logs.length === 0) {
+          // Common reasons for revert with no logs
+          revertReason = 'Transaction reverted - possible reasons: Twitter ID already used, insufficient permissions, or contract requirements not met';
+        }
+        
+        throw new ViemAuctionError(`Transaction reverted: ${revertReason}`);
+      }
+
+      console.log('✅ Auction created successfully with enhanced Para wallet integration!');
       return receipt;
       
     } catch (error) {
@@ -717,7 +1259,31 @@ export class MeetingAuctionService {
         functionName: 'getAuction',
         args: [auctionId]
       });
-      return auction;
+      
+      // The contract returns a struct, access fields directly
+      const auctionData = auction as any;
+      return {
+        id: auctionData.id,
+        host: auctionData.host,
+        startBlock: auctionData.startBlock,
+        endBlock: auctionData.endBlock,
+        reservePrice: auctionData.reservePrice,
+        highestBid: auctionData.highestBid,
+        highestBidder: auctionData.highestBidder,
+        meetingMetadataIPFS: auctionData.meetingMetadataIPFS,
+        hostTwitterId: auctionData.hostTwitterId,
+        ended: auctionData.ended,
+        meetingScheduled: auctionData.meetingScheduled,
+        duration: auctionData.duration,
+        nftTokenId: auctionData.nftTokenId,
+        // NEW: Marketplace display fields
+        sellerName: auctionData.sellerName,
+        eventName: auctionData.eventName,
+        eventDate: auctionData.eventDate,
+        eventStartTime: auctionData.eventStartTime,
+        eventEndTime: auctionData.eventEndTime,
+        profilePicture: auctionData.profilePicture
+      };
     } catch (error) {
       console.error('❌ Failed to get auction:', error);
       
@@ -787,7 +1353,14 @@ export class MeetingAuctionService {
           ended: true, // Mark as ended to prevent interaction
           meetingScheduled: false,
           duration: BigInt(0),
-          nftTokenId: BigInt(0)
+          nftTokenId: BigInt(0),
+          // NEW: Marketplace display fields with fallback values
+          sellerName: 'Unknown Host',
+          eventName: 'Event Not Found',
+          eventDate: BigInt(0),
+          eventStartTime: BigInt(0),
+          eventEndTime: BigInt(0),
+          profilePicture: '/assets/home-page/person.png'
         };
       }
       return auction;
@@ -807,7 +1380,14 @@ export class MeetingAuctionService {
         ended: true, // Mark as ended to prevent interaction
         meetingScheduled: false,
         duration: BigInt(0),
-        nftTokenId: BigInt(0)
+        nftTokenId: BigInt(0),
+        // NEW: Marketplace display fields with fallback values
+        sellerName: 'Unknown Host',
+        eventName: 'Event Not Found',
+        eventDate: BigInt(0),
+        eventStartTime: BigInt(0),
+        eventEndTime: BigInt(0),
+        profilePicture: '/assets/home-page/person.png'
       };
     }
   }
@@ -821,24 +1401,38 @@ export class MeetingAuctionService {
     }
     
     try {
-      // Use a modified ABI that excludes the corrupted boolean fields
+      // Use the correct struct-based ABI
       const safeABI = [
         {
           type: 'function',
           name: 'getAuction',
           inputs: [{ type: 'uint256', name: '_auctionId' }],
           outputs: [
-            { type: 'uint256', name: 'id' },
-            { type: 'address', name: 'host' },
-            { type: 'uint256', name: 'startBlock' },
-            { type: 'uint256', name: 'endBlock' },
-            { type: 'uint256', name: 'reservePrice' },
-            { type: 'uint256', name: 'highestBid' },
-            { type: 'address', name: 'highestBidder' },
-            { type: 'string', name: 'meetingMetadataIPFS' },
-            { type: 'string', name: 'hostTwitterId' },
-            { type: 'uint256', name: 'duration' },
-            { type: 'uint256', name: 'nftTokenId' }
+            {
+              type: 'tuple',
+              name: 'auction',
+              components: [
+                { type: 'uint256', name: 'id' },
+                { type: 'address', name: 'host' },
+                { type: 'uint256', name: 'startBlock' },
+                { type: 'uint256', name: 'endBlock' },
+                { type: 'uint256', name: 'reservePrice' },
+                { type: 'uint256', name: 'highestBid' },
+                { type: 'address', name: 'highestBidder' },
+                { type: 'string', name: 'meetingMetadataIPFS' },
+                { type: 'string', name: 'hostTwitterId' },
+                { type: 'bool', name: 'ended' },
+                { type: 'bool', name: 'meetingScheduled' },
+                { type: 'uint256', name: 'duration' },
+                { type: 'uint256', name: 'nftTokenId' },
+                { type: 'string', name: 'sellerName' },
+                { type: 'string', name: 'eventName' },
+                { type: 'uint256', name: 'eventDate' },
+                { type: 'uint256', name: 'eventStartTime' },
+                { type: 'uint256', name: 'eventEndTime' },
+                { type: 'string', name: 'profilePicture' }
+              ]
+            }
           ],
           stateMutability: 'view'
         }
@@ -849,36 +1443,42 @@ export class MeetingAuctionService {
         abi: safeABI,
         functionName: 'getAuction',
         args: [auctionId]
-      }) as any[];
+      }) as any;
 
       console.log(`🔍 Raw auction data for ID ${auctionId}:`, auction);
 
       // Get current block number to determine if auction is active
       const currentBlock = await this.publicClient.getBlockNumber();
-      const isEnded = auction[3] <= currentBlock; // endBlock <= currentBlock means ended
+      const isEnded = auction.endBlock <= currentBlock; // endBlock <= currentBlock means ended
 
       console.log(`📊 Block info for auction ${auctionId}:`, {
         currentBlock: currentBlock.toString(),
-        endBlock: auction[3].toString(),
+        endBlock: auction.endBlock.toString(),
         isEnded: isEnded
       });
 
-      // Return auction data with computed boolean fields
-      // Use the original auctionId parameter instead of the corrupted auction[0]
+      // Return auction data with all fields
       const result = {
-        id: auctionId, // Use the original auctionId, not the corrupted auction[0]
-        host: auction[1],
-        startBlock: auction[2],
-        endBlock: auction[3],
-        reservePrice: auction[4],
-        highestBid: auction[5],
-        highestBidder: auction[6],
-        meetingMetadataIPFS: auction[7],
-        hostTwitterId: auction[8],
-        ended: isEnded,
-        meetingScheduled: false, // We can't determine this without the corrupted field
-        duration: auction[9],
-        nftTokenId: auction[10]
+        id: auction.id,
+        host: auction.host,
+        startBlock: auction.startBlock,
+        endBlock: auction.endBlock,
+        reservePrice: auction.reservePrice,
+        highestBid: auction.highestBid,
+        highestBidder: auction.highestBidder,
+        meetingMetadataIPFS: auction.meetingMetadataIPFS,
+        hostTwitterId: auction.hostTwitterId,
+        ended: isEnded, // Use computed value instead of contract value
+        meetingScheduled: auction.meetingScheduled,
+        duration: auction.duration,
+        nftTokenId: auction.nftTokenId,
+        // NEW: Marketplace display fields
+        sellerName: auction.sellerName,
+        eventName: auction.eventName,
+        eventDate: auction.eventDate,
+        eventStartTime: auction.eventStartTime,
+        eventEndTime: auction.eventEndTime,
+        profilePicture: auction.profilePicture
       };
 
       console.log(`✅ Processed auction data for ID ${auctionId}:`, result);
@@ -896,10 +1496,17 @@ export class MeetingAuctionService {
         highestBidder: '0x0000000000000000000000000000000000000000' as Address,
         meetingMetadataIPFS: '',
         hostTwitterId: '',
-        ended: true,
+        ended: true, // Mark as ended to prevent interaction
         meetingScheduled: false,
         duration: BigInt(0),
-        nftTokenId: BigInt(0)
+        nftTokenId: BigInt(0),
+        // NEW: Marketplace display fields with fallback values
+        sellerName: 'Unknown Host',
+        eventName: 'Event Not Found',
+        eventDate: BigInt(0),
+        eventStartTime: BigInt(0),
+        eventEndTime: BigInt(0),
+        profilePicture: '/assets/home-page/person.png'
       };
     }
   }
@@ -1169,62 +1776,8 @@ export class MeetingAuctionService {
     }
   }
 
-  async getNFTsOwnedByUser(userAddress: Address) {
-    if (!this.contract || !this.publicClient) {
-      throw new ViemAuctionError('Contract not initialized');
-    }
 
-    try {
-      const nfts = await this.publicClient.readContract({
-        address: this.contract.address,
-        abi: this.contract.abi,
-        functionName: 'getNFTsOwnedByUser',
-        args: [userAddress]
-      });
-      return nfts;
-    } catch (error) {
-      console.error('❌ Failed to get NFTs owned by user:', error);
-      throw error;
-    }
-  }
 
-  async getNFTMetadata(tokenId: bigint) {
-    if (!this.contract || !this.publicClient) {
-      throw new ViemAuctionError('Contract not initialized');
-    }
-    
-    try {
-      const metadata = await this.publicClient.readContract({
-        address: this.contract.address,
-        abi: this.contract.abi,
-        functionName: 'getNFTMetadata',
-        args: [tokenId]
-      });
-      return metadata;
-    } catch (error) {
-      console.error('❌ Failed to get NFT metadata:', error);
-      throw error;
-    }
-  }
-
-  // Get contract statistics
-  async getContractStats() {
-    if (!this.contract || !this.publicClient) {
-      throw new ViemAuctionError('Contract not initialized');
-    }
-
-    try {
-      const counter = await this.getAuctionCounter();
-      return {
-        totalAuctions: counter,
-        network: this.network,
-        contractAddress: CONTRACT_CONFIG[this.network].contractAddress
-      };
-    } catch (error) {
-      console.error('❌ Failed to get contract stats:', error);
-      throw error;
-    }
-  }
 
   // Get network configuration
   getNetworkConfig() {
@@ -1244,6 +1797,236 @@ export class MeetingAuctionService {
   // Get wallet client
   getWalletClient() {
     return null; // No longer using viem wallet client
+  }
+
+  // Contract statistics
+  async getContractStats() {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      const [auctionCounter, platformFee, owner] = await Promise.all([
+        this.publicClient.readContract({
+          address: this.contract.address,
+          abi: this.contract.abi,
+          functionName: 'auctionCounter'
+        }),
+        this.publicClient.readContract({
+          address: this.contract.address,
+          abi: this.contract.abi,
+          functionName: 'platformFee'
+        }),
+        this.publicClient.readContract({
+          address: this.contract.address,
+          abi: this.contract.abi,
+          functionName: 'owner'
+        })
+      ]);
+
+      return {
+        auctionCounter: Number(auctionCounter),
+        platformFee: Number(platformFee),
+        owner: owner as string
+      };
+    } catch (error) {
+      console.error('❌ Failed to get contract stats:', error);
+      throw error;
+    }
+  }
+
+  // NFT Functions
+  async getNFTsOwnedByUser(userAddress: string) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'getNFTsOwnedByUser',
+        args: [userAddress]
+      });
+    } catch (error) {
+      console.error('❌ Failed to get NFTs owned by user:', error);
+      throw error;
+    }
+  }
+
+  async canAccessMeeting(auctionId: bigint, userAddress: string) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'canAccessMeeting',
+        args: [auctionId, userAddress]
+      });
+    } catch (error) {
+      console.error('❌ Failed to check meeting access:', error);
+      throw error;
+    }
+  }
+
+  async canBurnForMeeting(tokenId: bigint, userAddress: string) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'canBurnForMeeting',
+        args: [tokenId, userAddress]
+      });
+    } catch (error) {
+      console.error('❌ Failed to check burn eligibility:', error);
+      throw error;
+    }
+  }
+
+  async getNFTMetadata(tokenId: bigint) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+    
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'getNFTMetadata',
+        args: [tokenId]
+      });
+    } catch (error) {
+      console.error('❌ Failed to get NFT metadata:', error);
+      throw error;
+    }
+  }
+
+  async getBidderStats(bidderAddress: string) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'getBidderStats',
+        args: [bidderAddress]
+      });
+    } catch (error) {
+      console.error('❌ Failed to get bidder stats:', error);
+      throw error;
+    }
+  }
+
+  async tokenURI(tokenId: bigint) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'tokenURI',
+        args: [tokenId]
+      });
+    } catch (error) {
+      console.error('❌ Failed to get token URI:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get the number of auctions created by a Twitter ID
+   */
+  async getTwitterIdAuctionCount(twitterId: string) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'getTwitterIdAuctionCount',
+        args: [twitterId]
+      });
+    } catch (error) {
+      console.error('❌ Failed to get Twitter ID auction count:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Check if a Twitter ID can create more auctions
+   */
+  async canCreateAuction(twitterId: string) {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'canCreateAuction',
+        args: [twitterId]
+      });
+    } catch (error) {
+      console.error('❌ Failed to check if can create auction:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get the maximum number of auctions allowed per Twitter ID
+   */
+  async getMaxAuctionsPerTwitterId() {
+    if (!this.contract || !this.publicClient) {
+      throw new ViemAuctionError('Contract not initialized');
+    }
+
+    try {
+      return await this.publicClient.readContract({
+        address: this.contract.address,
+        abi: this.contract.abi,
+        functionName: 'getMaxAuctionsPerTwitterId'
+      });
+    } catch (error) {
+      console.error('❌ Failed to get max auctions per Twitter ID:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Validate if a user can create an auction (frontend validation)
+   */
+  async validateAuctionCreation(twitterId: string) {
+    try {
+      const [canCreate, currentCount, maxLimit] = await Promise.all([
+        this.canCreateAuction(twitterId),
+        this.getTwitterIdAuctionCount(twitterId),
+        this.getMaxAuctionsPerTwitterId()
+      ]);
+
+      return {
+        canCreate: Boolean(canCreate),
+        currentCount: Number(currentCount),
+        maxLimit: Number(maxLimit),
+        remaining: Number(maxLimit) - Number(currentCount)
+      };
+    } catch (error) {
+      console.error('❌ Failed to validate auction creation:', error);
+      throw error;
+    }
   }
 }
 

@@ -35,6 +35,7 @@ interface EventData {
 	closingDate: string;
 	closingTime: string;
 	floorPrice: string;
+	twitterId: string;
 	
 	generatedLink: string;
 }
@@ -66,29 +67,36 @@ export default function EventPostingModal({
 		closingDate: "2025-09-05",
 		closingTime: "11:00",
 		floorPrice: "0.1",
+		twitterId: twitterData?.username || "",
 		
 		generatedLink: "entangle.club/customURL",
 	});
 
 	const [errors, setErrors] = useState<Record<string, string>>({});
+	const [auctionLimitInfo, setAuctionLimitInfo] = useState<{
+		currentCount: number;
+		maxLimit: number;
+		remaining: number;
+		canCreate: boolean;
+	} | null>(null);
 	
 
 	// Initialize contract service when user is authenticated
 	useEffect(() => {
 		const initContract = async () => {
-			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0 && paraClient) {
-				try {
-					console.log('🚀 Initializing contract service with Para SDK v2 alpha...');
+					if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0) {
+			try {
+				console.log('🚀 Initializing contract service with pure Viem...');
 					const service = new MeetingAuctionService('FUJI');
 					
-					// Use the correct Para SDK v2 alpha initialization
-					const initialized = await service.initialize(paraClient, account);
+					// Use the correct Viem initialization with account data and sign transaction hook
+					const initialized = await service.initialize(account, { signTransactionAsync, isPending, error: signError });
 					setContractService(service);
 					setIsContractInitialized(initialized);
 					
-					if (initialized) {
-						console.log('✅ Contract service initialized for auction creation with Para SDK v2 alpha');
-					}
+									if (initialized) {
+					console.log('✅ Contract service initialized for auction creation with pure Viem');
+				}
 				} catch (error) {
 					console.error('❌ Failed to initialize contract service:', error);
 					toast.error('Failed to connect to blockchain. Please refresh and try again.');
@@ -97,7 +105,7 @@ export default function EventPostingModal({
 		};
 
 		initContract();
-	}, [account.isConnected, account.embedded.wallets, paraClient]);
+	}, [account.isConnected, account.embedded.wallets, signTransactionAsync]);
 
 	// Update seller name when Twitter data becomes available
 	useEffect(() => {
@@ -105,6 +113,24 @@ export default function EventPostingModal({
 			setEventData(prev => ({ ...prev, sellerName: twitterData.displayName || "" }));
 		}
 	}, [twitterData?.displayName, eventData.sellerName]);
+
+	// Check auction limits when Twitter ID changes
+	useEffect(() => {
+		const checkAuctionLimits = async () => {
+			if (contractService && isContractInitialized && eventData.twitterId) {
+				try {
+					const validation = await contractService.validateAuctionCreation(eventData.twitterId);
+					setAuctionLimitInfo(validation);
+					console.log('📊 Auction limit info:', validation);
+				} catch (error) {
+					console.error('❌ Failed to check auction limits:', error);
+					setAuctionLimitInfo(null);
+				}
+			}
+		};
+
+		checkAuctionLimits();
+	}, [contractService, isContractInitialized, eventData.twitterId]);
 
 	// Hide connection status after 2 seconds
 	useEffect(() => {
@@ -137,7 +163,7 @@ export default function EventPostingModal({
 			closingDate: "",
 			closingTime: "",
 			floorPrice: "",
-			
+			twitterId: twitterData?.username || "",
 			generatedLink: "entangle.club/customURL",
 		});
 	};
@@ -241,9 +267,9 @@ export default function EventPostingModal({
 					toast.success('Auction created successfully!');
 					
 					// Redirect to auctions page after a short delay
-					setTimeout(() => {
-						window.location.href = '/auctions';
-					}, 2000);
+					// setTimeout(() => {
+					// 	window.location.href = '/auctions';
+					// }, 2000);
 					
 				} catch (error: any) {
 					console.error('🔥 REAL AUCTION CREATION ERROR:', {
@@ -259,7 +285,15 @@ export default function EventPostingModal({
 					});
 					
 					// Show specific error messages
-					if (error.message.includes('Para Wallet Transaction Methods Not Available') || error.message.includes('All attempted transaction methods have failed')) {
+					if (error.message.includes('Twitter ID') && error.message.includes('already been used')) {
+						toast.error('🚫 Twitter ID Already Used\n\nThis Twitter account has already been used to create an auction.\n\n💡 Please use a different Twitter account or contact support if this is an error.');
+					} else if (error.message.includes('Transaction reverted')) {
+						toast.error('❌ Transaction Failed\n\nThe smart contract rejected your transaction.\n\nPossible reasons:\n• Twitter ID already used\n• Invalid parameters\n• Network issues\n\nPlease try again or contact support.');
+					} else if (error.message.includes('error signing transaction for account')) {
+						toast.error('🚧 Para SDK Internal Error\n\nPara SDK is experiencing internal issues with transaction signing.\n\n✅ This is a known issue with Para SDK alpha versions\n🔄 The system will automatically try MetaMask as fallback\n\n💡 If MetaMask popup appears, please approve the transaction');
+					} else if (error.message.includes('TransactionReviewTimeout')) {
+						toast.error('⏰ Para SDK Timeout\n\nThe Para SDK transaction review timed out.\n\n✅ This is a known issue with Para SDK alpha versions\n🔄 The system will automatically try MetaMask as fallback\n\n💡 If MetaMask popup appears, please approve the transaction');
+					} else if (error.message.includes('Para Wallet Transaction Methods Not Available') || error.message.includes('All attempted transaction methods have failed')) {
 						toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.\n\n📧 Contact Para support for timeline.');
 					} else if (error.message.includes('Para Wallet Transaction API Not Available') || error.message.includes('does not expose transaction signing APIs')) {
 						toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.');
@@ -281,6 +315,8 @@ export default function EventPostingModal({
 						toast.error('Transaction was rejected in wallet');
 					} else if (error.message.includes('Twitter ID already used')) {
 						toast.error('Twitter ID conflict detected. Please try again.');
+					} else if (error.message.includes('Twitter ID auction limit exceeded')) {
+						toast.error('🚫 Auction Limit Reached\n\nYou have reached the maximum number of auctions (3) for this Twitter ID.\n\n💡 Please use a different Twitter account or wait for existing auctions to end.');
 					} else if (error.message.includes('execution reverted')) {
 						// Extract the specific revert reason
 						const revertReason = error.message.match(/reason="([^"]+)"/)?.[1] || 'Transaction failed';
@@ -322,7 +358,7 @@ export default function EventPostingModal({
 			closingDate: "",
 			closingTime: "",
 			floorPrice: "",
-			
+			twitterId: twitterData?.username || "",
 			generatedLink: "entangle.club/customURL",
 		});
 		setErrors({});
@@ -345,6 +381,26 @@ export default function EventPostingModal({
 
 		if (!account.embedded.wallets?.[0]?.address) {
 			throw new Error('No wallet address found');
+		}
+
+		// Validate Twitter ID auction limit before proceeding
+		try {
+			console.log('🔍 Validating Twitter ID auction limit...');
+			const validation = await contractService.validateAuctionCreation(eventData.twitterId);
+			
+			if (!validation.canCreate) {
+				const errorMessage = `You have already created ${validation.currentCount} out of ${validation.maxLimit} allowed auctions with this Twitter ID. Please try again later or use a different Twitter account.`;
+				throw new Error(errorMessage);
+			}
+			
+			console.log(`✅ Twitter ID validation passed: ${validation.remaining} auctions remaining`);
+		} catch (error) {
+			console.error('❌ Twitter ID validation failed:', error);
+			// Show user-friendly error message
+			if (error instanceof Error && error.message.includes('already created')) {
+				toast.error('🚫 Auction Limit Reached\n\nYou have reached the maximum number of auctions (3) for this Twitter ID.\n\n💡 Please use a different Twitter account or wait for existing auctions to end.');
+			}
+			throw error;
 		}
 
 		// Calculate auction duration in blocks (assuming 2 second block time)
@@ -422,13 +478,25 @@ export default function EventPostingModal({
 				calculatedDuration: meetingDurationMinutes
 			});
 
+			// Convert dates to Unix timestamps for contract
+			const eventDateTimestamp = Math.floor(new Date(eventData.dateOfEvent).getTime() / 1000);
+			const eventStartTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.startTime}`).getTime() / 1000);
+			const eventEndTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.endTime}`).getTime() / 1000);
+
 			const tx = await contractService.createAuction({
 				host: account.embedded.wallets[0].address as `0x${string}`,
 				twitterId,
 				duration: BigInt(durationInBlocks),
 				reservePrice: eventData.floorPrice,
 				metadataIPFS,
-				meetingDuration: BigInt(meetingDurationMinutes)
+				meetingDuration: BigInt(meetingDurationMinutes),
+				// NEW: Marketplace display fields
+				sellerName: eventData.sellerName,
+				eventName: eventData.eventName,
+				eventDate: eventDateTimestamp,
+				eventStartTime: eventStartTimestamp,
+				eventEndTime: eventEndTimestamp,
+				profilePicture: twitterData?.profileImageUrl || "/assets/home-page/person.png"
 			});
 
 			console.log('✅ Auction created successfully:', tx);

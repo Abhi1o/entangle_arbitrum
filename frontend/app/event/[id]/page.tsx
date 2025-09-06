@@ -572,9 +572,12 @@ const HostEventDetails = () => {
             const base64Data = auction.meetingMetadataIPFS.replace('data:application/json;base64,', '');
             const jsonString = atob(base64Data);
             parsedMetadata = { ...parsedMetadata, ...JSON.parse(jsonString) };
+          } else if (auction.meetingMetadataIPFS && auction.meetingMetadataIPFS.length > 0) {
+            // Handle corrupted metadata
+            console.warn(`⚠️ Auction ${auction.id} has corrupted metadata: ${auction.meetingMetadataIPFS}`);
           }
         } catch (error) {
-          console.warn('Error parsing auction metadata:', error);
+          console.warn(`⚠️ Error parsing auction ${auction.id} metadata:`, error);
         }
 
         // Transform the auction data to match the expected format
