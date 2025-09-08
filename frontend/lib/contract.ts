@@ -326,7 +326,8 @@ export class MeetingAuctionService {
         to: transaction.to || '',
         data: transaction.data || '0x',
         value: transaction.value || BigInt(0),
-        gasLimit: 500000
+        gasLimit: 500000,
+        gasPrice: '25 gwei'
       });
       
       // Check balance right before sending transaction
@@ -342,7 +343,8 @@ export class MeetingAuctionService {
         to: transaction.to || '',
         data: transaction.data || '0x',
         value: transaction.value || BigInt(0),
-        gasLimit: 500000 // Higher gas limit for contract interactions
+        gasLimit: 500000, // Higher gas limit for contract interactions
+        gasPrice: ethers.utils.parseUnits('25', 'gwei') // Set reasonable gas price (25 gwei)
       });
       
       const timeoutPromise = new Promise((_, reject) => {
