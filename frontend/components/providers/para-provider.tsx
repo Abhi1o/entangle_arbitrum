@@ -111,25 +111,22 @@ export function Providers({ children }: { children: React.ReactNode }) {
             paraModalConfig={{
               // Enable Twitter OAuth
               logo: "/assets/logos/hero_logo.svg",
-              oAuthMethods: ["TWITTER"],
-              // Enable wallet injection for transaction signing
-              hideWallets: false,
-              // Enable on-ramp in test mode (set to false for production)
-              onRampTestMode: true,
-              disableEmailLogin: true,
-              disablePhoneLogin: true,
               // Enhanced theme customization to match app's design with light borders and yellow accents
               theme: {
-                foregroundColor: "#FFFFFF",
-                backgroundColor: "#0A0A0A", // Deep black background
-                accentColor: "#FFD700", // Golden yellow primary accent (like "Go to app" button)
+                foregroundColor: "#ffdf9e",
+                backgroundColor: "#151515", // Deep black background
+                accentColor: "#ffffff", // Golden yellow primary accent (like "Go to app" button)
                 mode: "dark",
-                borderRadius: "xl", // More rounded corners for modern look
+                borderRadius: "lg", // More rounded corners for modern look
                 font: "var(--font-dm-sans), system-ui, sans-serif",
               },
-              // Enhanced styling for better UX
+              oAuthMethods: ["TWITTER"],
+              disableEmailLogin: true,
+              disablePhoneLogin: true,
+              authLayout: ["AUTH:FULL"],
               recoverySecretStepEnabled: true,
-              twoFactorAuthEnabled: false,
+              hideWallets: true,
+              onRampTestMode: true,
             }}
             // Remove externalWalletConfig to allow Para to inject its own wallet  
           >

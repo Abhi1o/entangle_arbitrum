@@ -8,7 +8,7 @@ import "@getpara/react-sdk/styles.css"
 
 import { Providers } from "@/components/providers/para-provider";
 import { ThemeProvider } from "@/components/theme-provider";
-import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "sonner";
 
 const dm_sans = DM_Sans({ subsets: ["latin"],  variable: '--font-dm-sans', })
 
@@ -90,7 +90,12 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             {children}
-            <Toaster />
+            <Toaster 
+              position="top-right"
+              expand={true}
+              richColors={true}
+              closeButton={true}
+            />
           </ThemeProvider>
         </Providers>
       </body>

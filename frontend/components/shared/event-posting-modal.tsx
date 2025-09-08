@@ -86,19 +86,18 @@ export default function EventPostingModal({
 		const initContract = async () => {
 					if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0) {
 			try {
-				console.log('🚀 Initializing contract service with pure Viem...');
-					const service = new MeetingAuctionService('FUJI');
-					
-					// Use the correct Viem initialization with account data and sign transaction hook
-					const initialized = await service.initialize(account, { signTransactionAsync, isPending, error: signError });
-					setContractService(service);
-					setIsContractInitialized(initialized);
+				toast.info('Initializing blockchain connection...');
+				const service = new MeetingAuctionService('FUJI');
+				
+				// Initialize with account data, Para client, and sign transaction hook
+				const initialized = await service.initialize(account, paraClient, { signTransactionAsync, isPending, error: signError });
+				setContractService(service);
+				setIsContractInitialized(initialized);
 					
 									if (initialized) {
-					console.log('✅ Contract service initialized for auction creation with pure Viem');
+					toast.success('Blockchain connection established');
 				}
 				} catch (error) {
-					console.error('❌ Failed to initialize contract service:', error);
 					toast.error('Failed to connect to blockchain. Please refresh and try again.');
 				}
 			}
@@ -121,9 +120,9 @@ export default function EventPostingModal({
 				try {
 					const validation = await contractService.validateAuctionCreation(eventData.twitterId);
 					setAuctionLimitInfo(validation);
-					console.log('📊 Auction limit info:', validation);
+					// Auction limit info retrieved
 				} catch (error) {
-					console.error('❌ Failed to check auction limits:', error);
+					toast.error('Failed to check auction limits');
 					setAuctionLimitInfo(null);
 				}
 			}
@@ -344,6 +343,45 @@ export default function EventPostingModal({
 		}
 	};
 
+	// Test all contract functions with ParaEthersSigner
+	const handleTestParaWallet = async () => {
+		try {
+			toast.info('Testing ParaEthersSigner with all contract functions...');
+			
+			if (!contractService) {
+				toast.error('Contract service not initialized');
+				return;
+			}
+			
+			// Test all contract functions
+			const results = await contractService!.testAllContractFunctions();
+			
+			// Show individual results
+			Object.entries(results).forEach(([functionName, success]) => {
+				if (success) {
+					toast.success(`✅ ${functionName} - Para wallet working!`);
+				} else {
+					toast.error(`❌ ${functionName} - Para wallet failed, using MetaMask`);
+				}
+			});
+			
+			// Summary
+			const totalTests = Object.keys(results).length;
+			const passedTests = Object.values(results).filter(result => result).length;
+			
+			if (passedTests === totalTests) {
+				toast.success(`🎉 All ${totalTests} contract functions work with Para wallet!`);
+			} else if (passedTests > 0) {
+				toast.info(`⚡ ${passedTests}/${totalTests} functions work with Para wallet. Others use MetaMask fallback.`);
+			} else {
+				toast.error(`❌ Para wallet failed for all functions. All transactions will use MetaMask.`);
+			}
+			
+		} catch (error) {
+			toast.error('Contract function tests failed: ' + (error as Error).message);
+		}
+	};
+
 	const handleStartOver = () => {
 		setCurrentStep("create-event");
 		setStepNumber(1);
@@ -385,7 +423,7 @@ export default function EventPostingModal({
 
 		// Validate Twitter ID auction limit before proceeding
 		try {
-			console.log('🔍 Validating Twitter ID auction limit...');
+			toast.info('Validating auction limits...');
 			const validation = await contractService.validateAuctionCreation(eventData.twitterId);
 			
 			if (!validation.canCreate) {
@@ -393,7 +431,7 @@ export default function EventPostingModal({
 				throw new Error(errorMessage);
 			}
 			
-			console.log(`✅ Twitter ID validation passed: ${validation.remaining} auctions remaining`);
+			toast.success(`Twitter ID validation passed: ${validation.remaining} auctions remaining`);
 		} catch (error) {
 			console.error('❌ Twitter ID validation failed:', error);
 			// Show user-friendly error message
@@ -453,30 +491,13 @@ export default function EventPostingModal({
 		try {
 			// Since we don't have direct provider access in new contract service,
 			// we'll skip balance and network checks for now
-			console.log('💰 Wallet address:', account.embedded.wallets[0].address);
-			console.log('🌐 Using Para wallet for blockchain connection');
+			toast.info(`Using wallet: ${account.embedded.wallets[0].address.slice(0, 6)}...${account.embedded.wallets[0].address.slice(-4)}`);
 		} catch (error) {
 			console.error('❌ Wallet check failed:', error);
 		}
 
 		try {
-			console.log('🚀 Creating auction with parameters:', {
-				host: account.embedded.wallets[0].address,
-				twitterId,
-				duration: durationInBlocks,
-				reservePrice: eventData.floorPrice,
-				metadataIPFS,
-				meetingDuration: meetingDurationMinutes
-			});
-			
-			console.log('📊 Form data for debugging:', {
-				dateOfEvent: eventData.dateOfEvent,
-				startTime: eventData.startTime,
-				endTime: eventData.endTime,
-				meetingStart: meetingStart.toISOString(),
-				meetingEnd: meetingEnd.toISOString(),
-				calculatedDuration: meetingDurationMinutes
-			});
+			toast.info('Creating auction on blockchain...');
 
 			// Convert dates to Unix timestamps for contract
 			const eventDateTimestamp = Math.floor(new Date(eventData.dateOfEvent).getTime() / 1000);
@@ -499,7 +520,7 @@ export default function EventPostingModal({
 				profilePicture: twitterData?.profileImageUrl || "/assets/home-page/person.png"
 			});
 
-			console.log('✅ Auction created successfully:', tx);
+			toast.success('Auction created successfully!');
 			return tx;
 		} catch (error) {
 			console.error('❌ Failed to create auction:', error);
@@ -836,6 +857,16 @@ export default function EventPostingModal({
 						<div className="text-center space-y-2">
 							<p className="text-xs text-gray-400">Published to</p>
 							<p className="text-gray-300 text-sm md:text-base">{eventData.generatedLink}</p>
+						</div>
+
+						{/* Comprehensive Para Wallet Test Button */}
+						<div className="mb-4">
+							<FormButton
+								variant="outline"
+								onClick={handleTestParaWallet}
+								className="w-full h-10 text-sm font-medium border-yellow-500 text-yellow-500 hover:bg-yellow-500 hover:text-black">
+								🧪 Test All Contract Functions (8 Tests)
+							</FormButton>
 						</div>
 
 						<div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3">
