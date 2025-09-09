@@ -61,10 +61,10 @@ export default function EventPostingModal({
 		inviteCode: "",
 		eventName: "",
 		sellerName: twitterData?.displayName || "",
-		dateOfEvent: "2025-09-05",
+		dateOfEvent: "2025-09-11",
 		startTime: "10:00",
 		endTime: "11:00",
-		closingDate: "2025-09-05",
+		closingDate: "2025-09-10",
 		closingTime: "11:00",
 		floorPrice: "0.1",
 		twitterId: twitterData?.username || "",
@@ -84,13 +84,21 @@ export default function EventPostingModal({
 	// Initialize contract service when user is authenticated
 	useEffect(() => {
 		const initContract = async () => {
-					if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0) {
-			try {
-				toast.info('Initializing blockchain connection...');
-				const service = new MeetingAuctionService('FUJI');
-				
-				// Initialize with account data, Para client, and sign transaction hook
-				const initialized = await service.initialize(account, paraClient, { signTransactionAsync, isPending, error: signError });
+			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0 && paraClient) {
+				try {
+					console.log('🔧 Initializing contract service with Para client...');
+					console.log('🔧 Account:', account);
+					console.log('🔧 Para Client:', paraClient);
+					
+					toast.info('Initializing blockchain connection...');
+					const service = new MeetingAuctionService('FUJI');
+					
+					// Initialize with account data and Para client
+					const initParams = {
+						accountData: account,
+						paraClient: paraClient
+					};
+					const initialized = await service.initialize(initParams);
 				setContractService(service);
 				setIsContractInitialized(initialized);
 					
@@ -98,13 +106,19 @@ export default function EventPostingModal({
 					toast.success('Blockchain connection established');
 				}
 				} catch (error) {
+					console.error('❌ Failed to initialize contract service:', error);
 					toast.error('Failed to connect to blockchain. Please refresh and try again.');
 				}
+			} else {
+				console.log('⚠️ Cannot initialize contract service - missing requirements:');
+				console.log('  - Account connected:', account.isConnected);
+				console.log('  - Wallets available:', (account.embedded.wallets?.length ?? 0) > 0);
+				console.log('  - Para client available:', !!paraClient);
 			}
 		};
 
 		initContract();
-	}, [account.isConnected, account.embedded.wallets, signTransactionAsync]);
+	}, [account.isConnected, account.embedded.wallets, signTransactionAsync, paraClient]);
 
 	// Update seller name when Twitter data becomes available
 	useEffect(() => {
@@ -382,6 +396,198 @@ export default function EventPostingModal({
 		}
 	};
 
+	// Test message signing with Para wallet (no gas required)
+	const handleTestMessageSigning = async () => {
+		try {
+			toast.info('Testing Para wallet message signing...');
+			
+			if (!account.isConnected) {
+				toast.error('Please connect your wallet first');
+				return;
+			}
+
+			if (!paraClient) {
+				toast.error('Para client not available');
+				return;
+			}
+
+			// Create a test message with current timestamp
+			const testMessage = `Para Wallet Test - ${new Date().toISOString()}`;
+			
+			// Use ParaEthersSigner for proper message signing (following Para docs)
+			const provider = new ethers.providers.JsonRpcProvider('https://api.avax-test.network/ext/bc/C/rpc');
+			const paraEthersSigner = new (await import('@getpara/ethers-v5-integration')).ParaEthersV5Signer(paraClient as any, provider);
+			
+			// Sign the message using ParaEthersSigner (handles signature format properly)
+			const signature = await paraEthersSigner.signMessage(testMessage);
+			
+			// Verify the signature using ethers
+			const recoveredAddress = ethers.utils.verifyMessage(testMessage, signature);
+			const expectedAddress = account.embedded.wallets?.[0]?.address;
+			
+			// Check if addresses match
+			const isValid = recoveredAddress.toLowerCase() === expectedAddress?.toLowerCase();
+			
+			if (isValid) {
+				toast.success('✅ Para wallet message signing working perfectly!');
+				console.log('✅ Message signing test results:');
+				console.log('  - Original message:', testMessage);
+				console.log('  - Signature:', signature);
+				console.log('  - Recovered address:', recoveredAddress);
+				console.log('  - Expected address:', expectedAddress);
+				console.log('  - Signature valid:', isValid);
+			} else {
+				toast.error('❌ Message signing failed - address mismatch');
+				console.error('❌ Message signing test failed:');
+				console.error('  - Recovered address:', recoveredAddress);
+				console.error('  - Expected address:', expectedAddress);
+			}
+			
+		} catch (error) {
+			toast.error('Message signing test failed: ' + (error as Error).message);
+			console.error('❌ Message signing error:', error);
+		}
+	};
+
+	// Test AVAX transfer with Para wallet (real blockchain transaction)
+	const handleTestAvaxTransfer = async () => {
+		try {
+			toast.info('Testing AVAX transfer with Para wallet...');
+			
+			if (!account.isConnected) {
+				toast.error('Please connect your wallet first');
+				return;
+			}
+
+			if (!paraClient) {
+				toast.error('Para client not available');
+				return;
+			}
+
+			// Use ParaEthersSigner for real blockchain transactions
+			const provider = new ethers.providers.JsonRpcProvider('https://sepolia.infura.io/v3/bcffcdafef154d81b0720e424e3b3e9a');
+			const paraEthersSigner = new (await import('@getpara/ethers-v5-integration')).ParaEthersV5Signer(paraClient as any, provider);
+			
+			// Check network
+			const network = await provider.getNetwork();
+			console.log('🌐 Network Info:');
+			console.log('  - Chain ID:', network.chainId);
+			console.log('  - Network name:', network.name);
+			console.log('  - Expected Chain ID for Fuji:', 43113);
+			
+			// Get the actual wallet address from ParaEthersSigner
+			const signerAddress = await paraEthersSigner.getAddress();
+			const accountAddress = account.embedded.wallets?.[0]?.address;
+			
+			// Check balance before transfer
+			const balance = await provider.getBalance(signerAddress);
+			const balanceInAvax = ethers.utils.formatEther(balance);
+			
+			// Also check balance using direct RPC call
+			const directBalance = await provider.send('eth_getBalance', [signerAddress, 'latest']);
+			const directBalanceInAvax = ethers.utils.formatEther(directBalance);
+			
+			console.log('🔍 Wallet Address Debug:');
+			console.log('  - ParaEthersSigner address:', signerAddress);
+			console.log('  - Account embedded address:', accountAddress);
+			console.log('  - Balance (getBalance):', balanceInAvax, 'AVAX');
+			console.log('  - Balance (direct RPC):', directBalanceInAvax, 'AVAX');
+			console.log('  - Balance in Wei:', balance.toString());
+			console.log('  - Direct balance in Wei:', directBalance);
+			
+			// Test recipient address (you can change this to any address)
+			const recipientAddress = "0x19e4aF5ddf305d5b3783071D18d6dc99807F92ee"; // Example address
+			const transferAmount = "0.001"; // 0.1 AVAX
+			
+			console.log('🚀 Starting AVAX transfer test:');
+			console.log('  - From:', signerAddress);
+			console.log('  - To:', recipientAddress);
+			console.log('  - Amount:', transferAmount, 'AVAX');
+			
+			// Check if balance is sufficient
+			if (balance.lt(ethers.utils.parseEther(transferAmount))) {
+				console.log(`Insufficient balance. Required: ${transferAmount} AVAX, Available: ${balanceInAvax} AVAX`);
+				throw new Error(`Insufficient balance. Required: ${transferAmount} AVAX, Available: ${balanceInAvax} AVAX`);
+			}
+			
+			// Get gas price and nonce
+			const gasPrice = await provider.getGasPrice();
+			const nonce = await provider.getTransactionCount(signerAddress, 'latest');
+			
+			// Construct the transaction with explicit parameters
+			const transaction = {
+				to: recipientAddress,
+				value: ethers.utils.parseEther(transferAmount),
+				gasLimit: 21000, // Standard ETH transfer gas limit
+				gasPrice: gasPrice,
+				nonce: nonce
+			};
+			
+			console.log('📋 Transaction Details:');
+			console.log('  - Transaction object:', transaction);
+			console.log('  - Value in Wei:', transaction.value.toString());
+			console.log('  - Gas price:', await provider.getGasPrice());
+			
+			// Log nonce (already declared above)
+			console.log('  - Current nonce:', nonce);
+			
+			// Try to estimate gas first
+			try {
+				const gasEstimate = await provider.estimateGas({
+					from: signerAddress,
+					to: recipientAddress,
+					value: ethers.utils.parseEther(transferAmount)
+				});
+				console.log('  - Gas estimate:', gasEstimate.toString());
+			} catch (gasError) {
+				console.error('  - Gas estimation failed:', gasError);
+			}
+			
+			// Try alternative approach - use signTransaction then broadcast
+			let tx;
+			try {
+				console.log('🔄 Trying signTransaction approach...');
+				const signedTx = await paraEthersSigner.signTransaction(transaction);
+				console.log('✅ Transaction signed:', signedTx);
+				
+				// Broadcast the signed transaction
+				tx = await provider.sendTransaction(signedTx);
+				console.log('📤 Transaction broadcasted:', tx.hash);
+			} catch (signError) {
+				console.log('❌ SignTransaction failed, trying sendTransaction...');
+				// Fallback to original method
+				tx = await paraEthersSigner.sendTransaction(transaction);
+				console.log('📤 Transaction sent:', tx.hash);
+			}
+			
+			toast.success(`✅ AVAX transfer initiated! Hash: ${tx.hash.slice(0, 10)}...`);
+			
+			// Wait for confirmation
+			toast.info('⏳ Waiting for transaction confirmation...');
+			const receipt = await tx.wait();
+			
+			console.log('✅ Transaction confirmed:');
+			console.log('  - Block number:', receipt.blockNumber);
+			console.log('  - Gas used:', receipt.gasUsed.toString());
+			console.log('  - Transaction hash:', receipt.transactionHash);
+			
+			toast.success(`🎉 AVAX transfer confirmed in block ${receipt.blockNumber}!`);
+			toast.info(`🔗 View on explorer: https://subnets-test.avax.network/c-chain/tx/${receipt.transactionHash}`);
+			
+		} catch (error) {
+			console.error('❌ AVAX transfer failed:', error);
+			
+			if (error instanceof Error && error.message.includes('insufficient funds')) {
+				toast.error('❌ Insufficient AVAX balance for transfer');
+				toast.info('💡 Get testnet AVAX from: https://faucet.avax.network/');
+			} else if (error instanceof Error && error.message.includes('user rejected')) {
+				toast.error('❌ Transaction rejected by user');
+			} else {
+				toast.error('AVAX transfer failed: ' + (error as Error).message);
+			}
+		}
+	};
+
 	const handleStartOver = () => {
 		setCurrentStep("create-event");
 		setStepNumber(1);
@@ -492,6 +698,9 @@ export default function EventPostingModal({
 			// Since we don't have direct provider access in new contract service,
 			// we'll skip balance and network checks for now
 			toast.info(`Using wallet: ${account.embedded.wallets[0].address.slice(0, 6)}...${account.embedded.wallets[0].address.slice(-4)}`);
+			
+			// Add helpful message about testnet AVAX
+			toast.info('💡 Need testnet AVAX? Visit: https://faucet.avax.network/');
 		} catch (error) {
 			console.error('❌ Wallet check failed:', error);
 		}
@@ -859,8 +1068,22 @@ export default function EventPostingModal({
 							<p className="text-gray-300 text-sm md:text-base">{eventData.generatedLink}</p>
 						</div>
 
-						{/* Comprehensive Para Wallet Test Button */}
-						<div className="mb-4">
+						{/* Para Wallet Test Buttons */}
+						<div className="mb-4 space-y-3">
+							<FormButton
+								variant="outline"
+								onClick={handleTestMessageSigning}
+								className="w-full h-10 text-sm font-medium border-green-500 text-green-500 hover:bg-green-500 hover:text-black">
+								✍️ Test Message Signing (No Gas Required)
+							</FormButton>
+							
+							<FormButton
+								variant="outline"
+								onClick={handleTestAvaxTransfer}
+								className="w-full h-10 text-sm font-medium border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-black">
+								💰 Test AVAX Transfer (Real Transaction)
+							</FormButton>
+							
 							<FormButton
 								variant="outline"
 								onClick={handleTestParaWallet}

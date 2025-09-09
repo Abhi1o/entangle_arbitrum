@@ -1,11 +1,14 @@
 "use client";
 
+import { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ParaProvider } from "@getpara/react-sdk";
+import { ParaProvider, useAccount, useModal } from "@getpara/react-sdk";
+import { ParaEthersV5Signer } from "@getpara/ethers-v5-integration";
+import { ethers } from "ethers";
+import { para } from "@/lib/para";
 import "@getpara/react-sdk/styles.css";
 import { ClientOnly } from "./hydration-safe";
 import { Environment } from "@getpara/react-sdk";
-import { useState, useEffect } from "react";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -15,6 +18,23 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// RPC URL for Avalanche Fuji testnet
+const FUJI_RPC_URL = process.env.NEXT_PUBLIC_FUJI_RPC_URL || "https://api.avax-test.network/ext/bc/C/rpc";
+
+interface ParaContextType {
+  isConnected: boolean;
+  address: string | null;
+  walletId: string | null;
+  isLoading: boolean;
+  error: string | null;
+  openModal: () => void;
+  closeModal: () => void;
+  signer: ParaEthersV5Signer | null;
+  provider: ethers.providers.Provider | null;
+}
+
+const ParaContext = createContext<ParaContextType | undefined>(undefined);
 
 // Error boundary component for Para wallet issues
 function ParaErrorBoundary({ children }: { children: React.ReactNode }) {
@@ -67,6 +87,62 @@ function ParaErrorBoundary({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Para 2.0 Context Provider that wraps the official ParaProvider
+function ParaContextProvider({ children }: { children: React.ReactNode }) {
+  const [signer, setSigner] = useState<ParaEthersV5Signer | null>(null);
+  const [provider, setProvider] = useState<ethers.providers.Provider | null>(null);
+  
+  // Use Para 2.0 hooks
+  const account = useAccount();
+  const { openModal, closeModal } = useModal();
+  
+  const isConnected = account.isConnected;
+  const address = account.embedded?.wallets?.[0]?.address || null;
+  const isLoading = account.isLoading;
+  const error = null; // Para 2.0 may handle errors differently
+
+  const initializeEthers = useCallback(() => {
+    if (isConnected && address) {
+      const provider = new ethers.providers.JsonRpcProvider(FUJI_RPC_URL);
+      // Note: ParaEthersV5Signer integration may need adjustment for Para 2.0
+      // This is a placeholder - you may need to use Para 2.0's signer integration
+      setProvider(provider);
+      // setSigner(signer); // Uncomment when Para 2.0 ethers integration is available
+    }
+  }, [isConnected, address]);
+
+  const clearEthers = useCallback(() => {
+    setProvider(null);
+    setSigner(null);
+  }, []);
+
+  useEffect(() => {
+    if (isConnected) {
+      initializeEthers();
+    } else {
+      clearEthers();
+    }
+  }, [isConnected, initializeEthers, clearEthers]);
+
+  return (
+    <ParaContext.Provider
+      value={{
+        isConnected,
+        address,
+        walletId: null, // Para 2.0 may not expose walletId directly
+        isLoading,
+        error,
+        openModal,
+        closeModal,
+        signer,
+        provider,
+      }}>
+      {children}
+    </ParaContext.Provider>
+  );
+}
+
+// Main Providers component that wraps everything
 export function Providers({ children }: { children: React.ReactNode }) {
   // Get API key from environment variables
   const apiKey = process.env.NEXT_PUBLIC_PARA_API_KEY;
@@ -102,14 +178,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ParaErrorBoundary>
           <ParaProvider
             paraClientConfig={{
+              env: Environment.BETA,
               apiKey: apiKey,
-              env: Environment.DEVELOPMENT,
             }}
             config={{
               appName: "Entangle",
             }}
             paraModalConfig={{
-              // Enable Twitter OAuth
               logo: "/assets/logos/hero_logo.svg",
               // Enhanced theme customization to match app's design with light borders and yellow accents
               theme: {
@@ -130,10 +205,21 @@ export function Providers({ children }: { children: React.ReactNode }) {
             }}
             // Remove externalWalletConfig to allow Para to inject its own wallet  
           >
-            {children}
+            <ParaContextProvider>
+              {children}
+            </ParaContextProvider>
           </ParaProvider>
         </ParaErrorBoundary>
       </ClientOnly>
     </QueryClientProvider>
   );
+}
+
+// Custom hook to use Para context
+export function usePara() {
+  const context = useContext(ParaContext);
+  if (context === undefined) {
+    throw new Error("usePara must be used within a ParaProvider");
+  }
+  return context;
 }

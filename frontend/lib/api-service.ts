@@ -84,11 +84,14 @@ export interface HealthCheckResponse {
   };
 }
 
-// API Service Class
+// API Service Class with Singleton Pattern
 export class ApiService {
+  private static instance: ApiService | null = null;
   private baseUrl: string;
   private getAuthToken: () => string | null;
   private onError?: (error: Error, endpoint: string) => void;
+  private requestCache: Map<string, { data: any; timestamp: number; ttl: number }> = new Map();
+  private readonly CACHE_TTL = 30000; // 30 seconds cache
 
   constructor(
     baseUrl: string = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
@@ -105,33 +108,71 @@ export class ApiService {
     this.onError = onError;
   }
 
+  // Singleton pattern to prevent multiple instances
+  static getInstance(
+    baseUrl?: string,
+    getAuthToken?: () => string | null,
+    onError?: (error: Error, endpoint: string) => void
+  ): ApiService {
+    if (!ApiService.instance) {
+      ApiService.instance = new ApiService(baseUrl, getAuthToken, onError);
+    }
+    return ApiService.instance;
+  }
+
+  // Clear cache method
+  clearCache(): void {
+    this.requestCache.clear();
+  }
+
+  // Get cached data if available and not expired
+  private getCachedData(key: string): any | null {
+    const cached = this.requestCache.get(key);
+    if (cached && Date.now() - cached.timestamp < cached.ttl) {
+      return cached.data;
+    }
+    if (cached) {
+      this.requestCache.delete(key);
+    }
+    return null;
+  }
+
+  // Set cache data
+  private setCachedData(key: string, data: any, ttl: number = this.CACHE_TTL): void {
+    this.requestCache.set(key, {
+      data,
+      timestamp: Date.now(),
+      ttl
+    });
+  }
+
   /**
-   * Make HTTP request with proper error handling and authentication
+   * Make HTTP request with proper error handling, authentication, and caching
    */
   private async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    useCache: boolean = true
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
     const token = this.getAuthToken();
 
-    // Add debugging for token-related requests
-    if (endpoint === '/api/auth/verify') {
+    // Check cache for GET requests
+    if (useCache && options.method === 'GET' || !options.method) {
+      const cacheKey = `${endpoint}_${token ? 'auth' : 'noauth'}`;
+      const cachedData = this.getCachedData(cacheKey);
+      if (cachedData) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log(`📦 Cache hit for ${endpoint}`);
+        }
+        return cachedData;
+      }
+    }
+
+    // Add debugging for token-related requests (only in development)
+    if (process.env.NODE_ENV === 'development' && endpoint === '/api/auth/verify') {
       console.log('🔍 API Service: Making verify request...');
       console.log('🔑 Token retrieved:', token ? 'Token found' : 'No token');
-      if (token) {
-        console.log('🔑 Token length:', token.length);
-        console.log('🔑 Token preview:', token.substring(0, 20) + '...');
-      } else {
-        console.log('⚠️ API Service: No token found in localStorage for verify request');
-        // Let's also check what's actually in localStorage
-        if (typeof window !== 'undefined') {
-          const allKeys = Object.keys(localStorage);
-          console.log('🔍 All localStorage keys:', allKeys);
-          const authToken = localStorage.getItem('auth_token');
-          console.log('🔍 Direct localStorage check for auth_token:', authToken ? 'Found' : 'Not found');
-        }
-      }
     }
 
     const headers: HeadersInit = {
@@ -139,12 +180,6 @@ export class ApiService {
       ...(token && { 'Authorization': `Bearer ${token}` }),
       ...options.headers
     };
-
-    // Add debugging for token-related requests
-    if (endpoint === '/api/auth/verify') {
-      console.log('🔍 API Service: Final headers for verify request:', headers);
-      console.log('🔍 API Service: Authorization header present:', !!(headers as any).Authorization);
-    }
 
     try {
       const response = await fetch(url, {
@@ -183,7 +218,13 @@ export class ApiService {
 
       const data = await response.json();
 
-      // Log response for debugging
+      // Cache successful GET requests
+      if (useCache && (options.method === 'GET' || !options.method) && response.ok) {
+        const cacheKey = `${endpoint}_${token ? 'auth' : 'noauth'}`;
+        this.setCachedData(cacheKey, data);
+      }
+
+      // Log response for debugging (only in development)
       if (process.env.NODE_ENV === 'development') {
         console.group(`📨 API Response: ${options.method || 'GET'} ${endpoint}`);
         console.log('Status:', response.status);
@@ -225,10 +266,10 @@ export class ApiService {
   }
 
   /**
-   * Verify JWT token validity
+   * Verify JWT token validity with caching
    */
   async verifyToken(): Promise<AuthResponse> {
-    return this.request<AuthResponse>('/api/auth/verify');
+    return this.request<AuthResponse>('/api/auth/verify', {}, true);
   }
 
   // ============================================================================
@@ -318,10 +359,10 @@ export class ApiService {
   // ============================================================================
 
   /**
-   * Check system health and service status
+   * Check system health and service status with caching
    */
   async healthCheck(): Promise<HealthCheckResponse> {
-    return this.request('/health');
+    return this.request('/health', {}, true);
   }
 
   // ============================================================================
@@ -389,25 +430,28 @@ export class ApiService {
 // HOOKS FOR REACT INTEGRATION
 // ============================================================================
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 
 /**
  * Hook for API operations with loading states and error handling
+ * Uses singleton pattern to prevent multiple API service instances
  */
 export const useApi = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-
-  const apiService = new ApiService(
-    process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
-    () => localStorage.getItem('auth_token'),
-    (error: Error, endpoint: string) => {
-      console.error(`API Error in ${endpoint}:`, error);
-      setError(error.message);
-    }
-  );
+  // Use singleton pattern to prevent multiple instances
+  const apiService = useMemo(() => {
+    return ApiService.getInstance(
+      process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
+      () => localStorage.getItem('auth_token'),
+      (error: Error, endpoint: string) => {
+        console.error(`API Error in ${endpoint}:`, error);
+        setError(error.message);
+      }
+    );
+  }, []); // Empty dependency array - singleton should only be created once
 
   const handleApiCall = useCallback(async <T>(
     apiCall: () => Promise<T>,
@@ -569,8 +613,8 @@ export const useMeetingApi = () => {
 // DEFAULT EXPORTS
 // ============================================================================
 
-// Create default API service instance
-export const apiService = new ApiService(
+// Create default API service instance using singleton
+export const apiService = ApiService.getInstance(
   process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
   () => {
     if (typeof window !== 'undefined') {

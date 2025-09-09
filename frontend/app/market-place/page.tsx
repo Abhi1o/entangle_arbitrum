@@ -121,7 +121,7 @@ const MarketPlace = () => {
       
       // Transform contract data to frontend format
       const validAuctions: AuctionData[] = allAuctions
-        .filter((auction): auction is ContractAuction => 
+        .filter((auction: any): auction is ContractAuction => 
           auction && 
           auction.id && 
           auction.host && 

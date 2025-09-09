@@ -40,11 +40,11 @@ export const useMeetingAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
           console.log('⏳ Para wallet not connected, waiting for login');
           setError('Para wallet not connected');
         } else if (err instanceof ViemAuctionError) {
-          console.error('❌ Viem auction error:', err.message);
-          setError(err.message);
+          console.error('❌ Viem auction error:', (err as Error).message);
+          setError((err as Error).message);
         } else if (err instanceof TransactionError) {
-          console.error('❌ Transaction error:', err.message);
-          setError(err.message);
+          console.error('❌ Transaction error:', (err as Error).message);
+          setError((err as Error).message);
         } else {
           const errorMessage = err instanceof Error ? err.message : 'Failed to initialize contract service';
           setError(errorMessage);

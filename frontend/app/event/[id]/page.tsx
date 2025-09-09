@@ -201,7 +201,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
     setStatus("loading");
 
     try {
-      const tx = await contractService.placeBid(BigInt(auctionId), bidAmount);
+      const tx = await contractService.placeBid(BigInt(auctionId), BigInt(bidAmount));
       
       setStatus("success");
       onBidSuccess();

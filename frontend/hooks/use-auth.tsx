@@ -23,6 +23,12 @@ export const useAuth = () => {
   // Check API availability
   const [isApiAvailable, setIsApiAvailable] = useState(false);
   
+  // Add flags to prevent excessive re-authentication
+  const [hasInitialized, setHasInitialized] = useState(false);
+  const [lastAuthCheck, setLastAuthCheck] = useState<number>(0);
+  const [hasCheckedAuthWhenLoggedOut, setHasCheckedAuthWhenLoggedOut] = useState(false);
+  const AUTH_CHECK_INTERVAL = 30000; // 30 seconds minimum between auth checks
+  
   // Prevent hydration mismatch by only rendering after client-side hydration
   useEffect(() => {
     setIsHydrated(true);
@@ -70,6 +76,7 @@ export const useAuth = () => {
           hasWallet: result.user?.hasWallet || false,
           user: result.user
         });
+        setHasCheckedAuthWhenLoggedOut(false); // Reset flag when successfully authenticated
       }
       return result;
     } catch (error) {
@@ -150,12 +157,25 @@ export const useAuth = () => {
   }, [isLoggedIn, sessionManager, para]);
 
   /**
-   * Verify current authentication status
+   * Verify current authentication status with throttling
    */
-  const verifyAuthStatus = useCallback(async (): Promise<boolean> => {
+  const verifyAuthStatus = useCallback(async (force: boolean = false): Promise<boolean> => {
     if (!isApiAvailable) {
       console.log('⚠️ API not available, skipping auth verification');
       return false;
+    }
+
+    // 🚨 CRITICAL FIX: Don't make API calls when user is not logged in
+    if (!isLoggedIn) {
+      console.log('⏭️ Skipping auth verification - user not logged in');
+      return false;
+    }
+
+    // Throttle auth checks to prevent excessive API calls
+    const now = Date.now();
+    if (!force && now - lastAuthCheck < AUTH_CHECK_INTERVAL) {
+      console.log('⏭️ Skipping auth verification - too soon since last check');
+      return authStatus.isAuthenticated;
     }
 
     try {
@@ -163,12 +183,13 @@ export const useAuth = () => {
       const status = await sessionManager.verifyAuthenticationStatus();
       console.log('✅ Auth verification result:', status);
       setAuthStatus(status);
+      setLastAuthCheck(now);
       return status.isAuthenticated;
     } catch (error) {
       console.error('❌ Auth verification failed:', error);
       return false;
     }
-  }, [sessionManager, isApiAvailable]);
+  }, [sessionManager, isApiAvailable, lastAuthCheck, isLoggedIn]);
 
   /**
    * Refresh authentication
@@ -198,7 +219,7 @@ export const useAuth = () => {
   }, [isLoggedIn, sessionManager, para]);
 
   /**
-   * Clear session data
+   * Clear session data and reset all states
    */
   const clearSession = useCallback(() => {
     sessionManager.clearStoredSession();
@@ -207,6 +228,14 @@ export const useAuth = () => {
       isAuthenticated: false,
       hasWallet: false
     });
+    setHasInitialized(false);
+    setLastAuthCheck(0);
+    setHasCheckedAuthWhenLoggedOut(false); // Reset the flag when logging out
+    
+    // Clear API service cache
+    if (typeof window !== 'undefined') {
+      apiService.clearCache();
+    }
   }, [sessionManager]);
 
   /**
@@ -370,7 +399,7 @@ export const useAuth = () => {
     }
   }, [para, isLoggedIn, account.embedded?.userId]);
 
-  // Check API availability on mount
+  // Check API availability on mount (only once)
   useEffect(() => {
     const checkApiAvailability = async () => {
       try {
@@ -381,28 +410,30 @@ export const useAuth = () => {
       }
     };
     
-    if (isHydrated) {
+    if (isHydrated && !hasInitialized) {
       checkApiAvailability();
+      setHasInitialized(true);
     }
-  }, [isHydrated]);
+  }, [isHydrated, hasInitialized]);
 
-  // Check authentication status on mount
+  // Check authentication status on mount (only once)
   useEffect(() => {
-    if (isHydrated && isApiAvailable) {
+    if (isHydrated && isApiAvailable && hasInitialized) {
       // Only verify auth status if we don't have a recent successful authentication
       // This prevents the 401 error on initial load
-      if (!backendSession?.success && !isLoggedIn) {
+      if (!backendSession?.success && !isLoggedIn && !hasCheckedAuthWhenLoggedOut) {
         console.log('🔍 Checking initial auth status...');
-        verifyAuthStatus();
+        setHasCheckedAuthWhenLoggedOut(true);
+        verifyAuthStatus(true); // Force initial check
       } else {
-        console.log('⏭️ Skipping initial auth verification - user already authenticated or session exists');
+        console.log('⏭️ Skipping initial auth verification - user already authenticated or session exists or already checked');
       }
     }
-  }, [isHydrated, isApiAvailable, verifyAuthStatus, backendSession, isLoggedIn]);
+  }, [isHydrated, isApiAvailable, hasInitialized, backendSession, isLoggedIn, hasCheckedAuthWhenLoggedOut, verifyAuthStatus]);
 
-  // On login: authenticate with Para wallet
+  // On login: authenticate with Para wallet (only when needed)
   useEffect(() => {
-    if (isLoggedIn && isHydrated && isApiAvailable) {
+    if (isLoggedIn && isHydrated && isApiAvailable && !backendSession?.success && !authStatus.isAuthenticated) {
       const run = async () => {
         const authResult = await authenticateWithPara();
         
@@ -423,7 +454,7 @@ export const useAuth = () => {
           setTimeout(async () => {
             try {
               console.log('🔍 Verifying token after successful authentication...');
-              await verifyAuthStatus();
+              await verifyAuthStatus(true); // Force verification after auth
             } catch (error) {
               console.log('⚠️ Token verification after auth:', error);
             }
@@ -432,11 +463,11 @@ export const useAuth = () => {
       };
       run();
     }
-  }, [isLoggedIn, isHydrated, isApiAvailable, authenticateWithPara, triggerUserMetadataFetching, verifyAuthStatus]);
+  }, [isLoggedIn, isHydrated, isApiAvailable, backendSession?.success, authStatus.isAuthenticated, authenticateWithPara, triggerUserMetadataFetching, verifyAuthStatus]);
 
-  // Trigger metadata fetching after successful session sync
+  // Trigger metadata fetching after successful session sync (only once)
   useEffect(() => {
-    if (backendSession?.success && isLoggedIn) {
+    if (backendSession?.success && isLoggedIn && !hasInitialized) {
       // Dispatch custom event to trigger metadata fetching
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('para_session_sync_complete', {
@@ -447,7 +478,7 @@ export const useAuth = () => {
       // 🎯 ADD THIS: Also trigger metadata fetching after session sync
       triggerUserMetadataFetching();
     }
-  }, [backendSession, isLoggedIn, triggerUserMetadataFetching]);
+  }, [backendSession, isLoggedIn, hasInitialized, triggerUserMetadataFetching]);
 
   return {
     // Para wallet state

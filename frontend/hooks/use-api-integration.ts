@@ -85,10 +85,16 @@ export const useApiIntegration = () => {
     checkApiAvailability();
   }, [apiService]);
 
-  // Auto-sync authentication when Para login changes
+  // Auto-sync authentication when Para login changes (only when not already authenticated)
   useEffect(() => {
     const syncAuthentication = async () => {
       if (!isLoggedIn || !paraAccount.isConnected || !state.isApiAvailable) {
+        return;
+      }
+
+      // Skip if already authenticated to prevent unnecessary API calls
+      if (state.authStatus?.isAuthenticated) {
+        console.log('⏭️ Skipping authentication sync - already authenticated');
         return;
       }
 
@@ -143,7 +149,7 @@ export const useApiIntegration = () => {
     };
 
     syncAuthentication();
-  }, [isLoggedIn, paraAccount.isConnected, state.isApiAvailable, importSession, apiService]);
+  }, [isLoggedIn, paraAccount.isConnected, state.isApiAvailable, state.authStatus?.isAuthenticated, importSession, apiService]);
 
   // Enhanced auction creation with backend integration
   const createAuctionWithBackend = useCallback(async (auctionData: any) => {
@@ -261,7 +267,7 @@ export const useApiIntegration = () => {
         try {
           const burnResult = await contractService.burnNFTForMeeting(BigInt(parseInt(nftTokenId)));
           
-          if (burnResult.success) {
+          if (burnResult.status === 'success') {
             // 3. Confirm burn with backend
             const finalAccess = await burnNFTForAccess(
               auctionId,

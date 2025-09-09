@@ -122,11 +122,11 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
     } catch (err) {
       console.error('❌ Failed to create auction:', err);
       if (err instanceof ParaWalletError) {
-        toast.error('Para wallet error: ' + err.message);
+        toast.error('Para wallet error: ' + (err as Error).message);
       } else if (err instanceof TransactionError) {
-        toast.error('Transaction failed: ' + err.message);
+        toast.error('Transaction failed: ' + (err as Error).message);
       } else if (err instanceof ViemAuctionError) {
-        toast.error('Auction error: ' + err.message);
+        toast.error('Auction error: ' + (err as Error).message);
       } else {
         toast.error('Failed to create auction');
       }
@@ -146,18 +146,18 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
       setIsLoading(true);
       setError(null);
 
-      const result = await service.placeBid(BigInt(params.auctionId), params.bidAmount);
+      const result = await service.placeBid(BigInt(params.auctionId), BigInt(params.bidAmount));
 
       toast.success('Bid placed successfully!');
       return { success: true, transactionHash: result.transactionHash, blockNumber: result.blockNumber, gasUsed: result.gasUsed };
     } catch (err) {
       console.error('❌ Failed to place bid:', err);
       if (err instanceof ParaWalletError) {
-        toast.error('Para wallet error: ' + err.message);
+        toast.error('Para wallet error: ' + (err as Error).message);
       } else if (err instanceof TransactionError) {
-        toast.error('Transaction failed: ' + err.message);
+        toast.error('Transaction failed: ' + (err as Error).message);
       } else if (err instanceof ViemAuctionError) {
-        toast.error('Auction error: ' + err.message);
+        toast.error('Auction error: ' + (err as Error).message);
       } else {
         toast.error('Failed to place bid');
       }
@@ -184,11 +184,11 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
     } catch (err) {
       console.error('❌ Failed to end auction:', err);
       if (err instanceof ParaWalletError) {
-        toast.error('Para wallet error: ' + err.message);
+        toast.error('Para wallet error: ' + (err as Error).message);
       } else if (err instanceof TransactionError) {
-        toast.error('Transaction failed: ' + err.message);
+        toast.error('Transaction failed: ' + (err as Error).message);
       } else if (err instanceof ViemAuctionError) {
-        toast.error('Auction error: ' + err.message);
+        toast.error('Auction error: ' + (err as Error).message);
       } else {
         toast.error('Failed to end auction');
       }
@@ -215,11 +215,11 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
     } catch (err) {
       console.error('❌ Failed to withdraw bid:', err);
       if (err instanceof ParaWalletError) {
-        toast.error('Para wallet error: ' + err.message);
+        toast.error('Para wallet error: ' + (err as Error).message);
       } else if (err instanceof TransactionError) {
-        toast.error('Transaction failed: ' + err.message);
+        toast.error('Transaction failed: ' + (err as Error).message);
       } else if (err instanceof ViemAuctionError) {
-        toast.error('Auction error: ' + err.message);
+        toast.error('Auction error: ' + (err as Error).message);
       } else {
         toast.error('Failed to withdraw bid');
       }

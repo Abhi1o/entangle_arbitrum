@@ -1,0 +1,629 @@
+import { 
+  createWalletClient, 
+  createPublicClient, 
+  http, 
+  custom,
+  parseEther, 
+  formatEther,
+  encodeFunctionData,
+  getContract,
+  type Address,
+  type PublicClient,
+  type WalletClient,
+  type TransactionReceipt
+} from 'viem';
+import { ethers } from 'ethers';
+import { TransactionService } from './transaction-service';
+import { MEETING_AUCTION_ABI } from './abi';
+import { getNetworkConfig, getCurrentNetwork, type SupportedNetwork } from './config';
+import { 
+  CreateAuctionParams, 
+  AuctionData, 
+  ValidationResult, 
+  TestResults, 
+  ServiceInitParams,
+  ServiceStatus
+} from './types';
+import { ErrorFactory, ConfigurationError } from './errors';
+
+/**
+ * Professional Meeting Auction Service with dependency injection
+ */
+export class MeetingAuctionService {
+  private network: SupportedNetwork;
+  private publicClient: PublicClient | null = null;
+  private walletClient: WalletClient | null = null;
+  private contract: ReturnType<typeof getContract> | null = null;
+  private transactionService: TransactionService | null = null;
+  private _isInitialized: boolean = false;
+  
+  constructor(network: SupportedNetwork = getCurrentNetwork()) {
+    this.network = network;
+  }
+      
+  /**
+   * Initialize the service with dependencies
+   */
+  async initialize(params: ServiceInitParams): Promise<boolean>;
+  async initialize(account: any, signHook?: any): Promise<boolean>;
+  async initialize(paramsOrAccount: ServiceInitParams | any, signHook?: any): Promise<boolean> {
+    try {
+      const config = getNetworkConfig(this.network);
+      
+      // Create public client
+      this.publicClient = createPublicClient({
+        chain: config.chain,
+        transport: http(config.rpcUrl)
+      });
+
+      // Create wallet client if we have ethereum provider
+      if (typeof window !== 'undefined' && (window as any).ethereum) {
+        this.walletClient = createWalletClient({
+          chain: config.chain,
+          transport: custom((window as any).ethereum)
+        });
+      }
+
+      // Create contract instance
+      this.contract = getContract({
+        address: config.contractAddress,
+        abi: MEETING_AUCTION_ABI,
+        client: this.publicClient
+      });
+
+      // Handle different initialization patterns
+      if (paramsOrAccount && typeof paramsOrAccount === 'object' && 'accountData' in paramsOrAccount) {
+        // New pattern: ServiceInitParams
+        const params = paramsOrAccount as ServiceInitParams;
+        console.log('🔧 Using new initialization pattern');
+        console.log('🔧 Para client available:', !!params.paraClient);
+        console.log('🔧 Account data:', params.accountData);
+        
+        if (params.paraClient) {
+          console.log('🔧 Creating transaction service with Para client');
+          this.transactionService = new TransactionService(
+            params.paraClient,
+            params.accountData,
+            this.network
+          );
+          console.log('✅ Transaction service created successfully');
+        } else {
+          console.log('⚠️ Para client not provided - transaction service not available');
+        }
+      } else {
+        // Legacy pattern: account + signHook
+        const account = paramsOrAccount;
+        // Create mock account data for legacy compatibility
+        const mockAccountData = {
+          isConnected: true,
+          embedded: {
+            wallets: [{
+              id: 'legacy-wallet',
+              address: account?.address || '0x0000000000000000000000000000000000000000',
+              type: 'EVM'
+            }]
+          }
+        };
+        
+        // For legacy pattern, we don't initialize transaction service
+        // as it requires Para client which may not be available
+        console.log('⚠️ Legacy initialization pattern - transaction service not available');
+      }
+
+      this._isInitialized = true;
+      console.log('✅ Professional Contract service initialized');
+      
+      return true;
+    } catch (error) {
+      console.error('❌ Failed to initialize contract service:', error);
+      throw ErrorFactory.create(
+        'CONFIGURATION',
+        'Failed to initialize contract service',
+        { operation: 'initialize', network: this.network },
+        error as Error
+      );
+    }
+  }
+
+  /**
+   * Get service status
+   */
+  getStatus(): ServiceStatus {
+    const config = getNetworkConfig(this.network);
+    return {
+      isInitialized: this._isInitialized,
+      isWalletConnected: this.transactionService?.isWalletConnected() || false,
+      network: this.network,
+      contractAddress: config.contractAddress,
+      walletAddress: this.transactionService?.getWalletAddress() as Address || null
+    };
+  }
+
+  /**
+   * Check if wallet is connected
+   */
+  isWalletConnected(): boolean {
+    return this.transactionService?.isWalletConnected() || false;
+  }
+
+  /**
+   * Get wallet address
+   */
+  getWalletAddress(): Address | null {
+    // Try to get from transaction service first
+    if (this.transactionService) {
+      return this.transactionService.getWalletAddress() as Address;
+    }
+    
+    // Fallback: try to get from account data if available
+    // This is a temporary solution for debugging
+    return null;
+  }
+
+  /**
+   * Create auction with professional error handling
+   */
+  async createAuction(params: CreateAuctionParams): Promise<TransactionReceipt> {
+    console.log('🔍 createAuction called - checking service state:');
+    console.log('  - Contract available:', !!this.contract);
+    console.log('  - Transaction service available:', !!this.transactionService);
+    console.log('  - Service initialized:', this._isInitialized);
+    
+    if (!this.contract || !this.transactionService) {
+      console.error('❌ Service not properly initialized:');
+      console.error('  - Contract:', !!this.contract);
+      console.error('  - Transaction Service:', !!this.transactionService);
+      throw ErrorFactory.create(
+        'CONFIGURATION',
+        'Service not properly initialized',
+        { operation: 'createAuction' }
+      );
+    }
+
+    try {
+      console.log('🚀 Creating auction...');
+      console.log('📋 AUCTION PARAMETERS (REAL DATA):');
+      console.log('  - Host:', params.host);
+      console.log('  - Twitter ID:', params.twitterId);
+      console.log('  - Duration:', params.duration.toString(), 'blocks');
+      console.log('  - Reserve Price:', params.reservePrice, 'AVAX');
+      console.log('  - Metadata IPFS:', params.metadataIPFS);
+      console.log('  - Meeting Duration:', params.meetingDuration.toString(), 'minutes');
+      console.log('  - Seller Name:', params.sellerName || 'Default Seller');
+      console.log('  - Event Name:', params.eventName || 'Default Event');
+      console.log('  - Event Date:', params.eventDate ? new Date(params.eventDate * 1000).toISOString() : 'Default Date');
+      console.log('  - Event Start:', params.eventStartTime ? new Date(params.eventStartTime * 1000).toISOString() : 'Default Start');
+      console.log('  - Event End:', params.eventEndTime ? new Date(params.eventEndTime * 1000).toISOString() : 'Default End');
+      console.log('  - Profile Picture:', params.profilePicture || 'Default Picture');
+
+      const reservePriceWei = parseEther(params.reservePrice);
+
+      // Encode function data
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'createAuction',
+        args: [
+          params.host,
+          params.twitterId,
+          params.duration,
+          reservePriceWei,
+          params.metadataIPFS,
+          params.meetingDuration,
+          params.sellerName || 'Default Seller',
+          params.eventName || 'Default Event',
+          BigInt(params.eventDate || Math.floor(Date.now() / 1000) + 86400),
+          BigInt(params.eventStartTime || Math.floor(Date.now() / 1000) + 90000),
+          BigInt(params.eventEndTime || Math.floor(Date.now() / 1000) + 93600),
+          params.profilePicture || 'https://via.placeholder.com/300x300'
+        ]
+      });
+
+      // Send transaction using transaction service
+      const config = getNetworkConfig(this.network);
+      console.log('🔍 Sending createAuction transaction to:', config.contractAddress);
+      
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: BigInt(0)
+      });
+
+      console.log('✅ Auction created successfully!');
+      return receipt;
+      
+    } catch (error) {
+      console.error('❌ Failed to create auction:', error);
+      throw error; // Re-throw to preserve error type
+    }
+  }
+
+  /**
+   * Validate auction creation
+   */
+  async validateAuctionCreation(twitterId: string): Promise<ValidationResult> {
+    // Placeholder implementation - can be extended based on contract requirements
+    return {
+      canCreate: true,
+      currentCount: 0,
+      maxLimit: 3,
+      remaining: 3
+    };
+  }
+
+  /**
+   * Initialize service in read-only mode (no Para client needed)
+   */
+  async initializeReadOnly(): Promise<boolean> {
+    try {
+      const config = getNetworkConfig(this.network);
+      
+      // Create public client only
+      this.publicClient = createPublicClient({
+        chain: config.chain,
+        transport: http(config.rpcUrl)
+      });
+
+      // Create contract instance
+      this.contract = getContract({
+        address: config.contractAddress,
+        abi: MEETING_AUCTION_ABI,
+        client: this.publicClient
+      });
+
+      this._isInitialized = true;
+      console.log('✅ Contract service initialized in read-only mode');
+      
+      return true;
+    } catch (error) {
+      console.error('❌ Failed to initialize contract service in read-only mode:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Check if service is initialized
+   */
+  isInitialized(): boolean {
+    return this._isInitialized;
+  }
+
+  /**
+   * Get auction by ID
+   */
+  async getAuction(auctionId: bigint): Promise<any> {
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const auction = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getAuction',
+        args: [auctionId]
+      });
+      return auction;
+    } catch (error) {
+      console.error('❌ Failed to get auction:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get auction safely without boolean conversion issues
+   */
+  async getAuctionSafeWithoutBooleans(auctionId: bigint): Promise<any> {
+    return this.getAuction(auctionId);
+  }
+
+  /**
+   * Get active auctions
+   */
+  async getActiveAuctions(limit: bigint): Promise<readonly bigint[]> {
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const auctions = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getActiveAuctions',
+        args: [limit]
+      });
+      return auctions;
+    } catch (error) {
+      console.error('❌ Failed to get active auctions:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get active auctions safely
+   */
+  async getActiveAuctionsSafe(): Promise<any[]> {
+    try {
+      const auctionIds = await this.getActiveAuctions(BigInt(100));
+      const auctions = [];
+      
+      for (const id of auctionIds) {
+        try {
+          const auction = await this.getAuction(id);
+          auctions.push({ id, ...auction });
+        } catch (error) {
+          console.warn(`Failed to get auction ${id}:`, error);
+        }
+      }
+      
+      return auctions;
+    } catch (error) {
+      console.error('❌ Failed to get active auctions safely:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get auction counter
+   */
+  async getAuctionCounter(): Promise<bigint> {
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      // This would need to be implemented in the contract
+      // For now, return a mock value
+      return BigInt(0);
+    } catch (error) {
+      console.error('❌ Failed to get auction counter:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Place bid on auction
+   */
+  async placeBid(auctionId: bigint, bidAmount: bigint): Promise<TransactionReceipt> {
+    if (!this.transactionService) {
+      throw new Error('Transaction service not initialized');
+    }
+
+    try {
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'placeBid',
+        args: [auctionId]
+      });
+
+      const config = getNetworkConfig(this.network);
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: bidAmount
+      });
+
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to place bid:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * End auction
+   */
+  async endAuction(auctionId: bigint): Promise<TransactionReceipt> {
+    if (!this.transactionService) {
+      throw new Error('Transaction service not initialized');
+    }
+
+    try {
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'endAuction',
+        args: [auctionId]
+      });
+
+      const config = getNetworkConfig(this.network);
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: BigInt(0)
+      });
+
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to end auction:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Withdraw bid
+   */
+  async withdrawBid(auctionId: bigint): Promise<TransactionReceipt> {
+    if (!this.transactionService) {
+      throw new Error('Transaction service not initialized');
+    }
+
+    try {
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'withdrawBid',
+        args: [auctionId]
+      });
+
+      const config = getNetworkConfig(this.network);
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: BigInt(0)
+      });
+
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to withdraw bid:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get pending return for user
+   */
+  async getPendingReturn(auctionId: bigint, user: Address): Promise<bigint> {
+    // This would need to be implemented in the contract
+    // For now, return 0
+    return BigInt(0);
+  }
+
+  /**
+   * Get contract stats
+   */
+  async getContractStats(): Promise<any> {
+    try {
+      const auctionCounter = await this.getAuctionCounter();
+      const activeAuctions = await this.getActiveAuctions(BigInt(100));
+      
+      return {
+        totalAuctions: auctionCounter,
+        activeAuctions: activeAuctions.length,
+        network: this.network
+      };
+    } catch (error) {
+      console.error('❌ Failed to get contract stats:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get NFT metadata
+   */
+  async getNFTMetadata(tokenId: bigint): Promise<any> {
+    // This would need to be implemented based on your NFT contract
+    // For now, return mock data
+    return {
+      tokenId: tokenId.toString(),
+      name: `Meeting NFT #${tokenId}`,
+      description: 'NFT for meeting access',
+      image: 'https://via.placeholder.com/300x300'
+    };
+  }
+
+  /**
+   * Burn NFT for meeting
+   */
+  async burnNFTForMeeting(tokenId: bigint): Promise<TransactionReceipt> {
+    if (!this.transactionService) {
+      throw new Error('Transaction service not initialized');
+    }
+
+    try {
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'burnNFTForMeeting',
+        args: [tokenId]
+      });
+
+      const config = getNetworkConfig(this.network);
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: BigInt(0)
+      });
+
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to burn NFT:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get NFTs owned by user
+   */
+  async getNFTsOwnedByUser(userAddress: Address): Promise<any[]> {
+    // This would need to be implemented based on your NFT contract
+    // For now, return empty array
+    return [];
+  }
+
+  /**
+   * Get network configuration
+   */
+  getNetworkConfig(): any {
+    return getNetworkConfig(this.network);
+  }
+
+  /**
+   * Test all contract functions
+   */
+  async testAllContractFunctions(): Promise<TestResults> {
+    console.log('🎯 Starting SIMPLIFIED Para wallet test - createAuction only...');
+    
+    const results: TestResults = {};
+    
+    console.log('\n🎯 Testing createAuction directly...');
+    try {
+      const walletAddress = this.getWalletAddress()!;
+      const config = getNetworkConfig(this.network);
+      
+      console.log('🔍 Contract address:', config.contractAddress);
+      console.log('🔍 Wallet address:', walletAddress);
+      console.log('🔍 Environment variables:');
+      console.log('  - NEXT_PUBLIC_FUJI_CONTRACT_ADDRESS:', process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS);
+      console.log('  - NEXT_PUBLIC_FUJI_RPC_URL:', process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL);
+      
+      if (!config.contractAddress) {
+        throw new Error('Contract address not configured');
+      }
+      
+      // Create realistic, dynamic test data
+      const now = Math.floor(Date.now() / 1000);
+      const tomorrow = now + 86400; // 24 hours from now
+      const eventStart = tomorrow + 3600; // 1 hour after tomorrow
+      const eventEnd = eventStart + 3600; // 1 hour duration
+      
+      const testParams: CreateAuctionParams = {
+        host: walletAddress,
+        twitterId: `test_twitter_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        duration: BigInt(1000), // 1000 blocks (~3.3 hours on Avalanche)
+        reservePrice: '0.01', // 0.01 AVAX reserve price
+        metadataIPFS: `QmTestHash${Date.now()}${Math.random().toString(36).substr(2, 5)}`,
+        meetingDuration: BigInt(60), // 60 minutes
+        sellerName: `Test Seller ${Date.now()}`,
+        eventName: `Test Event ${new Date().toISOString().split('T')[0]}`,
+        eventDate: tomorrow,
+        eventStartTime: eventStart,
+        eventEndTime: eventEnd,
+        profilePicture: `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}`
+      };
+      
+      console.log('🎯 DYNAMIC TEST PARAMETERS:');
+      console.log('  - Twitter ID:', testParams.twitterId);
+      console.log('  - Seller Name:', testParams.sellerName);
+      console.log('  - Event Name:', testParams.eventName);
+      console.log('  - Event Date:', new Date(testParams.eventDate! * 1000).toISOString());
+      console.log('  - Event Start:', new Date(testParams.eventStartTime! * 1000).toISOString());
+      console.log('  - Event End:', new Date(testParams.eventEndTime! * 1000).toISOString());
+      console.log('  - Profile Picture:', testParams.profilePicture);
+      console.log('  - Reserve Price:', testParams.reservePrice, 'AVAX');
+      console.log('  - Meeting Duration:', testParams.meetingDuration.toString(), 'minutes');
+      
+      await this.createAuction(testParams);
+      results['createAuction'] = true;
+      console.log('✅ createAuction test successful!');
+    } catch (error) {
+      console.error('❌ createAuction failed:', error);
+      results['createAuction'] = false;
+    }
+    
+    // Summary
+    const totalTests = Object.keys(results).length;
+    const passedTests = Object.values(results).filter(result => result).length;
+    
+    console.log(`\n🎯 Test Summary: ${passedTests}/${totalTests} functions passed`);
+    console.log('📊 Results:', results);
+    
+    return results;
+  }
+}
