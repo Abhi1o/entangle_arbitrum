@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ParaProvider, useAccount, useModal } from "@getpara/react-sdk";
-import { ParaEthersV5Signer } from "@getpara/ethers-v5-integration";
+import { ParaEthersSigner } from "@getpara/ethers-v6-integration";
 import { ethers } from "ethers";
 import { para } from "@/lib/para";
 import "@getpara/react-sdk/styles.css";
@@ -30,8 +30,8 @@ interface ParaContextType {
   error: string | null;
   openModal: () => void;
   closeModal: () => void;
-  signer: ParaEthersV5Signer | null;
-  provider: ethers.providers.Provider | null;
+  signer: ParaEthersSigner | null;
+  provider: ethers.JsonRpcProvider | null;
 }
 
 const ParaContext = createContext<ParaContextType | undefined>(undefined);
@@ -89,8 +89,8 @@ function ParaErrorBoundary({ children }: { children: React.ReactNode }) {
 
 // Para 2.0 Context Provider that wraps the official ParaProvider
 function ParaContextProvider({ children }: { children: React.ReactNode }) {
-  const [signer, setSigner] = useState<ParaEthersV5Signer | null>(null);
-  const [provider, setProvider] = useState<ethers.providers.Provider | null>(null);
+  const [signer, setSigner] = useState<ParaEthersSigner | null>(null);
+  const [provider, setProvider] = useState<ethers.JsonRpcProvider | null>(null);
   
   // Use Para 2.0 hooks
   const account = useAccount();
@@ -103,11 +103,12 @@ function ParaContextProvider({ children }: { children: React.ReactNode }) {
 
   const initializeEthers = useCallback(() => {
     if (isConnected && address) {
-      const provider = new ethers.providers.JsonRpcProvider(FUJI_RPC_URL);
-      // Note: ParaEthersV5Signer integration may need adjustment for Para 2.0
-      // This is a placeholder - you may need to use Para 2.0's signer integration
+      const provider = new ethers.JsonRpcProvider(FUJI_RPC_URL);
       setProvider(provider);
-      // setSigner(signer); // Uncomment when Para 2.0 ethers integration is available
+      
+      // Create Para-enabled signer for transaction signing
+      const signer = new ParaEthersSigner(para, provider);
+      setSigner(signer);
     }
   }, [isConnected, address]);
 

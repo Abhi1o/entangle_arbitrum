@@ -16,7 +16,7 @@ import {
 } from 'viem';
 import { avalancheFuji, avalanche } from 'viem/chains';
 import { ethers } from 'ethers';
-import { ParaEthersV5Signer } from '@getpara/ethers-v5-integration';
+import { ParaEthersSigner } from '@getpara/ethers-v6-integration';
 
 // Para SDK v2 alpha interfaces
 interface ParaClient {
@@ -281,13 +281,13 @@ export class MeetingAuctionService {
 
     try {
       // Create Para provider (same as working example)
-      const ethersProvider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
+      const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
       
-      // Create ParaEthersV5Signer (same as working example)
-      const ethersSigner = new ParaEthersV5Signer(this.paraClient, ethersProvider);
-      console.log('🔧 ParaEthersV5Signer created successfully');
+      // Create ParaEthersSigner (same as working example)
+      const ethersSigner = new ParaEthersSigner(this.paraClient, ethersProvider);
+      console.log('🔧 ParaEthersSigner created successfully');
       
-      // Create ethers contract with ParaEthersV5Signer (SAME AS WORKING EXAMPLE)
+      // Create ethers contract with ParaEthersSigner (SAME AS WORKING EXAMPLE)
       const ethersContract = new ethers.Contract(
         config.contractAddress,
         CONTRACT_ABI,
@@ -311,30 +311,30 @@ export class MeetingAuctionService {
       
       // Create Para provider
       console.log('🔍 Using RPC URL:', config.rpcUrl);
-      const provider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
+      const provider = new ethers.JsonRpcProvider(config.rpcUrl);
       
-       // Create ParaEthersV5Signer with Para client
-       console.log('🔧 Creating ParaEthersV5Signer...');
+       // Create ParaEthersSigner with Para client
+       console.log('🔧 Creating ParaEthersSigner...');
        console.log('🔧 Para client type:', typeof this.paraClient);
        console.log('🔧 Provider type:', typeof provider);
        
-       const paraSigner = new ParaEthersV5Signer(this.paraClient, provider);
-       console.log('🔧 ParaEthersV5Signer created successfully');
+       const paraSigner = new ParaEthersSigner(this.paraClient, provider);
+       console.log('🔧 ParaEthersSigner created successfully');
       
-       // Debug: Check what address ParaEthersV5Signer thinks it's using
+       // Debug: Check what address ParaEthersSigner thinks it's using
        try {
          const signerAddress = await paraSigner.getAddress();
-         console.log('🔍 ParaEthersV5Signer address:', signerAddress);
+         console.log('🔍 ParaEthersSigner address:', signerAddress);
          console.log('🔍 Expected wallet address:', walletAddress);
          console.log('🔍 Addresses match?', signerAddress.toLowerCase() === walletAddress.toLowerCase());
          
          // Check balance of the signer address
          const signerBalance = await provider.getBalance(signerAddress);
-         console.log('💰 ParaEthersV5Signer balance:', ethers.utils.formatEther(signerBalance), 'AVAX');
+         console.log('💰 ParaEthersV5Signer balance:', ethers.formatEther(signerBalance), 'AVAX');
          
          // Also check balance of expected wallet address
          const expectedBalance = await provider.getBalance(walletAddress);
-         console.log('💰 Expected wallet balance:', ethers.utils.formatEther(expectedBalance), 'AVAX');
+         console.log('💰 Expected wallet balance:', ethers.formatEther(expectedBalance), 'AVAX');
          
          // If addresses don't match, this is the problem
          if (signerAddress.toLowerCase() !== walletAddress.toLowerCase()) {
@@ -342,7 +342,7 @@ export class MeetingAuctionService {
          }
          
          // If signer balance is 0, this is the problem
-         if (signerBalance.eq(0)) {
+         if (signerBalance === BigInt(0)) {
            throw new Error(`ParaEthersV5Signer has 0 balance at address ${signerAddress}`);
          }
        } catch (error) {
@@ -356,10 +356,12 @@ export class MeetingAuctionService {
       // Decode and show the actual function call data
       if (transaction.data) {
         try {
-          const iface = new ethers.utils.Interface(CONTRACT_ABI);
+          const iface = new ethers.Interface(CONTRACT_ABI);
           const decodedData = iface.parseTransaction({ data: transaction.data });
-          console.log('📤 REAL FUNCTION CALL:', decodedData.name);
-          console.log('📤 REAL FUNCTION ARGS:', decodedData.args);
+          if (decodedData) {
+            console.log('📤 REAL FUNCTION CALL:', decodedData.name);
+            console.log('📤 REAL FUNCTION ARGS:', decodedData.args);
+          }
         } catch (error) {
           console.log('⚠️ Could not decode transaction data:', error);
         }
@@ -377,7 +379,7 @@ export class MeetingAuctionService {
        try {
          const finalSignerAddress = await paraSigner.getAddress();
          const finalBalance = await provider.getBalance(finalSignerAddress);
-         console.log('💰 Final balance check before transaction:', ethers.utils.formatEther(finalBalance), 'AVAX');
+         console.log('💰 Final balance check before transaction:', ethers.formatEther(finalBalance), 'AVAX');
          console.log('💰 Final signer address:', finalSignerAddress);
          
          // Double-check that we're using the right address
@@ -385,7 +387,7 @@ export class MeetingAuctionService {
            throw new Error(`Final address check failed: ${finalSignerAddress} !== ${walletAddress}`);
          }
          
-         if (finalBalance.eq(0)) {
+         if (finalBalance === BigInt(0)) {
            throw new Error(`Final balance check failed: 0 AVAX at ${finalSignerAddress}`);
          }
        } catch (error) {
@@ -408,44 +410,44 @@ export class MeetingAuctionService {
         });
         
         // Add 20% buffer to gas estimate for safety
-        const gasLimit = gasEstimate.mul(120).div(100);
+        const gasLimit = (gasEstimate * BigInt(120)) / BigInt(100);
         
         // Get current gas price from network
         const feeData = await provider.getFeeData();
-        gasPrice = feeData.gasPrice || ethers.utils.parseUnits('25', 'gwei');
+        gasPrice = feeData.gasPrice || ethers.parseUnits('25', 'gwei');
         
         console.log('⛽ Gas estimation results:');
         console.log('  - Estimated gas:', gasEstimate.toString());
         console.log('  - Gas limit (with 20% buffer):', gasLimit.toString());
-        console.log('  - Gas price:', ethers.utils.formatUnits(gasPrice, 'gwei'), 'gwei');
-        console.log('  - Estimated cost:', ethers.utils.formatEther(gasLimit.mul(gasPrice)), 'AVAX');
+        console.log('  - Gas price:', ethers.formatUnits(gasPrice, 'gwei'), 'gwei');
+        console.log('  - Estimated cost:', ethers.formatEther(gasLimit * gasPrice), 'AVAX');
         
       } catch (gasError) {
         console.warn('⚠️ Gas estimation failed, using fallback values:', gasError);
         // Fallback to reasonable defaults if estimation fails
-        gasEstimate = ethers.BigNumber.from(300000); // Conservative fallback
-        const gasLimit = ethers.BigNumber.from(400000); // 400k with buffer
-        gasPrice = ethers.utils.parseUnits('25', 'gwei'); // 25 gwei fallback
+        gasEstimate = BigInt(300000); // Conservative fallback
+        const gasLimit = BigInt(400000); // 400k with buffer
+        gasPrice = ethers.parseUnits('25', 'gwei'); // 25 gwei fallback
         
         console.log('⛽ Using fallback gas values:');
         console.log('  - Gas limit:', gasLimit.toString());
-        console.log('  - Gas price:', ethers.utils.formatUnits(gasPrice, 'gwei'), 'gwei');
+        console.log('  - Gas price:', ethers.formatUnits(gasPrice, 'gwei'), 'gwei');
       }
       
       // Final transaction summary
       console.log('📤 FINAL TRANSACTION SUMMARY:');
       console.log('  - To:', transaction.to || '');
       console.log('  - Value:', transaction.value || BigInt(0), 'AVAX');
-      console.log('  - Gas Limit:', gasEstimate.mul(120).div(100).toString());
-      console.log('  - Gas Price:', ethers.utils.formatUnits(gasPrice, 'gwei'), 'gwei');
-      console.log('  - Total Cost:', ethers.utils.formatEther(gasEstimate.mul(120).div(100).mul(gasPrice)), 'AVAX');
+      console.log('  - Gas Limit:', ((gasEstimate * BigInt(120)) / BigInt(100)).toString());
+      console.log('  - Gas Price:', ethers.formatUnits(gasPrice, 'gwei'), 'gwei');
+      console.log('  - Total Cost:', ethers.formatEther(((gasEstimate * BigInt(120)) / BigInt(100)) * gasPrice), 'AVAX');
       
       // Add timeout wrapper for Para transaction
       const txPromise = paraSigner.sendTransaction({
         to: transaction.to || '',
         data: transaction.data || '0x',
         value: transaction.value || BigInt(0),
-        gasLimit: gasEstimate.mul(120).div(100), // 20% buffer
+        gasLimit: (gasEstimate * BigInt(120)) / BigInt(100), // 20% buffer
         gasPrice: gasPrice
       });
       

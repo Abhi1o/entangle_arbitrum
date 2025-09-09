@@ -414,15 +414,19 @@ export default function EventPostingModal({
 			// Create a test message with current timestamp
 			const testMessage = `Para Wallet Test - ${new Date().toISOString()}`;
 			
-			// Use ParaEthersSigner for proper message signing (following Para docs)
-			const provider = new ethers.providers.JsonRpcProvider('https://api.avax-test.network/ext/bc/C/rpc');
-			const paraEthersSigner = new (await import('@getpara/ethers-v5-integration')).ParaEthersV5Signer(paraClient as any, provider);
+			const rpcUrl = 'https://api.avax-test.network/ext/bc/C/rpc';	
+			const chainId = 43113;
+
+			const provider = new ethers.JsonRpcProvider(rpcUrl, chainId, {
+				staticNetwork: true
+			  });
+			const paraEthersSigner = new (await import('@getpara/ethers-v6-integration')).ParaEthersSigner(paraClient as any, provider);
 			
 			// Sign the message using ParaEthersSigner (handles signature format properly)
 			const signature = await paraEthersSigner.signMessage(testMessage);
 			
 			// Verify the signature using ethers
-			const recoveredAddress = ethers.utils.verifyMessage(testMessage, signature);
+			const recoveredAddress = ethers.verifyMessage(testMessage, signature);
 			const expectedAddress = account.embedded.wallets?.[0]?.address;
 			
 			// Check if addresses match
@@ -463,10 +467,13 @@ export default function EventPostingModal({
 				toast.error('Para client not available');
 				return;
 			}
-
+			const rpcUrl = 'https://api.avax-test.network/ext/bc/C/rpc';
+			const chainId = 43113;
 			// Use ParaEthersSigner for real blockchain transactions
-			const provider = new ethers.providers.JsonRpcProvider('https://sepolia.infura.io/v3/bcffcdafef154d81b0720e424e3b3e9a');
-			const paraEthersSigner = new (await import('@getpara/ethers-v5-integration')).ParaEthersV5Signer(paraClient as any, provider);
+			const provider = new ethers.JsonRpcProvider(rpcUrl, chainId, {
+				staticNetwork: true
+			  });
+			const paraEthersSigner = new (await import('@getpara/ethers-v6-integration')).ParaEthersSigner(paraClient as any, provider);
 			
 			// Check network
 			const network = await provider.getNetwork();
@@ -481,11 +488,11 @@ export default function EventPostingModal({
 			
 			// Check balance before transfer
 			const balance = await provider.getBalance(signerAddress);
-			const balanceInAvax = ethers.utils.formatEther(balance);
+			const balanceInAvax = ethers.formatEther(balance);
 			
 			// Also check balance using direct RPC call
 			const directBalance = await provider.send('eth_getBalance', [signerAddress, 'latest']);
-			const directBalanceInAvax = ethers.utils.formatEther(directBalance);
+			const directBalanceInAvax = ethers.formatEther(directBalance);
 			
 			console.log('🔍 Wallet Address Debug:');
 			console.log('  - ParaEthersSigner address:', signerAddress);
@@ -505,28 +512,29 @@ export default function EventPostingModal({
 			console.log('  - Amount:', transferAmount, 'AVAX');
 			
 			// Check if balance is sufficient
-			if (balance.lt(ethers.utils.parseEther(transferAmount))) {
+			const requiredAmount = ethers.parseEther(transferAmount);
+			if (balance < requiredAmount) {
 				console.log(`Insufficient balance. Required: ${transferAmount} AVAX, Available: ${balanceInAvax} AVAX`);
 				throw new Error(`Insufficient balance. Required: ${transferAmount} AVAX, Available: ${balanceInAvax} AVAX`);
 			}
 			
 			// Get gas price and nonce
-			const gasPrice = await provider.getGasPrice();
+			const feeData = await provider.getFeeData();
 			const nonce = await provider.getTransactionCount(signerAddress, 'latest');
 			
 			// Construct the transaction with explicit parameters
 			const transaction = {
 				to: recipientAddress,
-				value: ethers.utils.parseEther(transferAmount),
+				value: ethers.parseEther(transferAmount),
 				gasLimit: 21000, // Standard ETH transfer gas limit
-				gasPrice: gasPrice,
+				gasPrice: feeData.gasPrice,
 				nonce: nonce
 			};
 			
 			console.log('📋 Transaction Details:');
 			console.log('  - Transaction object:', transaction);
 			console.log('  - Value in Wei:', transaction.value.toString());
-			console.log('  - Gas price:', await provider.getGasPrice());
+			console.log('  - Gas price:', feeData.gasPrice?.toString() || 'N/A');
 			
 			// Log nonce (already declared above)
 			console.log('  - Current nonce:', nonce);
@@ -536,7 +544,7 @@ export default function EventPostingModal({
 				const gasEstimate = await provider.estimateGas({
 					from: signerAddress,
 					to: recipientAddress,
-					value: ethers.utils.parseEther(transferAmount)
+					value: ethers.parseEther(transferAmount)
 				});
 				console.log('  - Gas estimate:', gasEstimate.toString());
 			} catch (gasError) {
@@ -550,8 +558,8 @@ export default function EventPostingModal({
 				const signedTx = await paraEthersSigner.signTransaction(transaction);
 				console.log('✅ Transaction signed:', signedTx);
 				
-				// Broadcast the signed transaction
-				tx = await provider.sendTransaction(signedTx);
+				// Broadcast the signed transaction using the provider
+				tx = await provider.broadcastTransaction(signedTx);
 				console.log('📤 Transaction broadcasted:', tx.hash);
 			} catch (signError) {
 				console.log('❌ SignTransaction failed, trying sendTransaction...');
@@ -566,13 +574,18 @@ export default function EventPostingModal({
 			toast.info('⏳ Waiting for transaction confirmation...');
 			const receipt = await tx.wait();
 			
-			console.log('✅ Transaction confirmed:');
-			console.log('  - Block number:', receipt.blockNumber);
-			console.log('  - Gas used:', receipt.gasUsed.toString());
-			console.log('  - Transaction hash:', receipt.transactionHash);
-			
-			toast.success(`🎉 AVAX transfer confirmed in block ${receipt.blockNumber}!`);
-			toast.info(`🔗 View on explorer: https://subnets-test.avax.network/c-chain/tx/${receipt.transactionHash}`);
+			if (receipt) {
+				console.log('✅ Transaction confirmed:');
+				console.log('  - Block number:', receipt.blockNumber);
+				console.log('  - Gas used:', receipt.gasUsed.toString());
+				console.log('  - Transaction hash:', receipt.hash);
+				
+				toast.success(`🎉 AVAX transfer confirmed in block ${receipt.blockNumber}!`);
+				toast.info(`🔗 View on explorer: https://subnets-test.avax.network/c-chain/tx/${receipt.hash}`);
+			} else {
+				console.log('⚠️ Transaction receipt not available');
+				toast.warning('⚠️ Transaction submitted but receipt not available');
+			}
 			
 		} catch (error) {
 			console.error('❌ AVAX transfer failed:', error);

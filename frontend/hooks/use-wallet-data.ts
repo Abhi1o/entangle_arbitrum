@@ -170,7 +170,7 @@ export const useWalletData = () => {
       
       // Convert balance from wei to AVAX
       const balanceWei = routescanData.balance?.value || "0";
-      const balanceAvax = parseFloat(ethers.utils.formatEther(balanceWei));
+      const balanceAvax = parseFloat(ethers.formatEther(balanceWei));
       const balanceUsdc = (balanceAvax * avaxPriceUsd).toFixed(2);
 
       const newWalletData: WalletData = {
@@ -225,9 +225,9 @@ export const useWalletData = () => {
       // Fallback to basic data if Routescan API fails
       try {
         const avaxRpcUrl = process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL || 'https://api.avax.network/ext/bc/C/rpc';
-        const provider = new ethers.providers.JsonRpcProvider(avaxRpcUrl);
+        const provider = new ethers.JsonRpcProvider(avaxRpcUrl);
         const balanceBigNumber = await provider.getBalance(walletAddress);
-        const balanceAvax = parseFloat(ethers.utils.formatEther(balanceBigNumber));
+        const balanceAvax = parseFloat(ethers.formatEther(balanceBigNumber));
         
         const fallbackData: WalletData = {
           balance: balanceAvax.toFixed(4),

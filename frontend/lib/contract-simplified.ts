@@ -16,7 +16,7 @@ import {
 } from 'viem';
 import { avalancheFuji, avalanche } from 'viem/chains';
 import { ethers } from 'ethers';
-import { ParaEthersV5Signer } from '@getpara/ethers-v5-integration';
+import { ParaEthersSigner } from '@getpara/ethers-v6-integration';
 
 // Para SDK v2 alpha interfaces
 interface ParaClient {
@@ -280,13 +280,13 @@ export class MeetingAuctionService {
 
     try {
       // Create Para provider (same as working example)
-      const provider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
+      const provider = new ethers.JsonRpcProvider(config.rpcUrl);
       
-      // Create ParaEthersV5Signer (same as working example)
-      const paraSigner = new ParaEthersV5Signer(this.paraClient, provider);
-      console.log('🔧 ParaEthersV5Signer created successfully');
+      // Create ParaEthersSigner (same as working example)
+      const paraSigner = new ParaEthersSigner(this.paraClient, provider);
+      console.log('🔧 ParaEthersSigner created successfully');
       
-      // Create ethers contract with ParaEthersV5Signer (SAME AS WORKING EXAMPLE)
+      // Create ethers contract with ParaEthersSigner (SAME AS WORKING EXAMPLE)
       const contract = new ethers.Contract(
         config.contractAddress,
         CONTRACT_ABI,
@@ -298,15 +298,20 @@ export class MeetingAuctionService {
       // Decode transaction to get function name and args
       if (transaction.data) {
         try {
-          const iface = new ethers.utils.Interface(CONTRACT_ABI);
+          const iface = new ethers.Interface(CONTRACT_ABI);
           const decodedData = iface.parseTransaction({ data: transaction.data });
-          console.log('📤 Function:', decodedData.name);
-          console.log('📤 Args:', decodedData.args);
+          if (!decodedData) {
+            throw new Error('Failed to decode transaction data');
+          }
+          // TypeScript assertion that decodedData is not null after the check
+          const decoded = decodedData;
+          console.log('📤 Function:', decoded.name);
+          console.log('📤 Args:', decoded.args);
           
           // Call the contract function directly (like working example)
           let tx;
-          if (decodedData.name === 'createAuction') {
-            const args = decodedData.args;
+          if (decoded.name === 'createAuction') {
+            const args = decoded.args;
             console.log('📤 Calling contract.createAuction() directly...');
             tx = await contract.createAuction(
               args.host,
@@ -323,7 +328,7 @@ export class MeetingAuctionService {
               args.profilePicture
             );
           } else {
-            throw new Error(`Unsupported function: ${decodedData.name}`);
+            throw new Error(`Unsupported function: ${decoded.name}`);
           }
           
           console.log('✅ Transaction sent via direct contract call:', tx.hash);
@@ -578,7 +583,7 @@ export class MeetingAuctionService {
 //   } from 'viem';
 //   import { avalancheFuji, avalanche } from 'viem/chains';
 //   import { ethers } from 'ethers';
-//   import { ParaEthersV5Signer } from '@getpara/ethers-v5-integration';
+//   import { ParaEthersSigner } from '@getpara/ethers-v6-integration';
   
 //   // Para SDK v2 alpha interfaces
 //   interface ParaClient {
@@ -860,7 +865,7 @@ export class MeetingAuctionService {
 //         // Decode transaction to get function name and args
 //         if (transaction.data) {
 //           try {
-//             const iface = new ethers.utils.Interface(CONTRACT_ABI);
+//             const iface = new ethers.Interface(CONTRACT_ABI);
 //             const decodedData = iface.parseTransaction({ data: transaction.data });
 //             console.log('📤 Function:', decodedData.name);
 //             console.log('📤 Args:', decodedData.args);

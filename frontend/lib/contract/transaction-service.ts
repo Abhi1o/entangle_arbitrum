@@ -1,5 +1,5 @@
 import { ethers } from 'ethers';
-import { ParaEthersV5Signer } from '@getpara/ethers-v5-integration';
+import { ParaEthersSigner } from '@getpara/ethers-v6-integration';
 import type { TransactionRequest, TransactionReceipt } from 'viem';
 import type { ParaClient, ParaAccount } from './types';
 import { ErrorFactory, ParaWalletError, TransactionError } from './errors';
@@ -58,13 +58,13 @@ export class TransactionService {
       console.log('🚀 Starting SIMPLIFIED transaction (like working example)...');
 
       // Create Para provider (same as working example)
-      const ethersProvider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
+      const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
       
-      // Create ParaEthersV5Signer (same as working example)
-      const ethersSigner = new ParaEthersV5Signer(this.paraClient as any, ethersProvider);
-      console.log('🔧 ParaEthersV5Signer created successfully');
+      // Create ParaEthersSigner (same as working example)
+      const ethersSigner = new ParaEthersSigner(this.paraClient as any, ethersProvider);
+      console.log('🔧 ParaEthersSigner created successfully');
       
-      // Create ethers contract with ParaEthersV5Signer (SAME AS WORKING EXAMPLE)
+      // Create ethers contract with ParaEthersSigner (SAME AS WORKING EXAMPLE)
       const ethersContract = new ethers.Contract(
         config.contractAddress,
         [], // ABI will be provided by the calling service
@@ -87,7 +87,7 @@ export class TransactionService {
           
           // Wait for confirmation
           const receipt = await tx.wait();
-          console.log('✅ Transaction confirmed:', receipt.transactionHash);
+          console.log('✅ Transaction confirmed:', receipt?.hash);
           
           // Convert to Viem format
           return this.convertEthersReceiptToViem(receipt);
@@ -160,8 +160,8 @@ export class TransactionService {
    */
   createContractInstance(abi: any[]) {
     const config = getNetworkConfig(this.network);
-    const ethersProvider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
-    const ethersSigner = new ParaEthersV5Signer(this.paraClient as any, ethersProvider);
+    const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
+    const ethersSigner = new ParaEthersSigner(this.paraClient as any, ethersProvider);
     
     return new ethers.Contract(
       config.contractAddress,
