@@ -21,7 +21,7 @@ import { useSignTransaction } from '@getpara/react-sdk';
 export const AVALANCHE_CONFIG = {
   FUJI: {
     chain: avalancheFuji,
-    contractAddress: '0xceBD87246e91C7D70C82D5aE5C196a0028543933' as Address,
+    contractAddress: '0xfD3e18e33f88d6e54B72f7a25F4d7765A6f501f4' as Address,
     rpcUrl: 'https://api.avax-test.network/ext/bc/C/rpc',
     explorer: 'https://testnet.snowtrace.io',
     nativeCurrency: {

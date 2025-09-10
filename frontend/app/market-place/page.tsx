@@ -12,7 +12,7 @@ import Container from "@/components/layout/container";
 import TextHeading from "@/components/shared/TextHeading";
 import TrendingCard from "@/components/cards/trending-card";
 
-  // Interface for auction data from smart contract
+  // Interface for auction data from smart contract (matches the actual struct)
   interface ContractAuction {
     id: bigint;
     host: Address;
@@ -27,7 +27,7 @@ import TrendingCard from "@/components/cards/trending-card";
     meetingScheduled: boolean;
     duration: bigint;
     nftTokenId: bigint;
-    // NEW: Marketplace display fields from contract
+    // Marketplace display fields from contract
     sellerName: string;
     eventName: string;
     eventDate: bigint;
@@ -99,9 +99,9 @@ const MarketPlace = () => {
       const auctionCounter = await service.getAuctionCounter();
       console.log('📊 Auction counter from blockchain:', auctionCounter?.toString() || '0');
 
-      // Get active auctions safely (using the working getActiveAuctions function)
-      const allAuctions = await service.getActiveAuctionsSafe();
-      console.log('📋 Active auctions fetched from blockchain:', allAuctions.length);
+      // Get all auctions (active and ended) safely
+      const allAuctions = await service.getAllAuctionsSafe();
+      console.log('📋 All auctions fetched from blockchain:', allAuctions.length);
       
       if (allAuctions.length === 0) {
         // Check if there are any auctions on the blockchain at all
@@ -136,10 +136,10 @@ const MarketPlace = () => {
               const etherValue = weiValue / Math.pow(10, 18);
               
               // Format to reasonable decimal places
-              return etherValue.toFixed(6);
+              return etherValue.toFixed(3);
             } catch (error) {
               console.warn('Error formatting ether value in transformation:', value, error);
-              return '0.00';
+              return '0.000';
             }
           };
 
@@ -188,7 +188,7 @@ const MarketPlace = () => {
             isActive: !auction.ended && auction.endBlock > BigInt(0),
             isEnded: auction.ended,
             nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined,
-            // NEW: Use marketplace fields directly from contract (no IPFS parsing!)
+            // Use marketplace fields directly from contract (no IPFS parsing!)
             eventName: auction.eventName || `Event #${auction.id}`,
             sellerName: auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
             dateOfEvent: formatTimestamp(auction.eventDate),

@@ -85,23 +85,25 @@ export const MEETING_AUCTION_ABI = [
     outputs: [
       {
         components: [
+          { name: "id", type: "uint256" },
           { name: "host", type: "address" },
-          { name: "twitterId", type: "string" },
-          { name: "duration", type: "uint256" },
+          { name: "startBlock", type: "uint256" },
+          { name: "endBlock", type: "uint256" },
           { name: "reservePrice", type: "uint256" },
-          { name: "metadataIPFS", type: "string" },
-          { name: "meetingDuration", type: "uint256" },
+          { name: "highestBid", type: "uint256" },
+          { name: "highestBidder", type: "address" },
+          { name: "meetingMetadataIPFS", type: "string" },
+          { name: "hostTwitterId", type: "string" },
+          { name: "ended", type: "bool" },
+          { name: "meetingScheduled", type: "bool" },
+          { name: "duration", type: "uint256" },
+          { name: "nftTokenId", type: "uint256" },
           { name: "sellerName", type: "string" },
           { name: "eventName", type: "string" },
           { name: "eventDate", type: "uint256" },
           { name: "eventStartTime", type: "uint256" },
           { name: "eventEndTime", type: "uint256" },
-          { name: "profilePicture", type: "string" },
-          { name: "highestBid", type: "uint256" },
-          { name: "highestBidder", type: "address" },
-          { name: "endTime", type: "uint256" },
-          { name: "ended", type: "bool" },
-          { name: "exists", type: "bool" }
+          { name: "profilePicture", type: "string" }
         ],
         name: "",
         type: "tuple"
@@ -114,6 +116,13 @@ export const MEETING_AUCTION_ABI = [
     inputs: [{ name: "_limit", type: "uint256" }],
     name: "getActiveAuctions",
     outputs: [{ name: "", type: "uint256[]" }],
+    stateMutability: "view",
+    type: "function"
+  },
+  {
+    inputs: [],
+    name: "auctionCounter",
+    outputs: [{ name: "", type: "uint256" }],
     stateMutability: "view",
     type: "function"
   }

@@ -5,12 +5,13 @@ async function main() {
   console.log("=" .repeat(50));
 
   // Get the deployed contract
-  const contractAddress = "0x57a98076FeD796Ca2A710d8D2e79Cd6697B2363e";
+  const contractAddress = "0xfD3e18e33f88d6e54B72f7a25F4d7765A6f501f4";
   const MeetingAuction = await hre.ethers.getContractFactory("MeetingAuction");
   const contract = MeetingAuction.attach(contractAddress);
 
-  const [deployer] = await hre.ethers.getSigners();
-  console.log("📋 Testing with account:", deployer.address);
+  const signers = await hre.ethers.getSigners();
+  const deployer = signers[0];
+  console.log("📋 Testing with account:", deployer ? deployer.address : "No signer available");
   console.log("📋 Contract address:", contractAddress);
   console.log("");
 

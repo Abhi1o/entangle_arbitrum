@@ -363,6 +363,34 @@ export class MeetingAuctionService {
   }
 
   /**
+   * Get all auctions (active and ended) safely
+   */
+  async getAllAuctionsSafe(): Promise<any[]> {
+    try {
+      const auctionCounter = await this.getAuctionCounter();
+      const auctions = [];
+      
+      console.log(`🔍 Fetching all auctions, counter: ${auctionCounter.toString()}`);
+      
+      // Get all auctions from 1 to auctionCounter
+      for (let i = 1; i <= Number(auctionCounter); i++) {
+        try {
+          const auction = await this.getAuction(BigInt(i));
+          auctions.push({ id: BigInt(i), ...auction });
+        } catch (error) {
+          console.warn(`Failed to get auction ${i}:`, error);
+        }
+      }
+      
+      console.log(`✅ Successfully fetched ${auctions.length} auctions`);
+      return auctions;
+    } catch (error) {
+      console.error('❌ Failed to get all auctions safely:', error);
+      return [];
+    }
+  }
+
+  /**
    * Get auction counter
    */
   async getAuctionCounter(): Promise<bigint> {
@@ -371,9 +399,12 @@ export class MeetingAuctionService {
     }
     
     try {
-      // This would need to be implemented in the contract
-      // For now, return a mock value
-      return BigInt(0);
+      const counter = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'auctionCounter'
+      });
+      return BigInt(counter as string | number | bigint);
     } catch (error) {
       console.error('❌ Failed to get auction counter:', error);
       throw error;
