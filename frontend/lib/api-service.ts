@@ -198,11 +198,15 @@ export class ApiService {
 
       if (!response.ok) {
         const errorText = await response.text();
+        console.error(`❌ API Error Response (${response.status}):`, errorText);
+        
         let errorData;
         try {
           errorData = JSON.parse(errorText);
+          console.error('❌ Parsed error data:', errorData);
         } catch {
           errorData = { error: errorText };
+          console.error('❌ Raw error text:', errorText);
         }
 
         const error = new Error(

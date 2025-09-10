@@ -12,6 +12,7 @@ import TrendingCard from "../cards/trending-card";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount, useSignTransaction, useClient } from "@getpara/react-sdk";
 import { useCachedUserMetadata } from "@/components/auth";
+import { useAuctionApi } from "@/lib/api-service";
 import { toast } from "sonner";
 import { ethers } from "ethers";
 import { motion, AnimatePresence } from "framer-motion";
@@ -51,6 +52,7 @@ export default function EventPostingModal({
 	const paraClient = useClient();
 	const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
 	const { twitterData } = useCachedUserMetadata();
+	const { recordAuctionCreation } = useAuctionApi();
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
 	const [showConnectionStatus, setShowConnectionStatus] = useState(true);
@@ -242,7 +244,22 @@ export default function EventPostingModal({
 			newErrors.floorPrice = "Floor price must be a positive number";
 		}
 
-		
+		// Validate bidding duration (closing date/time vs current time)
+		if (eventData.closingDate && eventData.closingTime) {
+			const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
+			const now = new Date();
+			const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
+			const durationInBlocks = Math.floor(durationInSeconds / 2); // 2 second block time
+			
+			// 24 hours = 24 * 60 * 60 = 86400 seconds = 43200 blocks
+			const maxBlocksIn24Hours = 43200;
+			
+			if (durationInBlocks > maxBlocksIn24Hours) {
+				newErrors.closingTime = `Bidding duration cannot exceed 24 hours (currently ${Math.floor(durationInBlocks / 30)} minutes)`;
+			} else if (durationInBlocks < 100) {
+				newErrors.closingTime = "Bidding duration must be at least 100 blocks (~3.3 minutes)";
+			}
+		}
 
 		setErrors(newErrors);
 		return Object.keys(newErrors).length === 0;
@@ -560,6 +577,7 @@ export default function EventPostingModal({
 				
 				// Broadcast the signed transaction using the provider
 				tx = await provider.broadcastTransaction(signedTx);
+				console.log('📤 Transaction broadcasted:', tx);
 				console.log('📤 Transaction broadcasted:', tx.hash);
 			} catch (signError) {
 				console.log('❌ SignTransaction failed, trying sendTransaction...');
@@ -742,7 +760,55 @@ export default function EventPostingModal({
 				profilePicture: twitterData?.profileImageUrl || "/assets/home-page/person.png"
 			});
 
-			toast.success('Auction created successfully!');
+			// Record auction creation in backend database
+			try {
+				toast.info('Recording auction in backend...');
+				
+				// Debug: Log transaction object to see its structure
+				console.log('🔍 Transaction object:', tx);
+				console.log('🔍 Transaction hash:', tx.transactionHash);
+
+				// Extract transaction hash from receipt (it's in logs[0].transactionHash)
+				const actualTransactionHash = tx.transactionHash || 
+					(tx.logs && tx.logs.length > 0 ? tx.logs[0].transactionHash : null);
+				
+				console.log('🔍 Actual transaction hash:', actualTransactionHash);
+				
+				if (!actualTransactionHash) {
+					throw new Error('Transaction hash not found in receipt');
+				}
+
+				// Convert duration from blocks to minutes for backend
+				// Assuming 2 second block time: 1 block = 2 seconds, 1 minute = 30 blocks
+				const durationInMinutes = Math.floor(durationInBlocks / 30);
+				
+				const auctionData = {
+					title: eventData.eventName,
+					description: `${eventData.eventName} - ${eventData.sellerName}`,
+					duration: durationInMinutes, // Send in minutes, not blocks
+					reservePrice: parseFloat(eventData.floorPrice),
+					meetingDuration: meetingDurationMinutes,
+					creatorWallet: account.embedded.wallets[0].address,
+					transactionHash: actualTransactionHash
+				};
+
+				console.log('🔍 Auction data being sent:', auctionData);
+
+				const backendResult = await recordAuctionCreation(auctionData);
+				
+				if (backendResult?.success) {
+					toast.success('Auction created and recorded successfully!');
+				} else {
+					console.warn('⚠️ Auction created on blockchain but backend recording failed:', backendResult?.error);
+					toast.success('Auction created on blockchain! (Backend sync pending)');
+				}
+			} catch (backendError: any) {
+				console.error('❌ Backend recording failed:', backendError);
+				console.error('❌ Backend error message:', backendError.message);
+				console.error('❌ Backend error details:', backendError);
+				toast.error(`Backend recording failed: ${backendError.message || 'Unknown error'}`);
+			}
+
 			return tx;
 		} catch (error) {
 			console.error('❌ Failed to create auction:', error);
@@ -980,6 +1046,34 @@ export default function EventPostingModal({
 								<p className="text-xs text-gray-400">
 									When should bidding close for this event?
 								</p>
+								
+								{/* Real-time duration display */}
+								{eventData.closingDate && eventData.closingTime && (
+									<div className="mt-2 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+										<p className="text-xs text-gray-300 mb-1">Bidding Duration:</p>
+										{(() => {
+											const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
+											const now = new Date();
+											const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
+											const durationInBlocks = Math.floor(durationInSeconds / 2);
+											const durationInMinutes = Math.floor(durationInBlocks / 30);
+											const durationInHours = Math.floor(durationInMinutes / 60);
+											
+											if (durationInSeconds < 0) {
+												return <p className="text-red-400 text-sm">⚠️ Closing time is in the past</p>;
+											} else if (durationInBlocks > 43200) {
+												return <p className="text-red-400 text-sm">❌ Duration exceeds 24 hours limit</p>;
+											} else {
+												return (
+													<p className="text-green-400 text-sm">
+														✅ {durationInHours > 0 ? `${durationInHours}h ` : ''}{durationInMinutes % 60}m 
+														<span className="text-gray-400 ml-2">({durationInBlocks} blocks)</span>
+													</p>
+												);
+											}
+										})()}
+									</div>
+								)}
 							</div>
 
 							<FormInput
