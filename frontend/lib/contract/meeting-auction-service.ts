@@ -412,27 +412,49 @@ export class MeetingAuctionService {
   }
 
   /**
-   * Place bid on auction
+   * Place bid on auction - SAME PATTERN AS createAuction
    */
-  async placeBid(auctionId: bigint, bidAmount: bigint): Promise<TransactionReceipt> {
+  async placeBid(auctionId: bigint, bidAmount: string | bigint): Promise<TransactionReceipt> {
     if (!this.transactionService) {
       throw new Error('Transaction service not initialized');
     }
 
     try {
+      // Validate bid amount
+      if (typeof bidAmount === 'string') {
+        const amount = parseFloat(bidAmount);
+        if (isNaN(amount) || amount <= 0) {
+          throw new Error('Invalid bid amount. Please enter a valid number greater than 0.');
+        }
+      }
+      
+      // Convert AVAX amount to wei if it's a string
+      const bidAmountWei = typeof bidAmount === 'string' ? parseEther(bidAmount) : bidAmount;
+      
+      console.log('💰 Placing bid...', { 
+        auctionId: auctionId.toString(), 
+        bidAmount: typeof bidAmount === 'string' ? bidAmount : formatEther(bidAmount),
+        bidAmountWei: bidAmountWei.toString()
+      });
+
+      // Encode function data - SAME PATTERN AS createAuction
       const data = encodeFunctionData({
         abi: MEETING_AUCTION_ABI,
         functionName: 'placeBid',
         args: [auctionId]
       });
 
+      // Send transaction using transaction service - SAME PATTERN AS createAuction
       const config = getNetworkConfig(this.network);
+      console.log('🔍 Sending placeBid transaction to:', config.contractAddress);
+      
       const receipt = await this.transactionService.signAndSendTransaction({
         to: config.contractAddress,
         data,
-        value: bidAmount
+        value: bidAmountWei // This is the key difference - placeBid sends value
       });
 
+      console.log('✅ Bid placed successfully!');
       return receipt;
     } catch (error) {
       console.error('❌ Failed to place bid:', error);

@@ -175,7 +175,10 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
         const service = new MeetingAuctionService('FUJI');
         
         // Use the new Para SDK v2 alpha initialization
-        const initialized = await service.initialize(paraClient, account);
+        const initialized = await service.initialize({
+          accountData: account,
+          paraClient: paraClient
+        });
         setContractService(service);
       } catch (error) {
         console.error('Failed to initialize contract service:', error);
@@ -193,15 +196,24 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
       return;
     }
 
-    if (!bidAmount || parseFloat(bidAmount) <= parseFloat(currentBid)) {
-      toast.error('Bid must be higher than current bid');
+    // Validate bid amount
+    const bidValue = parseFloat(bidAmount);
+    const currentBidValue = parseFloat(currentBid);
+    
+    if (!bidAmount || isNaN(bidValue) || bidValue <= 0) {
+      toast.error('Please enter a valid bid amount');
+      return;
+    }
+    
+    if (bidValue <= currentBidValue) {
+      toast.error(`Bid must be higher than current bid (${currentBid} AVAX)`);
       return;
     }
 
     setStatus("loading");
 
     try {
-      const tx = await contractService.placeBid(BigInt(auctionId), BigInt(bidAmount));
+      const tx = await contractService.placeBid(BigInt(auctionId), bidAmount);
       
       setStatus("success");
       onBidSuccess();
@@ -525,7 +537,10 @@ const HostEventDetails = () => {
         const service = new MeetingAuctionService('FUJI');
         
         // Use the new Para SDK v2 alpha initialization
-        const initialized = await service.initialize(paraClient, account);
+        const initialized = await service.initialize({
+          accountData: account,
+          paraClient: paraClient
+        });
         setContractService(service);
         setIsContractInitialized(initialized);
         

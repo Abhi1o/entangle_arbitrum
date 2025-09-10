@@ -26,7 +26,10 @@ export default function NFTsPage() {
       try {
         // Only initialize if user is logged in and has account data
         if (isLoggedIn && account.isConnected && account.embedded?.wallets && account.embedded.wallets.length > 0) {
-          const initialized = await newService.initialize(account);
+          const initialized = await newService.initialize({
+            accountData: account,
+            paraClient: undefined // This page doesn't have Para client
+          });
           setService(newService);
           setIsInitialized(initialized);
           setError(null);

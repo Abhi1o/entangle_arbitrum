@@ -68,7 +68,10 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
         setError(null);
 
         const newService = new MeetingAuctionService(network);
-        const initialized = await newService.initialize(account);
+        const initialized = await newService.initialize({
+          accountData: account,
+          paraClient: undefined // This hook doesn't have Para client
+        });
         
         if (initialized) {
           setService(newService);
@@ -146,7 +149,7 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
       setIsLoading(true);
       setError(null);
 
-      const result = await service.placeBid(BigInt(params.auctionId), BigInt(params.bidAmount));
+      const result = await service.placeBid(BigInt(params.auctionId), params.bidAmount);
 
       toast.success('Bid placed successfully!');
       return { success: true, transactionHash: result.transactionHash, blockNumber: result.blockNumber, gasUsed: result.gasUsed };

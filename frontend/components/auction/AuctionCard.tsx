@@ -71,7 +71,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     setLoading(true);
     try {
       // Direct contract call - user signs transaction
-      const tx = await service.placeBid(BigInt(auctionId), BigInt(bidAmount));
+      const tx = await service.placeBid(BigInt(auctionId), bidAmount);
       toast({
         title: "Bid placed successfully!",
         description: `Transaction: ${tx.transactionHash}`,

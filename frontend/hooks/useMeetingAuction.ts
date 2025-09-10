@@ -21,7 +21,10 @@ export const useMeetingAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
           // Pass the signTransaction hook to the service
           const signHook = { signTransactionAsync, isPending, error: signError };
           
-          const initialized = await newService.initialize(account, signHook);
+          const initialized = await newService.initialize({
+            accountData: account,
+            signTransactionHook: signHook
+          });
           setIsInitialized(initialized);
           setError(null);
           
