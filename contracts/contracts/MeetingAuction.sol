@@ -47,6 +47,27 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         uint256 mintTimestamp;
     }
     
+    // Individual bid transaction tracking
+    struct BidTransaction {
+        address bidder;
+        uint256 amount;
+        uint256 timestamp;
+        uint256 blockNumber;
+        bytes32 blockHash; // Block hash for verification (available at bid time)
+        bool isOutbid; // Whether this bid was outbid
+    }
+    
+    // User's bid summary for an auction
+    struct UserBidSummary {
+        uint256 auctionId;
+        uint256 highestBidAmount;
+        uint256 totalBidsPlaced;
+        uint256 firstBidTime;
+        uint256 lastBidTime;
+        bool isWinning;
+        bool hasWon;
+    }
+    
     // Mappings
     mapping(uint256 => Auction) public auctions;
     mapping(uint256 => mapping(address => uint256)) public pendingReturns;
@@ -54,6 +75,12 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     mapping(string => uint256) public twitterIdAuctionCount; // Track number of auctions per Twitter ID
     mapping(uint256 => NFTMetadata) public nftMetadata; // NFT token ID to metadata
     mapping(uint256 => bool) public nftUsedForMeeting; // tokenId => used status
+    
+    // Transaction tracking mappings
+    mapping(uint256 => BidTransaction[]) public auctionBidHistory; // auctionId => array of bid transactions
+    mapping(uint256 => uint256) public auctionBidCount; // auctionId => total bid count
+    mapping(address => uint256[]) public userBidAuctions; // user => array of auction IDs they've bid on
+    mapping(uint256 => mapping(address => UserBidSummary)) public userAuctionBids; // auctionId => user => bid summary
     
     // State variables
     uint256 public auctionCounter;
@@ -113,6 +140,21 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         uint256 indexed auctionId,
         address indexed user
     );
+    
+    event AuctionCancelled(
+        uint256 indexed auctionId,
+        address indexed host,
+        uint256 refundAmount
+    );
+    
+    event BidOutbid(
+        uint256 indexed auctionId,
+        address indexed outbidBidder,
+        uint256 outbidAmount,
+        address indexed newHighestBidder,
+        uint256 newHighestBid
+    );
+    
 
     // Constructor
     constructor() Ownable() ERC721("MeetingPass", "MEET") {}
@@ -133,7 +175,8 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         uint256 _eventDate,
         uint256 _eventStartTime,
         uint256 _eventEndTime,
-        string memory _profilePicture
+        string memory _profilePicture,
+        string memory _meetingURL
     ) external whenNotPaused returns (uint256) {
         require(twitterIdAuctionCount[_twitterId] < MAX_AUCTIONS_PER_TWITTER_ID, "Twitter ID auction limit exceeded");
         require(_duration > ANTI_SNIPE_BLOCKS, "Duration too short");
@@ -191,9 +234,21 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         Auction storage auction = auctions[_auctionId];
         
         require(auction.id != 0, "Auction does not exist");
-        require(block.number < auction.endBlock, "Auction ended");
         require(!auction.ended, "Auction already ended");
         require(msg.sender != auction.host, "Host cannot bid");
+        
+        // Auto-end auction if time has passed
+        if (block.number >= auction.endBlock) {
+            auction.ended = true;
+            emit AuctionEnded(
+                _auctionId,
+                auction.highestBidder,
+                auction.host,
+                auction.highestBid,
+                auction.nftTokenId
+            );
+            return;
+        }
         require(
             msg.value >= auction.highestBid + MIN_BID_INCREMENT,
             "Bid too low"
@@ -221,6 +276,57 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         bidder.totalBids += uint128(msg.value);
         bidder.bidCount++;
         bidder.lastBidBlock = uint64(block.number);
+        
+        // Track bid transaction
+        BidTransaction memory newBid = BidTransaction({
+            bidder: msg.sender,
+            amount: msg.value,
+            timestamp: block.timestamp,
+            blockNumber: block.number,
+            blockHash: blockhash(block.number - 1), // Previous block hash (current block hash not available)
+            isOutbid: false
+        });
+        
+        // Mark previous highest bidder as outbid and emit event
+        if (auction.highestBidder != address(0) && auctionBidHistory[_auctionId].length > 0) {
+            uint256 lastIndex = auctionBidHistory[_auctionId].length - 1;
+            auctionBidHistory[_auctionId][lastIndex].isOutbid = true;
+            
+            // Emit outbid event
+            emit BidOutbid(
+                _auctionId,
+                auction.highestBidder,
+                auction.highestBid,
+                msg.sender,
+                msg.value
+            );
+        }
+        
+        // Add new bid to history
+        auctionBidHistory[_auctionId].push(newBid);
+        auctionBidCount[_auctionId]++;
+        
+        // Track user's participation in this auction
+        if (userAuctionBids[_auctionId][msg.sender].auctionId == 0) {
+            // First time bidding on this auction
+            userBidAuctions[msg.sender].push(_auctionId);
+            userAuctionBids[_auctionId][msg.sender] = UserBidSummary({
+                auctionId: _auctionId,
+                highestBidAmount: msg.value,
+                totalBidsPlaced: 1,
+                firstBidTime: block.timestamp,
+                lastBidTime: block.timestamp,
+                isWinning: true,
+                hasWon: false
+            });
+        } else {
+            // Update existing bid summary
+            UserBidSummary storage userBid = userAuctionBids[_auctionId][msg.sender];
+            userBid.highestBidAmount = msg.value;
+            userBid.totalBidsPlaced++;
+            userBid.lastBidTime = block.timestamp;
+            userBid.isWinning = true;
+        }
         
         emit BidPlaced(_auctionId, msg.sender, msg.value, newEndBlock);
     }
@@ -250,6 +356,19 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
             (bool hostSuccess, ) = auction.host.call{value: hostAmount}("");
             require(hostSuccess, "Host transfer failed");
             
+            // Refund all outbid bidders (excluding the winner)
+            BidTransaction[] storage bidHistory = auctionBidHistory[_auctionId];
+            for (uint256 i = 0; i < bidHistory.length; i++) {
+                address bidder = bidHistory[i].bidder;
+                if (bidder != auction.highestBidder && bidder != address(0)) {
+                    // Refund this bidder's bid amount
+                    uint256 refundAmount = bidHistory[i].amount;
+                    if (refundAmount > 0) {
+                        pendingReturns[_auctionId][bidder] += refundAmount;
+                    }
+                }
+            }
+            
             // Mint NFT for winner as meeting access pass
             nftTokenId = ++nftCounter;
             auction.nftTokenId = nftTokenId;
@@ -264,6 +383,9 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
                 meetingDuration: auction.duration,
                 mintTimestamp: block.timestamp
             });
+            
+            // Mark winner in user bid summary
+            userAuctionBids[_auctionId][auction.highestBidder].hasWon = true;
         }
         
         emit AuctionEnded(
@@ -340,7 +462,9 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     }
     
     /**
-     * @dev Get all NFTs owned by user (for "Get My Meetings" API)
+     * @dev Get all NFTs owned by user (for "Get My Meetings" API) - optimized
+     * NOTE: This function may be gas-expensive for users with many NFTs
+     * Consider using pagination or off-chain indexing for better UX
      */
     function getNFTsOwnedByUser(address _user) 
         external 
@@ -348,31 +472,93 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         returns (uint256[] memory tokenIds, uint256[] memory auctionIds) 
     {
         uint256 balance = balanceOf(_user);
+        
+        // Handle edge case: user has no NFTs
+        if (balance == 0) {
+            return (new uint256[](0), new uint256[](0));
+        }
+        
+        // Pre-allocate arrays with exact size
         uint256[] memory tokens = new uint256[](balance);
         uint256[] memory auctionIdsArray = new uint256[](balance);
         
         uint256 count = 0;
-        for (uint256 i = 1; i <= nftCounter; i++) {
+        
+        // Optimized: only check up to nftCounter
+        for (uint256 i = 1; i <= nftCounter && count < balance; i++) {
             if (_exists(i) && ownerOf(i) == _user && !nftUsedForMeeting[i]) {
                 tokens[count] = i;
                 auctionIdsArray[count] = nftMetadata[i].auctionId;
                 count++;
-                if (count >= balance) break; // Optimization: stop when balance reached
             }
         }
         
-        // Resize arrays to actual count
-        uint256[] memory resultTokens = new uint256[](count);
-        uint256[] memory resultAuctions = new uint256[](count);
-        
-        for (uint256 i = 0; i < count; i++) {
-            resultTokens[i] = tokens[i];
-            resultAuctions[i] = auctionIdsArray[i];
+        // Resize arrays to actual count (in case balance was overestimated)
+        if (count < balance) {
+            uint256[] memory finalTokens = new uint256[](count);
+            uint256[] memory finalAuctions = new uint256[](count);
+            
+            for (uint256 i = 0; i < count; i++) {
+                finalTokens[i] = tokens[i];
+                finalAuctions[i] = auctionIdsArray[i];
+            }
+            
+            return (finalTokens, finalAuctions);
         }
         
-        return (resultTokens, resultAuctions);
+        return (tokens, auctionIdsArray);
     }
     
+    /**
+     * @dev Cancel auction (host only) - ends auction and refunds all bidders
+     */
+    function cancelAuction(uint256 _auctionId) external nonReentrant {
+        Auction storage auction = auctions[_auctionId];
+        
+        require(auction.id != 0, "Auction does not exist");
+        require(auction.host == msg.sender, "Only host can cancel");
+        require(!auction.ended, "Auction already ended");
+        require(block.number < auction.endBlock, "Auction already ended");
+        
+        // Mark auction as ended
+        auction.ended = true;
+        
+        // Refund all bidders who have pending returns
+        // This includes the current highest bidder
+        if (auction.highestBidder != address(0)) {
+            pendingReturns[_auctionId][auction.highestBidder] += auction.highestBid;
+        }
+        
+        // Refund all other bidders from bid history
+        BidTransaction[] storage bidHistory = auctionBidHistory[_auctionId];
+        for (uint256 i = 0; i < bidHistory.length; i++) {
+            address bidder = bidHistory[i].bidder;
+            if (bidder != auction.highestBidder && bidder != address(0)) {
+                // Calculate refund amount for this bidder
+                uint256 refundAmount = bidHistory[i].amount;
+                if (refundAmount > 0) {
+                    pendingReturns[_auctionId][bidder] += refundAmount;
+                }
+            }
+        }
+        
+        // Emit cancellation event
+        emit AuctionCancelled(
+            _auctionId,
+            auction.host,
+            auction.highestBid
+        );
+        
+        // Also emit AuctionEnded for consistency
+        emit AuctionEnded(
+            _auctionId,
+            address(0), // No winner since auction was cancelled
+            auction.host,
+            0, // No winning bid
+            0  // No NFT minted
+        );
+    }
+
     /**
      * @dev Withdraw failed bids
      */
@@ -464,6 +650,318 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         }
     }
     
+    // Internal Helper Functions
+    
+    /**
+     * @dev Internal function to determine bid status
+     */
+    function _determineBidStatus(Auction memory auction, UserBidSummary memory userBid) 
+        internal 
+        pure 
+        returns (string memory) 
+    {
+        // Check if user has bid on this auction
+        if (userBid.auctionId == 0) {
+            return "No Bid";
+        }
+        
+        // Check if auction has ended
+        bool auctionEnded = auction.ended;
+        
+        if (!auctionEnded) {
+            // Auction still active
+            if (userBid.isWinning) {
+                return "Winning";
+            } else {
+                return "Outbid";
+            }
+        }
+        
+        // Auction has ended
+        if (userBid.hasWon) {
+            return "Won auction";
+        } else {
+            return "Lost Auction";
+        }
+    }
+    
+    /**
+     * @dev Internal function to check if auction is ended
+     */
+    function _isAuctionEnded(Auction memory auction) internal view returns (bool) {
+        return auction.ended || block.number >= auction.endBlock;
+    }
+    
+    /**
+     * @dev Internal function to categorize auction for host dashboard
+     */
+    function _categorizeHostAuction(Auction memory auction) 
+        internal 
+        view 
+        returns (uint8 category) 
+    {
+        // 0 = upcomingEvents, 1 = eventsInAuction, 2 = pastEvents
+        if (_isAuctionEnded(auction)) {
+            return 2; // pastEvents
+        } else if (auction.meetingScheduled) {
+            return 0; // upcomingEvents
+        } else {
+            return 1; // eventsInAuction
+        }
+    }
+    
+    /**
+     * @dev Internal function to categorize auction for user dashboard
+     */
+    function _categorizeUserAuction(Auction memory auction) 
+        internal 
+        view 
+        returns (bool isPast) 
+    {
+        return _isAuctionEnded(auction);
+    }
+
+    // Dashboard Query Functions
+    
+    /**
+     * @dev Get transaction history for an auction
+     */
+    function getAuctionBidHistory(uint256 _auctionId) 
+        external 
+        view 
+        returns (BidTransaction[] memory) 
+    {
+        return auctionBidHistory[_auctionId];
+    }
+    
+    /**
+     * @dev Get user's bid summary for a specific auction
+     */
+    function getUserAuctionBidSummary(uint256 _auctionId, address _user) 
+        external 
+        view 
+        returns (UserBidSummary memory) 
+    {
+        return userAuctionBids[_auctionId][_user];
+    }
+    
+    /**
+     * @dev Get all auctions a user has bid on
+     */
+    function getUserBidAuctions(address _user) 
+        external 
+        view 
+        returns (uint256[] memory) 
+    {
+        return userBidAuctions[_user];
+    }
+    
+    
+    /**
+     * @dev Get auction bid count
+     */
+    function getAuctionBidCount(uint256 _auctionId) 
+        external 
+        view 
+        returns (uint256) 
+    {
+        return auctionBidCount[_auctionId];
+    }
+    
+    /**
+     * @dev Get bid transaction by index (for frontend to correlate with transaction hash)
+     */
+    function getBidTransactionByIndex(uint256 _auctionId, uint256 _index) 
+        external 
+        view 
+        returns (BidTransaction memory) 
+    {
+        require(_index < auctionBidHistory[_auctionId].length, "Index out of bounds");
+        return auctionBidHistory[_auctionId][_index];
+    }
+    
+    
+    /**
+     * @dev Check if auction can be cancelled (host only, not ended, before end time)
+     */
+    function canCancelAuction(uint256 _auctionId, address _host) 
+        external 
+        view 
+        returns (bool) 
+    {
+        Auction memory auction = auctions[_auctionId];
+        return (auction.id != 0 && 
+                auction.host == _host && 
+                !auction.ended && 
+                block.number < auction.endBlock);
+    }
+    
+    /**
+     * @dev Get categorized host dashboard data (optimized single-pass)
+     */
+    function getHostDashboardCategorized(address _host) 
+        external 
+        view 
+        returns (
+            Auction[] memory upcomingEvents,
+            Auction[] memory eventsInAuction,
+            Auction[] memory pastEvents
+        ) 
+    {
+        // Pre-allocate arrays with maximum possible size
+        Auction[] memory tempUpcoming = new Auction[](auctionCounter);
+        Auction[] memory tempAuction = new Auction[](auctionCounter);
+        Auction[] memory tempPast = new Auction[](auctionCounter);
+        
+        uint256 upcomingCount = 0;
+        uint256 auctionCount = 0;
+        uint256 pastCount = 0;
+        
+        // Single pass: categorize and populate simultaneously
+        for (uint256 i = 1; i <= auctionCounter; i++) {
+            Auction storage auction = auctions[i];
+            
+            // Only process auctions created by this host
+            if (auction.host == _host) {
+                uint8 category = _categorizeHostAuction(auction);
+                
+                if (category == 0) {
+                    // upcomingEvents
+                    tempUpcoming[upcomingCount] = auction;
+                    upcomingCount++;
+                } else if (category == 1) {
+                    // eventsInAuction
+                    tempAuction[auctionCount] = auction;
+                    auctionCount++;
+                } else {
+                    // pastEvents
+                    tempPast[pastCount] = auction;
+                    pastCount++;
+                }
+            }
+        }
+        
+        // Create final arrays with exact sizes
+        upcomingEvents = new Auction[](upcomingCount);
+        eventsInAuction = new Auction[](auctionCount);
+        pastEvents = new Auction[](pastCount);
+        
+        // Copy data to final arrays
+        for (uint256 i = 0; i < upcomingCount; i++) {
+            upcomingEvents[i] = tempUpcoming[i];
+        }
+        for (uint256 i = 0; i < auctionCount; i++) {
+            eventsInAuction[i] = tempAuction[i];
+        }
+        for (uint256 i = 0; i < pastCount; i++) {
+            pastEvents[i] = tempPast[i];
+        }
+    }
+    
+    /**
+     * @dev Get categorized user dashboard data (buyer dashboard - optimized single-pass)
+     */
+    function getUserDashboardCategorized(address _user) 
+        external 
+        view 
+        returns (
+            UserBidSummary[] memory myBids,
+            Auction[] memory myBidAuctions,
+            UserBidSummary[] memory pastEvents,
+            Auction[] memory pastEventAuctions
+        ) 
+    {
+        uint256[] memory userAuctions = userBidAuctions[_user];
+        uint256 count = userAuctions.length;
+        
+        // Pre-allocate arrays with maximum possible size
+        UserBidSummary[] memory tempActiveBids = new UserBidSummary[](count);
+        Auction[] memory tempActiveAuctions = new Auction[](count);
+        UserBidSummary[] memory tempPastBids = new UserBidSummary[](count);
+        Auction[] memory tempPastAuctions = new Auction[](count);
+        
+        uint256 activeCount = 0;
+        uint256 pastCount = 0;
+        
+        // Single pass: categorize and populate simultaneously
+        for (uint256 i = 0; i < count; i++) {
+            uint256 auctionId = userAuctions[i];
+            Auction storage auction = auctions[auctionId];
+            UserBidSummary memory userBid = userAuctionBids[auctionId][_user];
+            
+            bool isPast = _categorizeUserAuction(auction);
+            
+            if (isPast) {
+                // Past events
+                tempPastBids[pastCount] = userBid;
+                tempPastAuctions[pastCount] = auction;
+                pastCount++;
+            } else {
+                // Active bids
+                tempActiveBids[activeCount] = userBid;
+                tempActiveAuctions[activeCount] = auction;
+                activeCount++;
+            }
+        }
+        
+        // Create final arrays with exact sizes
+        myBids = new UserBidSummary[](activeCount);
+        myBidAuctions = new Auction[](activeCount);
+        pastEvents = new UserBidSummary[](pastCount);
+        pastEventAuctions = new Auction[](pastCount);
+        
+        // Copy data to final arrays
+        for (uint256 i = 0; i < activeCount; i++) {
+            myBids[i] = tempActiveBids[i];
+            myBidAuctions[i] = tempActiveAuctions[i];
+        }
+        for (uint256 i = 0; i < pastCount; i++) {
+            pastEvents[i] = tempPastBids[i];
+            pastEventAuctions[i] = tempPastAuctions[i];
+        }
+    }
+    
+    /**
+     * @dev Determine user's bid status for an auction (optimized)
+     */
+    function getUserBidStatus(uint256 _auctionId, address _user) 
+        external 
+        view 
+        returns (string memory status) 
+    {
+        Auction storage auction = auctions[_auctionId];
+        UserBidSummary memory userBid = userAuctionBids[_auctionId][_user];
+        
+        return _determineBidStatus(auction, userBid);
+    }
+    
+    /**
+     * @dev Get user's bid status with detailed information (optimized)
+     */
+    function getUserBidStatusDetailed(uint256 _auctionId, address _user) 
+        external 
+        view 
+        returns (
+            string memory status,
+            uint256 myBidAmount,
+            uint256 currentBidAmount,
+            bool isWinning,
+            bool hasWon,
+            bool auctionEnded
+        ) 
+    {
+        Auction storage auction = auctions[_auctionId];
+        UserBidSummary memory userBid = userAuctionBids[_auctionId][_user];
+        
+        myBidAmount = userBid.highestBidAmount;
+        currentBidAmount = auction.highestBid;
+        isWinning = userBid.isWinning;
+        hasWon = userBid.hasWon;
+        auctionEnded = _isAuctionEnded(auction);
+        
+        status = _determineBidStatus(auction, userBid);
+    }
+
     // View functions
     function getAuction(uint256 _auctionId) 
         external 
@@ -474,28 +972,35 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     }
     
     /**
-     * @dev Get active auctions with pagination
+     * @dev Get active auctions with pagination (optimized)
      */
     function getActiveAuctions(uint256 _limit) 
         external 
         view 
         returns (uint256[] memory) 
     {
+        // Handle edge case: no auctions exist
+        if (auctionCounter == 0) {
+            return new uint256[](0);
+        }
+        
         uint256 limit = _limit > 0 ? _limit : auctionCounter;
-        uint256[] memory active = new uint256[](limit);
+        uint256[] memory tempActive = new uint256[](limit);
         uint256 count = 0;
         
+        // Single pass: collect active auctions
         for (uint256 i = auctionCounter; i > 0 && count < limit; i--) {
-            if (!auctions[i].ended && block.number < auctions[i].endBlock) {
-                active[count] = i;
+            Auction storage auction = auctions[i];
+            if (!auction.ended && block.number < auction.endBlock) {
+                tempActive[count] = i;
                 count++;
             }
         }
         
-        // Resize array
+        // Create final array with exact size
         uint256[] memory result = new uint256[](count);
         for (uint256 i = 0; i < count; i++) {
-            result[i] = active[i];
+            result[i] = tempActive[i];
         }
         
         return result;

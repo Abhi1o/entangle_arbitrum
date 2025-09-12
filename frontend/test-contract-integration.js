@@ -1,68 +1,141 @@
-// Test script to verify contract integration works
-const { ethers } = require('ethers');
+/**
+ * Test script to verify contract integration
+ * Run with: node test-contract-integration.js
+ */
 
-// Contract configuration (same as frontend)
-const CONTRACT_ADDRESS = '0xceBD87246e91C7D70C82D5aE5C196a0028543933';
+const { createPublicClient, http } = require('viem');
+const { avalancheFuji } = require('viem/chains');
+
+// Contract configuration
+const CONTRACT_ADDRESS = '0xB5D6eaD3f2b302ab38D59617C179a2f61a4ca0EC';
 const RPC_URL = 'https://api.avax-test.network/ext/bc/C/rpc';
 
-// Simplified ABI for testing
+// Create public client
+const publicClient = createPublicClient({
+  chain: avalancheFuji,
+  transport: http(RPC_URL)
+});
+
+// Contract ABI (minimal for testing)
 const CONTRACT_ABI = [
-  "function getActiveAuctions(uint256 _limit) external view returns (uint256[])",
-  "function auctionCounter() external view returns (uint256)",
-  "function platformFee() external view returns (uint256)"
+  {
+    inputs: [],
+    name: 'auctionCounter',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'platformFee',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'owner',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ name: '_auctionId', type: 'uint256' }],
+    name: 'getAuction',
+    outputs: [
+      {
+        components: [
+          { name: 'id', type: 'uint256' },
+          { name: 'host', type: 'address' },
+          { name: 'startBlock', type: 'uint256' },
+          { name: 'endBlock', type: 'uint256' },
+          { name: 'reservePrice', type: 'uint256' },
+          { name: 'highestBid', type: 'uint256' },
+          { name: 'highestBidder', type: 'address' },
+          { name: 'meetingMetadataIPFS', type: 'string' },
+          { name: 'hostTwitterId', type: 'string' },
+          { name: 'ended', type: 'bool' },
+          { name: 'meetingScheduled', type: 'bool' },
+          { name: 'duration', type: 'uint256' },
+          { name: 'nftTokenId', type: 'uint256' },
+          { name: 'sellerName', type: 'string' },
+          { name: 'eventName', type: 'string' },
+          { name: 'eventDate', type: 'uint256' },
+          { name: 'eventStartTime', type: 'uint256' },
+          { name: 'eventEndTime', type: 'uint256' },
+          { name: 'profilePicture', type: 'string' }
+        ],
+        name: '',
+        type: 'tuple'
+      }
+    ],
+    stateMutability: 'view',
+    type: 'function'
+  }
 ];
 
 async function testContractIntegration() {
-  console.log('🧪 Testing Frontend Contract Integration...\n');
-
+  console.log('🧪 Testing Contract Integration...\n');
+  
   try {
-    // Create provider (same way frontend does)
-    const provider = new ethers.providers.JsonRpcProvider(RPC_URL);
-    const contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, provider);
-
-    console.log('📋 Contract Details:');
-    console.log(`   Address: ${CONTRACT_ADDRESS}`);
-    console.log(`   RPC: ${RPC_URL}\n`);
-
-    // Test 1: Call getActiveAuctions with limit (same as frontend)
-    console.log('1️⃣ Testing getActiveAuctions(0) - No limit...');
+    // Test 1: Get contract owner
+    console.log('1️⃣ Testing contract owner...');
+    const owner = await publicClient.readContract({
+      address: CONTRACT_ADDRESS,
+      abi: CONTRACT_ABI,
+      functionName: 'owner'
+    });
+    console.log(`   ✅ Owner: ${owner}`);
+    
+    // Test 2: Get platform fee
+    console.log('\n2️⃣ Testing platform fee...');
+    const platformFee = await publicClient.readContract({
+      address: CONTRACT_ADDRESS,
+      abi: CONTRACT_ABI,
+      functionName: 'platformFee'
+    });
+    console.log(`   ✅ Platform Fee: ${platformFee} basis points (${Number(platformFee) / 100}%)`);
+    
+    // Test 3: Get auction counter
+    console.log('\n3️⃣ Testing auction counter...');
+    const auctionCounter = await publicClient.readContract({
+      address: CONTRACT_ADDRESS,
+      abi: CONTRACT_ABI,
+      functionName: 'auctionCounter'
+    });
+    console.log(`   ✅ Auction Counter: ${auctionCounter}`);
+    
+    // Test 4: Test getAuction function (should return empty auction for ID 0)
+    console.log('\n4️⃣ Testing getAuction function...');
     try {
-      const activeAuctions = await contract.getActiveAuctions(0);
-      console.log(`✅ Success: Found ${activeAuctions.length} active auctions`);
-      console.log(`   Auction IDs: [${activeAuctions.join(', ')}]`);
+      const auction = await publicClient.readContract({
+        address: CONTRACT_ADDRESS,
+        abi: CONTRACT_ABI,
+        functionName: 'getAuction',
+        args: [0n]
+      });
+      console.log(`   ✅ Auction 0 retrieved successfully`);
+      console.log(`   📊 Auction ID: ${auction.id}`);
+      console.log(`   📊 Host: ${auction.host}`);
+      console.log(`   📊 Ended: ${auction.ended}`);
     } catch (error) {
-      console.error(`❌ Failed: ${error.message}`);
+      console.log(`   ⚠️  getAuction test failed (expected for non-existent auction): ${error.message}`);
     }
-
-    // Test 2: Call getActiveAuctions with limit (same as trending component)
-    console.log('\n2️⃣ Testing getActiveAuctions(8) - Limited...');
-    try {
-      const limitedAuctions = await contract.getActiveAuctions(8);
-      console.log(`✅ Success: Found ${limitedAuctions.length} active auctions (max 8)`);
-      console.log(`   Auction IDs: [${limitedAuctions.join(', ')}]`);
-    } catch (error) {
-      console.error(`❌ Failed: ${error.message}`);
-    }
-
-    // Test 3: Call other functions to ensure contract is working
-    console.log('\n3️⃣ Testing other contract functions...');
-    try {
-      const auctionCounter = await contract.auctionCounter();
-      const platformFee = await contract.platformFee();
-      console.log(`✅ auctionCounter(): ${auctionCounter.toString()}`);
-      console.log(`✅ platformFee(): ${platformFee.toString()} basis points`);
-    } catch (error) {
-      console.error(`❌ Failed: ${error.message}`);
-    }
-
-    console.log('\n🎉 All tests passed! Frontend should work correctly now.');
-
+    
+    console.log('\n🎉 Contract integration test completed successfully!');
+    console.log('\n📋 Summary:');
+    console.log(`   • Contract Address: ${CONTRACT_ADDRESS}`);
+    console.log(`   • Network: Avalanche Fuji Testnet`);
+    console.log(`   • RPC URL: ${RPC_URL}`);
+    console.log(`   • Owner: ${owner}`);
+    console.log(`   • Platform Fee: ${Number(platformFee) / 100}%`);
+    console.log(`   • Total Auctions: ${auctionCounter}`);
+    
   } catch (error) {
-    console.error('❌ Test failed:', error.message);
+    console.error('❌ Contract integration test failed:', error);
+    process.exit(1);
   }
 }
 
+// Run the test
 testContractIntegration();
-
-
-

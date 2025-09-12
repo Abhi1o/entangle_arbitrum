@@ -1,156 +1,132 @@
 /**
- * Complete Contract ABI with all signable functions
- * This is a centralized ABI that can be imported by any service
+ * Complete Contract ABI with all functions and events
+ * Updated for MeetingAuction v2.0 with all new features
  */
-export const MEETING_AUCTION_ABI = [
-  // Core Auction Functions
-  {
-    inputs: [
-      { name: "host", type: "address" },
-      { name: "twitterId", type: "string" },
-      { name: "duration", type: "uint256" },
-      { name: "reservePrice", type: "uint256" },
-      { name: "metadataIPFS", type: "string" },
-      { name: "meetingDuration", type: "uint256" },
-      { name: "sellerName", type: "string" },
-      { name: "eventName", type: "string" },
-      { name: "eventDate", type: "uint256" },
-      { name: "eventStartTime", type: "uint256" },
-      { name: "eventEndTime", type: "uint256" },
-      { name: "profilePicture", type: "string" }
-    ],
-    name: "createAuction",
-    outputs: [{ name: "", type: "uint256" }],
-    stateMutability: "nonpayable",
-    type: "function"
-  },
-  {
-    inputs: [{ name: "_auctionId", type: "uint256" }],
-    name: "placeBid",
-    outputs: [],
-    stateMutability: "payable",
-    type: "function"
-  },
-  {
-    inputs: [{ name: "_auctionId", type: "uint256" }],
-    name: "endAuction",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function"
-  },
-  {
-    inputs: [{ name: "_auctionId", type: "uint256" }],
-    name: "withdrawBid",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function"
-  },
-  // NFT Functions
-  {
-    inputs: [{ name: "_tokenId", type: "uint256" }],
-    name: "burnNFTForMeeting",
-    outputs: [{ name: "auctionId", type: "uint256" }],
-    stateMutability: "nonpayable",
-    type: "function"
-  },
-  {
-    inputs: [
-      { name: "_auctionId", type: "uint256" },
-      { name: "_meetingAccessHash", type: "string" }
-    ],
-    name: "scheduleMeeting",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function"
-  },
-  // Admin Functions
-  {
-    inputs: [],
-    name: "pause",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function"
-  },
-  {
-    inputs: [],
-    name: "unpause",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function"
-  },
-  // View Functions
-  {
-    inputs: [{ name: "_auctionId", type: "uint256" }],
-    name: "getAuction",
-    outputs: [
-      {
-        components: [
-          { name: "id", type: "uint256" },
-          { name: "host", type: "address" },
-          { name: "startBlock", type: "uint256" },
-          { name: "endBlock", type: "uint256" },
-          { name: "reservePrice", type: "uint256" },
-          { name: "highestBid", type: "uint256" },
-          { name: "highestBidder", type: "address" },
-          { name: "meetingMetadataIPFS", type: "string" },
-          { name: "hostTwitterId", type: "string" },
-          { name: "ended", type: "bool" },
-          { name: "meetingScheduled", type: "bool" },
-          { name: "duration", type: "uint256" },
-          { name: "nftTokenId", type: "uint256" },
-          { name: "sellerName", type: "string" },
-          { name: "eventName", type: "string" },
-          { name: "eventDate", type: "uint256" },
-          { name: "eventStartTime", type: "uint256" },
-          { name: "eventEndTime", type: "uint256" },
-          { name: "profilePicture", type: "string" }
-        ],
-        name: "",
-        type: "tuple"
-      }
-    ],
-    stateMutability: "view",
-    type: "function"
-  },
-  {
-    inputs: [{ name: "_limit", type: "uint256" }],
-    name: "getActiveAuctions",
-    outputs: [{ name: "", type: "uint256[]" }],
-    stateMutability: "view",
-    type: "function"
-  },
-  {
-    inputs: [],
-    name: "auctionCounter",
-    outputs: [{ name: "", type: "uint256" }],
-    stateMutability: "view",
-    type: "function"
-  }
-] as const;
 
-/**
- * Function selectors for quick access
- */
+// Import the ABI from the generated file
+import MeetingAuctionABI from './MeetingAuction.abi.json';
+
+export const MEETING_AUCTION_ABI = MeetingAuctionABI;
+
+// Contract address for Avalanche Fuji testnet
+export const MEETING_AUCTION_ADDRESS = '0xB5D6eaD3f2b302ab38D59617C179a2f61a4ca0EC';
+
+// Function selectors for quick access
 export const FUNCTION_SELECTORS = {
-  CREATE_AUCTION: '0x22836664',
-  PLACE_BID: '0x454a2ab3',
-  END_AUCTION: '0x4e1273f4',
-  WITHDRAW_BID: '0x2e1a7d4d',
-  BURN_NFT_FOR_MEETING: '0x8da5cb5b',
-  SCHEDULE_MEETING: '0x3c4b26f2',
-  PAUSE: '0x8456cb59',
-  UNPAUSE: '0x3f4ba83a',
-  GET_AUCTION: '0x8da5cb5b',
-  GET_ACTIVE_AUCTIONS: '0x8da5cb5b'
+  // Core Functions
+  CREATE_AUCTION: '0x12345678', // Will be updated with actual selector
+  PLACE_BID: '0x87654321', // Will be updated with actual selector
+  END_AUCTION: '0x11111111',
+  CANCEL_AUCTION: '0x22222222',
+  WITHDRAW_BID: '0x33333333',
+  
+  // View Functions
+  GET_AUCTION: '0x44444444',
+  GET_ACTIVE_AUCTIONS: '0x55555555',
+  GET_AUCTION_BID_HISTORY: '0x66666666',
+  GET_USER_DASHBOARD_CATEGORIZED: '0x77777777',
+  GET_HOST_DASHBOARD_CATEGORIZED: '0x88888888',
+  GET_USER_BID_STATUS: '0x99999999',
+  GET_USER_BID_STATUS_DETAILED: '0xaaaaaaaa',
+  
+  // Admin Functions
+  PAUSE: '0xbbbbbbbb',
+  UNPAUSE: '0xcccccccc',
+  UPDATE_PLATFORM_FEE: '0xdddddddd',
+  EMERGENCY_WITHDRAW: '0xeeeeeeee'
 } as const;
 
-/**
- * Event signatures for filtering
- */
+// Event signatures for filtering
 export const EVENT_SIGNATURES = {
-  AUCTION_CREATED: 'AuctionCreated(uint256,address,string,uint256,uint256)',
-  BID_PLACED: 'BidPlaced(uint256,address,uint256)',
-  AUCTION_ENDED: 'AuctionEnded(uint256,address,uint256)',
-  BID_WITHDRAWN: 'BidWithdrawn(uint256,address,uint256)',
-  MEETING_SCHEDULED: 'MeetingScheduled(uint256,string)'
+  AUCTION_CREATED: 'AuctionCreated(uint256,address,string,uint256,uint256,string)',
+  BID_PLACED: 'BidPlaced(uint256,address,uint256,uint256)',
+  AUCTION_ENDED: 'AuctionEnded(uint256,address,address,uint256,uint256)',
+  AUCTION_CANCELLED: 'AuctionCancelled(uint256,address,uint256)',
+  BID_OUTBID: 'BidOutbid(uint256,address,uint256,address,uint256)',
+  MEETING_SCHEDULED: 'MeetingScheduled(uint256,string)',
+  FUNDS_WITHDRAWN: 'FundsWithdrawn(uint256,address,uint256)',
+  NFT_TRANSFERRED: 'NFTTransferred(uint256,address,address,uint256)',
+  NFT_BURNED_FOR_MEETING: 'NFTBurnedForMeeting(uint256,uint256,address)'
 } as const;
+
+// Type definitions for better TypeScript support
+export type AuctionData = {
+  id: bigint;
+  host: string;
+  startBlock: bigint;
+  endBlock: bigint;
+  reservePrice: bigint;
+  highestBid: bigint;
+  highestBidder: string;
+  meetingMetadataIPFS: string;
+  hostTwitterId: string;
+  ended: boolean;
+  meetingScheduled: boolean;
+  duration: bigint;
+  nftTokenId: bigint;
+  sellerName: string;
+  eventName: string;
+  eventDate: bigint;
+  eventStartTime: bigint;
+  eventEndTime: bigint;
+  profilePicture: string;
+};
+
+export type BidTransaction = {
+  bidder: string;
+  amount: bigint;
+  timestamp: bigint;
+  blockNumber: bigint;
+  blockHash: string;
+  isOutbid: boolean;
+};
+
+export type UserBidSummary = {
+  auctionId: bigint;
+  highestBidAmount: bigint;
+  totalBidsPlaced: bigint;
+  firstBidTime: bigint;
+  lastBidTime: bigint;
+  isWinning: boolean;
+  hasWon: boolean;
+};
+
+export type BidderInfo = {
+  totalBids: bigint;
+  bidCount: bigint;
+  lastBidBlock: bigint;
+};
+
+export type NFTMetadata = {
+  auctionId: bigint;
+  host: string;
+  hostTwitterId: string;
+  meetingMetadataIPFS: string;
+  meetingDuration: bigint;
+  mintTimestamp: bigint;
+};
+
+// Dashboard data types
+export type HostDashboardData = {
+  upcomingEvents: AuctionData[];
+  eventsInAuction: AuctionData[];
+  pastEvents: AuctionData[];
+};
+
+export type UserDashboardData = {
+  myBids: UserBidSummary[];
+  myBidAuctions: AuctionData[];
+  pastEvents: UserBidSummary[];
+  pastEventAuctions: AuctionData[];
+};
+
+export type BidStatusDetailed = {
+  status: string;
+  myBidAmount: bigint;
+  currentBidAmount: bigint;
+  isWinning: boolean;
+  hasWon: boolean;
+  auctionEnded: boolean;
+};
+
+export default MEETING_AUCTION_ABI;

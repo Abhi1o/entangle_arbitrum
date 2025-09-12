@@ -91,8 +91,8 @@ export default function RootLayout({
           >
             {children}
             <Toaster 
-              position="top-right"
-              expand={true}
+              position="bottom-right"
+              expand={false}
               richColors={true}
               closeButton={true}
             />

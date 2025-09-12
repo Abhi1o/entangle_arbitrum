@@ -13,8 +13,8 @@ import { Environment } from "@getpara/react-sdk";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
+      retry: 0,
+      refetchOnWindowFocus: true,
     },
   },
 });
@@ -170,8 +170,21 @@ export function Providers({ children }: { children: React.ReactNode }) {
         fallback={
           <div className="min-h-screen bg-black text-white flex items-center justify-center">
             <div className="text-center">
-              <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-yellow-400 mx-auto"></div>
-              <p className="mt-4 text-lg">Loading...</p>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <video
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-24 h-24 rounded-2xl object-contain"
+                  >
+                    <source src="/assets/logo_animation_loading.mp4" type="video/mp4" />
+                  </video>
+                </div>
+              </div>
+              <p className="mt-20 text-lg text-yellow-500 tracking-widest">LOADING...</p>
             </div>
           </div>
         }

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useAccount } from '@getpara/react-sdk';
+import { useMeetingApi } from '@/lib/api-service';
 import { Gift, Wallet, ExternalLink } from 'lucide-react';
 
 export default function NFTsPage() {
@@ -15,9 +16,37 @@ export default function NFTsPage() {
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [userAddress, setUserAddress] = useState<string>('');
+  const [backendNFTs, setBackendNFTs] = useState<any[]>([]);
+  const [backendLoading, setBackendLoading] = useState(false);
   const { toast } = useToast();
   const { isLoggedIn } = useAuth();
   const account = useAccount();
+  const { getMyAuctionNFTs } = useMeetingApi();
+
+  // Load backend NFTs when user is logged in
+  useEffect(() => {
+    if (isLoggedIn) {
+      loadBackendNFTs();
+    }
+  }, [isLoggedIn]);
+
+  const loadBackendNFTs = async () => {
+    try {
+      setBackendLoading(true);
+      const result = await getMyAuctionNFTs();
+      
+      if (result?.success && result.nfts) {
+        setBackendNFTs(result.nfts);
+      } else {
+        setBackendNFTs([]);
+      }
+    } catch (error) {
+      console.error('Failed to load backend NFTs:', error);
+      setBackendNFTs([]);
+    } finally {
+      setBackendLoading(false);
+    }
+  };
 
   useEffect(() => {
     const initService = async () => {
@@ -153,18 +182,77 @@ export default function NFTsPage() {
   return (
     <div className="container mx-auto p-6">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-2">My NFTs</h1>
-        <p className="text-gray-600">
-          View and manage your Meeting Auction NFTs
-        </p>
-        {userAddress && (
-          <p className="text-sm text-gray-500 mt-2">
-            Connected with Para wallet: {userAddress.slice(0, 6)}...{userAddress.slice(-4)}
-          </p>
-        )}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold mb-2">My NFTs</h1>
+            <p className="text-gray-600">
+              View and manage your Meeting Auction NFTs
+            </p>
+            {userAddress && (
+              <p className="text-sm text-gray-500 mt-2">
+                Connected with Para wallet: {userAddress.slice(0, 6)}...{userAddress.slice(-4)}
+              </p>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadBackendNFTs}
+            disabled={backendLoading}
+          >
+            {backendLoading ? 'Loading...' : 'Refresh'}
+          </Button>
+        </div>
       </div>
 
-      <NFTList service={service} />
+      {/* Backend NFTs Section */}
+      {backendLoading ? (
+        <Card>
+          <CardContent className="p-8 text-center">
+            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
+            <p className="text-gray-600">Loading your NFTs from backend...</p>
+          </CardContent>
+        </Card>
+      ) : backendNFTs.length > 0 ? (
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold mb-4">Your Auction NFTs ({backendNFTs.length})</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {backendNFTs.map((nft, index) => (
+              <Card key={index}>
+                <CardHeader>
+                  <CardTitle className="text-lg">{nft.title || 'Meeting NFT'}</CardTitle>
+                  <CardDescription>Token ID: {nft.tokenId}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 text-sm">
+                    <p><strong>Auction ID:</strong> {nft.auctionId}</p>
+                    <p><strong>Event:</strong> {nft.eventName || 'N/A'}</p>
+                    <p><strong>Date:</strong> {nft.eventDate ? new Date(nft.eventDate).toLocaleDateString() : 'TBD'}</p>
+                    <p><strong>Status:</strong> <span className="text-green-600">Ready to Access</span></p>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="p-8 text-center">
+            <Gift className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No NFTs Found</h3>
+            <p className="text-gray-600 mb-4">You don't have any auction NFTs yet.</p>
+            <p className="text-sm text-gray-500">Win an auction to receive an NFT for meeting access.</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Blockchain NFTs Section (Fallback) */}
+      {service && (
+        <div>
+          <h2 className="text-xl font-semibold mb-4">Blockchain NFTs (Fallback)</h2>
+          <NFTList service={service} />
+        </div>
+      )}
 
       <div className="mt-8">
         <Card>

@@ -20,14 +20,19 @@ import TrendingCard from "@/components/cards/trending-card";
 import DivTable from "@/components/shared/div-table";
 import TextHeading from "@/components/shared/TextHeading";
 
-const transactionTableData = {
-  columns: ["Buyer", "Date", "Time", "Price (in USD)"],
+// Transaction history interface
+interface BidTransaction {
+  bidder: string;
+  amount: bigint;
+  timestamp: bigint;
+  blockNumber: bigint;
+  isOutbid: boolean;
+}
 
-  rows: [
-    ["0xabcd...wxyz", "01 January 2025", "21:00", "9,999"],
-    ["0xabcd...wxyz", "01 January 2025", "21:00", "9,999"],
-  ],
-};
+interface TransactionTableData {
+  columns: string[];
+  rows: string[][];
+}
 
 // Auction data interface
 interface AuctionData {
@@ -59,10 +64,6 @@ interface MintingModalProps {
   onClose: () => void;
 }
 
-interface CancelEventModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-};
 
 type MintStatus = "loading" | "success" | "error";
 type CancelStatus = "confirm" | "loading" | "success" | "error";
@@ -367,34 +368,75 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
 };
 
 // Cancel Event Modal Component
-const CancelEventModal = ({ isOpen, onClose }: CancelEventModalProps) => {
+interface CancelEventModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  auctionId: number;
+  contractService: MeetingAuctionService | null;
+  onCancelSuccess: () => void;
+}
+
+const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCancelSuccess }: CancelEventModalProps) => {
   const [status, setStatus] = useState<CancelStatus>("confirm");
+  const account = useAccount();
 
   // Handle cancel confirmation
-  const handleConfirmCancel = () => {
+  const handleConfirmCancel = async () => {
+    if (!contractService || !account.embedded.wallets?.[0]?.address) {
+      toast.error('Please connect your wallet first');
+      return;
+    }
+
     setStatus("loading");
 
-    // Simulate API call
-    const timer = setTimeout(() => {
-      // 80% success rate
-      const isSuccess = Math.random() < 0.8;
-      setStatus(isSuccess ? "success" : "error");
-    }, 3000);
-
-    return () => clearTimeout(timer);
+    try {
+      const tx = await contractService.cancelAuction(BigInt(auctionId));
+      
+      setStatus("success");
+      onCancelSuccess();
+      
+      // Close modal after success
+      setTimeout(() => {
+        onClose();
+      }, 2000);
+      
+    } catch (error: any) {
+      console.error('🔥 REAL CANCELLATION ERROR:', {
+        error: error,
+        message: error.message,
+        stack: error.stack,
+        details: error.details,
+        code: error.code,
+        reason: error.reason,
+        data: error.data,
+        name: error.name,
+        cause: error.cause
+      });
+      setStatus("error");
+      
+      if (error.message.includes('Para Wallet Transaction Methods Not Available') || error.message.includes('All attempted transaction methods have failed')) {
+        toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.\n\n📧 Contact Para support for timeline.');
+      } else if (error.message.includes('Para Wallet Transaction API Not Available') || error.message.includes('does not expose transaction signing APIs')) {
+        toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.');
+      } else if (error.message.includes('Para Wallet Not Connected to Ethereum Provider')) {
+        toast.error('🚧 Para Wallet Not Connected to Ethereum Provider\n\nPara wallet is authenticated but not connected to the ethereum provider.\n\n✅ Authentication: Working\n❌ Transaction Signing: Not Available\n\nPlease wait for Para SDK updates.');
+      } else if (error.message.includes('Para wallet not properly connected')) {
+        toast.error('Para wallet transaction failed. Please try again or check your wallet connection.');
+      } else if (error.message.includes('Only host can cancel')) {
+        toast.error('Only the auction host can cancel this event');
+      } else if (error.message.includes('Auction already ended')) {
+        toast.error('Auction has already ended');
+      } else if (error.message.includes('user rejected')) {
+        toast.error('Transaction was cancelled');
+      } else {
+        toast.error(error.message || 'Failed to cancel auction');
+      }
+    }
   };
 
   // Handle retry
   const handleRetry = () => {
-    setStatus("loading");
-
-    // Simulate API call again
-    const timer = setTimeout(() => {
-      const isSuccess = Math.random() < 0.8;
-      setStatus(isSuccess ? "success" : "error");
-    }, 3000);
-
-    return () => clearTimeout(timer);
+    setStatus("confirm");
   };
 
   // Reset status when modal closes
@@ -433,13 +475,20 @@ const CancelEventModal = ({ isOpen, onClose }: CancelEventModalProps) => {
               alt="Loading"
               width={100}
               height={100}
+              className="animate-pulse"
             />
           ) : status === "success" ? (
-            <div className="h-24 w-24 bg-action-primary rounded-full" />
+            <div className="h-24 w-24 bg-green-500 rounded-full flex items-center justify-center">
+              <Check className="h-12 w-12 text-white" />
+            </div>
           ) : status === "error" ? (
-            <div className="h-24 w-24 bg-action-primary rounded-full" />
+            <div className="h-24 w-24 bg-red-500 rounded-full flex items-center justify-center">
+              <X className="h-12 w-12 text-white" />
+            </div>
           ) : status === "confirm" ? (
-            <div className="h-24 w-24 bg-action-primary rounded-full" />
+            <div className="h-24 w-24 bg-yellow-500 rounded-full flex items-center justify-center">
+              <Trash className="h-12 w-12 text-white" />
+            </div>
           ) : null}
 
           {/* Title */}
@@ -484,6 +533,27 @@ const CancelEventModal = ({ isOpen, onClose }: CancelEventModalProps) => {
               </FormButton>
             </div>
           )}
+
+          {/* Error state action buttons */}
+          {status === "error" && (
+            <div className="flex space-x-4 w-full">
+              <FormButton
+                variant="outline"
+                onClick={handleClose}
+                className="border border-action-primary text-action-primary"
+              >
+                <X className="h-4 w-4 mr-2" />
+                Close
+              </FormButton>
+              <FormButton
+                onClick={handleRetry}
+                className="flex-1 bg-action-primary text-black"
+              >
+                <Check className="h-4 w-4 mr-2" />
+                Try Again
+              </FormButton>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -501,6 +571,11 @@ const HostEventDetails = () => {
   const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
   const [isContractInitialized, setIsContractInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [transactionHistory, setTransactionHistory] = useState<BidTransaction[]>([]);
+  const [transactionTableData, setTransactionTableData] = useState<TransactionTableData>({
+    columns: ["Buyer", "Date", "Time", "Price (in USD)"],
+    rows: []
+  });
   
   const [isMintModalOpen, setIsMintModalOpen] = useState(false);
   const [isBidModalOpen, setIsBidModalOpen] = useState(false);
@@ -620,12 +695,55 @@ const HostEventDetails = () => {
         };
         
         setAuctionData(transformedAuction);
+        
+        // Fetch transaction history
+        await fetchTransactionHistory(service, Number(auction.id));
       } else {
         toast.error('Auction not found or data corrupted');
       }
     } catch (error) {
       console.error('Failed to fetch auction data:', error);
       toast.error('Failed to load auction details');
+    }
+  };
+
+  const fetchTransactionHistory = async (service: MeetingAuctionService, auctionId: number) => {
+    try {
+      const bidHistory = await service.getAuctionBidHistory(BigInt(auctionId));
+      console.log('📊 Fetched transaction history:', bidHistory);
+      
+      setTransactionHistory(bidHistory);
+      
+      // Format transaction data for table display
+      const formattedRows = bidHistory.map((tx: BidTransaction) => {
+        const date = new Date(Number(tx.timestamp) * 1000);
+        const formattedDate = date.toLocaleDateString('en-US', { 
+          day: 'numeric', 
+          month: 'long', 
+          year: 'numeric' 
+        });
+        const formattedTime = date.toLocaleTimeString('en-US', { 
+          hour: '2-digit', 
+          minute: '2-digit',
+          hour12: false 
+        });
+        const formattedAmount = (Number(tx.amount) / Math.pow(10, 18)).toFixed(2);
+        const truncatedAddress = `${tx.bidder.slice(0, 6)}...${tx.bidder.slice(-4)}`;
+        
+        return [truncatedAddress, formattedDate, formattedTime, formattedAmount];
+      });
+      
+      setTransactionTableData({
+        columns: ["Buyer", "Date", "Time", "Price (in USD)"],
+        rows: formattedRows
+      });
+    } catch (error) {
+      console.error('Failed to fetch transaction history:', error);
+      // Set empty data on error
+      setTransactionTableData({
+        columns: ["Buyer", "Date", "Time", "Price (in USD)"],
+        rows: []
+      });
     }
   };
 
@@ -663,6 +781,13 @@ const HostEventDetails = () => {
 
   const handleBidSuccess = () => {
     // Refresh auction data after successful bid
+    if (contractService) {
+      fetchAuctionData(contractService);
+    }
+  };
+
+  const handleCancelSuccess = () => {
+    // Refresh auction data after successful cancellation
     if (contractService) {
       fetchAuctionData(contractService);
     }
@@ -856,6 +981,9 @@ const HostEventDetails = () => {
       <CancelEventModal 
         isOpen={isCancelModalOpen}
         onClose={handleCloseCancelModal}
+        auctionId={auctionData.id}
+        contractService={contractService}
+        onCancelSuccess={handleCancelSuccess}
       />
     </div>
   );

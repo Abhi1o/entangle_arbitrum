@@ -1218,19 +1218,20 @@ export default function EventPostingModal({
 			case "loading":
 				return (
 					<div className="p-4 md:p-8 text-center space-y-4 md:space-y-6">
-						<div className="space-y-3 md:space-y-4">
+						<div className="space-y-3 md:space-y-2">
 							<div className="flex justify-center">
 								<Image
-									src="/assets/hour_glass.png"
+									src="/assets/loading_hour.gif"
 									alt="Loading"
-									width={80}
+									width={170}
 									height={80}
-									className="md:w-[100px] md:h-[100px] animate-pulse"
+									className=" w-80px h-50px"
+									priority={true}
 								/>
 							</div>
-							<h2 className="text-xl md:text-2xl font-semibold text-white">Creating Auction</h2>
-							<p className="text-gray-400 text-sm md:text-base">Broadcasting transaction to Avalanche</p>
-							<p className="text-xs md:text-sm">This may take a few moments...</p>
+							<h2 className="text-xl md:text-2xl font-semibold text-white animate-pulse">Creating Auction</h2>
+							<p className="text-gray-400 text-sm md:text-base pb-3">Broadcasting transaction to Avalanche</p>
+							<p className="text-xs md:text-sm text-gray-500 pt-0 ">This may take a few moments...</p>
 							<div className="mt-4">
 								<div className="w-full bg-gray-700 rounded-full h-2">
 									<div className="bg-yellow-500 h-2 rounded-full animate-pulse" style={{width: '60%'}}></div>
@@ -1245,7 +1246,13 @@ export default function EventPostingModal({
 					<div className="p-4 md:p-8 text-center space-y-4 md:space-y-6">
 						<div className="space-y-3 md:space-y-4">
 							<div className="flex justify-center">
-								<div className="w-12 h-12 md:w-16 md:h-16 bg-orange-500 rounded-full" />
+								<Image
+									src="/assets/Opps_logo.png"
+									alt="Error"
+									width={74}
+									height={74}
+									className="w-12 h-12 md:w-20 md:h-20"
+								/>
 							</div>
 							<h2 className="text-xl md:text-2xl font-semibold text-white">Oops!</h2>
 							<div className="space-y-2">
