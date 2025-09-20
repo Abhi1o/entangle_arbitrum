@@ -248,9 +248,24 @@ export class MeetingAuctionService {
       }
 
       // Check if user can create more auctions
-      const canCreate = await this.contract.read.canCreateAuction([twitterId]);
-      const currentCount = await this.contract.read.getTwitterIdAuctionCount([twitterId]);
-      const maxLimit = await this.contract.read.getMaxAuctionsPerTwitterId();
+      const canCreate = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'canCreateAuction',
+        args: [twitterId]
+      });
+      const currentCount = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getTwitterIdAuctionCount',
+        args: [twitterId]
+      });
+      const maxLimit = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getMaxAuctionsPerTwitterId',
+        args: []
+      });
 
       return {
         canCreate: canCreate as boolean,
@@ -287,7 +302,7 @@ export class MeetingAuctionService {
         args: [auctionIds.map(id => BigInt(id))]
       });
 
-      const receipt = await this.transactionService.signAndSendTransaction({
+      const receipt = await this.transactionService!.signAndSendTransaction({
         to: config.contractAddress,
         data,
         value: BigInt(0)
@@ -315,12 +330,19 @@ export class MeetingAuctionService {
         throw new Error('Contract not initialized');
       }
 
-      const result = await this.contract.read.getAllPendingReturns([userAddress as `0x${string}`]);
+      const result = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getAllPendingReturns',
+        args: [userAddress as `0x${string}`]
+      });
+      
+      const [totalAmount, auctionIds, amounts] = result as [bigint, bigint[], bigint[]];
       
       return {
-        totalAmount: formatEther(result[0] as bigint),
-        auctionIds: (result[1] as bigint[]).map(id => Number(id)),
-        amounts: (result[2] as bigint[]).map(amount => formatEther(amount))
+        totalAmount: formatEther(totalAmount),
+        auctionIds: auctionIds.map(id => Number(id)),
+        amounts: amounts.map(amount => formatEther(amount))
       };
 
     } catch (error) {
@@ -347,7 +369,7 @@ export class MeetingAuctionService {
         args: []
       });
 
-      const receipt = await this.transactionService.signAndSendTransaction({
+      const receipt = await this.transactionService!.signAndSendTransaction({
         to: config.contractAddress,
         data,
         value: BigInt(0)
@@ -371,7 +393,12 @@ export class MeetingAuctionService {
         throw new Error('Contract not initialized');
       }
 
-      const count = await this.contract.read.getTwitterIdAuctionCount([twitterId]);
+      const count = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getTwitterIdAuctionCount',
+        args: [twitterId]
+      });
       return Number(count);
 
     } catch (error) {
@@ -654,9 +681,22 @@ export class MeetingAuctionService {
    * Get pending return for user
    */
   async getPendingReturn(auctionId: bigint, user: Address): Promise<bigint> {
-    // This would need to be implemented in the contract
-    // For now, return 0
-    return BigInt(0);
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const pendingReturn = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getPendingReturn',
+        args: [auctionId, user]
+      });
+      return BigInt(pendingReturn as string | number | bigint);
+    } catch (error) {
+      console.error('❌ Failed to get pending return:', error);
+      return BigInt(0);
+    }
   }
 
   /**
@@ -682,14 +722,28 @@ export class MeetingAuctionService {
    * Get NFT metadata
    */
   async getNFTMetadata(tokenId: bigint): Promise<any> {
-    // This would need to be implemented based on your NFT contract
-    // For now, return mock data
-    return {
-      tokenId: tokenId.toString(),
-      name: `Meeting NFT #${tokenId}`,
-      description: 'NFT for meeting access',
-      image: 'https://via.placeholder.com/300x300'
-    };
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const metadata = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getNFTMetadata',
+        args: [tokenId]
+      });
+      return metadata;
+    } catch (error) {
+      console.error('❌ Failed to get NFT metadata:', error);
+      // Return mock data as fallback
+      return {
+        tokenId: tokenId.toString(),
+        name: `Meeting NFT #${tokenId}`,
+        description: 'NFT for meeting access',
+        image: 'https://via.placeholder.com/300x300'
+      };
+    }
   }
 
   /**
@@ -757,9 +811,26 @@ export class MeetingAuctionService {
    * Get NFTs owned by user
    */
   async getNFTsOwnedByUser(userAddress: Address): Promise<any[]> {
-    // This would need to be implemented based on your NFT contract
-    // For now, return empty array
-    return [];
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const nfts = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'getNFTsOwnedByUser',
+        args: [userAddress]
+      });
+      const [tokenIds, auctionIds] = nfts as [bigint[], bigint[]];
+      return tokenIds.map((tokenId, index) => ({
+        tokenId: tokenId.toString(),
+        auctionId: auctionIds[index].toString()
+      }));
+    } catch (error) {
+      console.error('❌ Failed to get NFTs owned by user:', error);
+      return [];
+    }
   }
 
   /**
@@ -1067,6 +1138,50 @@ export class MeetingAuctionService {
    */
   getNetworkConfig(): any {
     return getNetworkConfig(this.network);
+  }
+
+  /**
+   * Check if user can access meeting
+   */
+  async canAccessMeeting(auctionId: bigint, userAddress: Address): Promise<boolean> {
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const canAccess = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'canAccessMeeting',
+        args: [auctionId, userAddress]
+      });
+      return canAccess as boolean;
+    } catch (error) {
+      console.error('❌ Failed to check meeting access:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Check if user can burn NFT for meeting
+   */
+  async canBurnForMeeting(tokenId: bigint, userAddress: Address): Promise<boolean> {
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const canBurn = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'canBurnForMeeting',
+        args: [tokenId, userAddress]
+      });
+      return canBurn as boolean;
+    } catch (error) {
+      console.error('❌ Failed to check burn permission:', error);
+      return false;
+    }
   }
 
   /**
