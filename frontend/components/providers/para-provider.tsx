@@ -1,14 +1,15 @@
 "use client";
-
-import { createContext, useContext, useState, useCallback, useEffect } from "react";
+import React from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ParaProvider, useAccount, useModal } from "@getpara/react-sdk";
+import { ParaProvider, useAccount, useModal, useClient } from "@getpara/react-sdk";
 import { ParaEthersSigner } from "@getpara/ethers-v6-integration";
 import { ethers } from "ethers";
-import { para } from "@/lib/para";
+// import { para } from "@/lib/para"; // We'll use the para from useClient hook instead
 import "@getpara/react-sdk/styles.css";
 import { ClientOnly } from "./hydration-safe";
 import { Environment } from "@getpara/react-sdk";
+import { OptimizedLoading } from "../optimized-loading";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -91,46 +92,130 @@ function ParaErrorBoundary({ children }: { children: React.ReactNode }) {
 function ParaContextProvider({ children }: { children: React.ReactNode }) {
   const [signer, setSigner] = useState<ParaEthersSigner | null>(null);
   const [provider, setProvider] = useState<ethers.JsonRpcProvider | null>(null);
+  const isInitializing = useRef(false);
   
   // Use Para 2.0 hooks
   const account = useAccount();
   const { openModal, closeModal } = useModal();
+  const para = useClient();
   
   const isConnected = account.isConnected;
   const address = account.embedded?.wallets?.[0]?.address || null;
+  const walletId = account.embedded?.wallets?.[0]?.id || null;
   const isLoading = account.isLoading;
   const error = null; // Para 2.0 may handle errors differently
 
-  const initializeEthers = useCallback(() => {
+  const initializeEthers = useCallback(async () => {
     if (isConnected && address) {
-      const provider = new ethers.JsonRpcProvider(FUJI_RPC_URL);
-      setProvider(provider);
-      
-      // Create Para-enabled signer for transaction signing
-      const signer = new ParaEthersSigner(para, provider);
-      setSigner(signer);
+      // Prevent unnecessary re-initialization if signer already exists
+      if (signer) {
+        console.log('✅ ParaEthersSigner already exists, skipping initialization');
+        return;
+      }
+
+      // Prevent multiple simultaneous initializations
+      if (isInitializing.current) {
+        console.log('⏳ Initialization already in progress, skipping...');
+        return;
+      }
+
+      isInitializing.current = true;
+
+      try {
+        const provider = new ethers.JsonRpcProvider(FUJI_RPC_URL);
+        setProvider(provider);
+        
+        // Wait for Para wallet to be fully ready
+        console.log('🔍 Para wallet state:', {
+          para: !!para,
+          isConnected,
+          address,
+          accountEmbedded: account.embedded
+        });
+        
+        // Check if we have a valid wallet from the account
+        const wallet = account.embedded?.wallets?.[0];
+        if (wallet && wallet.address === address && para && wallet.id) {
+          console.log('✅ Valid wallet found, creating ParaEthersSigner...');
+          console.log('🔑 Wallet ID:', wallet.id);
+          console.log('🔑 Wallet type:', wallet.type);
+          
+          // Create Para-enabled signer for transaction signing
+          // Pass the wallet ID explicitly to the ParaEthersSigner constructor
+          const newSigner = new ParaEthersSigner(para as any, provider, wallet.id);
+          setSigner(newSigner);
+          console.log('✅ ParaEthersSigner created successfully');
+        } else {
+          console.warn('⚠️ No valid wallet found in account, using read-only mode');
+          console.log('Account details:', {
+            hasAccount: !!account,
+            hasEmbedded: !!account.embedded,
+            walletsCount: account.embedded?.wallets?.length || 0,
+            walletAddress: wallet?.address,
+            expectedAddress: address,
+            hasPara: !!para
+          });
+          setSigner(null);
+        }
+      } catch (error) {
+        console.error('❌ Error creating ParaEthersSigner:', error);
+        console.error('Error details:', {
+          message: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          name: error instanceof Error ? error.name : 'Unknown'
+        });
+        
+        // Fallback: create a regular provider without Para integration
+        const provider = new ethers.JsonRpcProvider(FUJI_RPC_URL);
+        setProvider(provider);
+        setSigner(null); // Will use read-only mode
+      } finally {
+        isInitializing.current = false;
+      }
     }
-  }, [isConnected, address]);
+  }, [isConnected, address, walletId, account, signer]);
 
   const clearEthers = useCallback(() => {
     setProvider(null);
     setSigner(null);
+    isInitializing.current = false;
   }, []);
 
   useEffect(() => {
     if (isConnected) {
-      initializeEthers();
+      // Add a small delay to ensure Para wallet is fully initialized
+      const timer = setTimeout(() => {
+        initializeEthers();
+      }, 1000); // 1 second delay
+      
+      return () => {
+        clearTimeout(timer);
+      };
     } else {
       clearEthers();
     }
   }, [isConnected, initializeEthers, clearEthers]);
+
+  // Separate effect for retry logic - only runs when signer is null and we're connected
+  useEffect(() => {
+    if (isConnected && !signer) {
+      const retryTimer = setTimeout(() => {
+        console.log('🔄 Retrying ParaEthersSigner creation...');
+        initializeEthers();
+      }, 3000); // 3 second retry
+      
+      return () => {
+        clearTimeout(retryTimer);
+      };
+    }
+  }, [isConnected, signer, initializeEthers]);
 
   return (
     <ParaContext.Provider
       value={{
         isConnected,
         address,
-        walletId: null, // Para 2.0 may not expose walletId directly
+        walletId,
         isLoading,
         error,
         openModal,
@@ -173,15 +258,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
               <div className="relative">
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <video
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="w-24 h-24 rounded-2xl object-contain"
-                  >
-                    <source src="/assets/logo_animation_loading.mp4" type="video/mp4" />
-                  </video>
+                  <OptimizedLoading className="w-24 h-24" />
                 </div>
               </div>
               <p className="mt-20 text-lg text-yellow-500 tracking-widest">LOADING...</p>

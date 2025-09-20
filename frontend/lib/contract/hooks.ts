@@ -5,7 +5,8 @@ import type {
   CreateAuctionParams, 
   ValidationResult, 
   TestResults, 
-  ServiceStatus 
+  ServiceStatus,
+  PendingReturnsData
 } from './types';
 import type { TransactionReceipt } from 'viem';
 import { ErrorFactory } from './errors';
@@ -157,5 +158,139 @@ export function useWalletStatus() {
   return {
     isConnected,
     walletAddress
+  };
+}
+
+/**
+ * Hook for managing expired auctions
+ */
+export function useExpiredAuctions() {
+  const { service } = useContractService();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const processExpiredAuctions = useCallback(async (auctionIds: number[]) => {
+    if (!service) {
+      setError('Service not initialized');
+      return null;
+    }
+
+    try {
+      setIsProcessing(true);
+      setError(null);
+      const receipt = await service.checkAndEndExpiredAuctions(auctionIds);
+      return receipt;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to process expired auctions';
+      setError(errorMessage);
+      throw err;
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [service]);
+
+  return {
+    processExpiredAuctions,
+    isProcessing,
+    error
+  };
+}
+
+/**
+ * Hook for managing pending returns
+ */
+export function usePendingReturns() {
+  const { service } = useContractService();
+  const [pendingReturns, setPendingReturns] = useState<PendingReturnsData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchPendingReturns = useCallback(async (userAddress: string) => {
+    if (!service) {
+      setError('Service not initialized');
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+      const data = await service.getAllPendingReturns(userAddress);
+      setPendingReturns(data);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch pending returns';
+      setError(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [service]);
+
+  const withdrawAllReturns = useCallback(async () => {
+    if (!service) {
+      setError('Service not initialized');
+      return null;
+    }
+
+    try {
+      setIsWithdrawing(true);
+      setError(null);
+      const receipt = await service.withdrawAllPendingReturns();
+      // Refresh pending returns after withdrawal
+      if (service.getWalletAddress()) {
+        await fetchPendingReturns(service.getWalletAddress()!);
+      }
+      return receipt;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to withdraw returns';
+      setError(errorMessage);
+      throw err;
+    } finally {
+      setIsWithdrawing(false);
+    }
+  }, [service, fetchPendingReturns]);
+
+  return {
+    pendingReturns,
+    fetchPendingReturns,
+    withdrawAllReturns,
+    isLoading,
+    isWithdrawing,
+    error
+  };
+}
+
+/**
+ * Hook for auction validation
+ */
+export function useAuctionValidation() {
+  const { service } = useContractService();
+  const [validation, setValidation] = useState<ValidationResult | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const validateAuction = useCallback(async (twitterId: string) => {
+    if (!service) {
+      setError('Service not initialized');
+      return;
+    }
+
+    try {
+      setIsValidating(true);
+      setError(null);
+      const result = await service.validateAuctionCreation(twitterId);
+      setValidation(result);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to validate auction';
+      setError(errorMessage);
+    } finally {
+      setIsValidating(false);
+    }
+  }, [service]);
+
+  return {
+    validation,
+    validateAuction,
+    isValidating,
+    error
   };
 }

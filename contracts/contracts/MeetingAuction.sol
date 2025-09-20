@@ -155,6 +155,10 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         uint256 newHighestBid
     );
     
+    // ✅ ADD: Missing events for refund tracking
+    event RefundProcessed(uint256 indexed auctionId, address indexed bidder, uint256 amount);
+    event RefundFailed(uint256 indexed auctionId, address indexed bidder, uint256 amount);
+    event AuctionCountDecremented(string indexed twitterId, uint256 newCount);
 
     // Constructor
     constructor() Ownable() ERC721("MeetingPass", "MEET") {}
@@ -176,7 +180,7 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         uint256 _eventStartTime,
         uint256 _eventEndTime,
         string memory _profilePicture,
-        string memory _meetingURL
+        string memory /* _meetingURL */
     ) external whenNotPaused returns (uint256) {
         require(twitterIdAuctionCount[_twitterId] < MAX_AUCTIONS_PER_TWITTER_ID, "Twitter ID auction limit exceeded");
         require(_duration > ANTI_SNIPE_BLOCKS, "Duration too short");
@@ -239,14 +243,7 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         
         // Auto-end auction if time has passed
         if (block.number >= auction.endBlock) {
-            auction.ended = true;
-            emit AuctionEnded(
-                _auctionId,
-                auction.highestBidder,
-                auction.host,
-                auction.highestBid,
-                auction.nftTokenId
-            );
+            _endAuctionInternal(_auctionId);
             return;
         }
         require(
@@ -341,8 +338,23 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         require(block.number >= auction.endBlock, "Auction still active");
         require(!auction.ended, "Auction already ended");
         
+        _endAuctionInternal(_auctionId);
+    }
+    
+    /**
+     * @dev Internal function to end auction and handle all logic
+     */
+    function _endAuctionInternal(uint256 _auctionId) internal {
+        Auction storage auction = auctions[_auctionId];
+        
+        require(!auction.ended, "Auction already ended");
+        
         auction.ended = true;
         uint256 nftTokenId = 0;
+        
+        // Decrement Twitter ID auction count when auction ends
+        twitterIdAuctionCount[auction.hostTwitterId]--;
+        emit AuctionCountDecremented(auction.hostTwitterId, twitterIdAuctionCount[auction.hostTwitterId]);
         
         // Transfer funds and mint NFT if there was a winner
         if (auction.highestBidder != address(0)) {
@@ -356,18 +368,8 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
             (bool hostSuccess, ) = auction.host.call{value: hostAmount}("");
             require(hostSuccess, "Host transfer failed");
             
-            // Refund all outbid bidders (excluding the winner)
-            BidTransaction[] storage bidHistory = auctionBidHistory[_auctionId];
-            for (uint256 i = 0; i < bidHistory.length; i++) {
-                address bidder = bidHistory[i].bidder;
-                if (bidder != auction.highestBidder && bidder != address(0)) {
-                    // Refund this bidder's bid amount
-                    uint256 refundAmount = bidHistory[i].amount;
-                    if (refundAmount > 0) {
-                        pendingReturns[_auctionId][bidder] += refundAmount;
-                    }
-                }
-            }
+            // ✅ FIXED: Automatic refund processing for outbid bidders
+            _processAutomaticRefunds(_auctionId, auction.highestBidder);
             
             // Mint NFT for winner as meeting access pass
             nftTokenId = ++nftCounter;
@@ -386,6 +388,9 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
             
             // Mark winner in user bid summary
             userAuctionBids[_auctionId][auction.highestBidder].hasWon = true;
+        } else {
+            // ✅ FIXED: No winner - automatically refund ALL bidders
+            _processAutomaticRefunds(_auctionId, address(0));
         }
         
         emit AuctionEnded(
@@ -395,6 +400,41 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
             auction.highestBid,
             nftTokenId
         );
+    }
+    
+    /**
+     * @dev Process automatic refunds for bidders
+     * @param _auctionId The auction ID
+     * @param _winner The winner address (address(0) means no winner - refund all)
+     */
+    function _processAutomaticRefunds(uint256 _auctionId, address _winner) internal {
+        BidTransaction[] storage bidHistory = auctionBidHistory[_auctionId];
+        
+        // ✅ FIXED: Add gas limit protection
+        uint256 maxRefundsPerTx = 50;
+        uint256 refundsProcessed = 0;
+        
+        for (uint256 i = 0; i < bidHistory.length && refundsProcessed < maxRefundsPerTx; i++) {
+            address bidder = bidHistory[i].bidder;
+            uint256 bidAmount = bidHistory[i].amount;
+            
+            // ✅ FIXED: Skip winner to avoid double refund (only when there's a winner)
+            if (_winner != address(0) && bidder == _winner) {
+                continue;
+            }
+            
+            // ✅ FIXED: Process refund for this bidder with error handling
+            if (bidAmount > 0 && bidder != address(0)) {
+                (bool success, ) = bidder.call{value: bidAmount}("");
+                if (success) {
+                    emit RefundProcessed(_auctionId, bidder, bidAmount);
+                } else {
+                    // Log failed refund but don't revert the entire transaction
+                    emit RefundFailed(_auctionId, bidder, bidAmount);
+                }
+                refundsProcessed++;
+            }
+        }
     }
     
     /**
@@ -523,24 +563,12 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         // Mark auction as ended
         auction.ended = true;
         
-        // Refund all bidders who have pending returns
-        // This includes the current highest bidder
-        if (auction.highestBidder != address(0)) {
-            pendingReturns[_auctionId][auction.highestBidder] += auction.highestBid;
-        }
+        // Decrement Twitter ID auction count when auction is cancelled
+        twitterIdAuctionCount[auction.hostTwitterId]--;
+        emit AuctionCountDecremented(auction.hostTwitterId, twitterIdAuctionCount[auction.hostTwitterId]);
         
-        // Refund all other bidders from bid history
-        BidTransaction[] storage bidHistory = auctionBidHistory[_auctionId];
-        for (uint256 i = 0; i < bidHistory.length; i++) {
-            address bidder = bidHistory[i].bidder;
-            if (bidder != auction.highestBidder && bidder != address(0)) {
-                // Calculate refund amount for this bidder
-                uint256 refundAmount = bidHistory[i].amount;
-                if (refundAmount > 0) {
-                    pendingReturns[_auctionId][bidder] += refundAmount;
-                }
-            }
-        }
+        // ✅ FIXED: Automatic refund processing for cancellation (refund ALL bidders)
+        _processAutomaticRefunds(_auctionId, address(0)); // address(0) means refund ALL bidders
         
         // Emit cancellation event
         emit AuctionCancelled(
@@ -572,6 +600,45 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         require(success, "Withdrawal failed");
         
         emit FundsWithdrawn(_auctionId, msg.sender, amount);
+    }
+    
+    /**
+     * @dev Withdraw all pending returns for a user across all auctions
+     */
+    function withdrawAllPendingReturns() external nonReentrant {
+        uint256[] memory userAuctions = userBidAuctions[msg.sender];
+        uint256 totalAmount = 0;
+        
+        for (uint256 i = 0; i < userAuctions.length; i++) {
+            uint256 auctionId = userAuctions[i];
+            uint256 amount = pendingReturns[auctionId][msg.sender];
+            if (amount > 0) {
+                pendingReturns[auctionId][msg.sender] = 0;
+                totalAmount += amount;
+            }
+        }
+        
+        require(totalAmount > 0, "No funds to withdraw");
+        
+        (bool success, ) = msg.sender.call{value: totalAmount}("");
+        require(success, "Withdrawal failed");
+        
+        emit FundsWithdrawn(0, msg.sender, totalAmount); // Use 0 for auctionId to indicate all auctions
+    }
+    
+    /**
+     * @dev Check and auto-end expired auctions (can be called by anyone)
+     */
+    function checkAndEndExpiredAuctions(uint256[] memory _auctionIds) external {
+        for (uint256 i = 0; i < _auctionIds.length; i++) {
+            uint256 auctionId = _auctionIds[i];
+            Auction storage auction = auctions[auctionId];
+            
+            // ✅ FIXED: Add proper validation
+            if (auction.id != 0 && !auction.ended && block.number >= auction.endBlock) {
+                _endAuctionInternal(auctionId);
+            }
+        }
     }
     
     /**
@@ -1069,6 +1136,51 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
      */
     function canCreateAuction(string memory _twitterId) external view returns (bool) {
         return twitterIdAuctionCount[_twitterId] < MAX_AUCTIONS_PER_TWITTER_ID;
+    }
+    
+    /**
+     * @dev Get all pending returns for a user across all auctions
+     * @param _user The user address to check
+     * @return totalAmount Total amount of pending returns
+     * @return auctionIds Array of auction IDs with pending returns
+     * @return amounts Array of amounts for each auction
+     */
+    function getAllPendingReturns(address _user) 
+        external 
+        view 
+        returns (
+            uint256 totalAmount,
+            uint256[] memory auctionIds,
+            uint256[] memory amounts
+        ) 
+    {
+        uint256[] memory userAuctions = userBidAuctions[_user];
+        uint256 count = 0;
+        
+        // First pass: count non-zero pending returns
+        for (uint256 i = 0; i < userAuctions.length; i++) {
+            uint256 auctionId = userAuctions[i];
+            if (pendingReturns[auctionId][_user] > 0) {
+                count++;
+            }
+        }
+        
+        // Allocate arrays
+        auctionIds = new uint256[](count);
+        amounts = new uint256[](count);
+        
+        // Second pass: populate arrays
+        uint256 index = 0;
+        for (uint256 i = 0; i < userAuctions.length; i++) {
+            uint256 auctionId = userAuctions[i];
+            uint256 amount = pendingReturns[auctionId][_user];
+            if (amount > 0) {
+                auctionIds[index] = auctionId;
+                amounts[index] = amount;
+                totalAmount += amount;
+                index++;
+            }
+        }
     }
     
     /**

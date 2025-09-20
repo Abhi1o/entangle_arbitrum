@@ -1,6 +1,7 @@
 import type React from "react"
 import type { Metadata } from "next"
 import { DM_Sans } from 'next/font/google';
+import "./critical.css"
 import "./globals.css"
 // Import Para CSS - Required for proper styling
 import "@getpara/react-sdk/styles.css"
@@ -9,8 +10,15 @@ import "@getpara/react-sdk/styles.css"
 import { Providers } from "@/components/providers/para-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "sonner";
+import { OptimizedFontLoader } from "@/components/optimized-font-loader";
 
-const dm_sans = DM_Sans({ subsets: ["latin"],  variable: '--font-dm-sans', })
+const dm_sans = DM_Sans({ 
+  subsets: ["latin"],  
+  variable: '--font-dm-sans',
+  display: 'swap', // Optimize font loading
+  preload: true,
+  fallback: ['system-ui', 'arial']
+})
 
 export const metadata: Metadata = {
   title: "Carpe Tempus - Trade Your Time",
@@ -67,9 +75,21 @@ export default function RootLayout({
         <meta name="msapplication-TileColor" content="#000000" />
         <meta name="msapplication-config" content="/browserconfig.xml" />
         
+        {/* Resource hints for performance */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap" rel="stylesheet" />
+        <link rel="dns-prefetch" href="https://lottie.host" />
+        <link rel="dns-prefetch" href="https://api.avax-test.network" />
+        
+        {/* Optimized font loading */}
+        <link 
+          href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap" 
+          rel="stylesheet"
+        />
+        
+        {/* Preload critical resources */}
+        <link rel="preload" href="/assets/logos/hero_logo.svg" as="image" type="image/svg+xml" />
+        <link rel="preload" href="/assets/logo_animation_loading.mp4" as="video" type="video/mp4" />
         
         {/* Favicon */}
         <link rel="icon" type="image/svg+xml" href="/assets/logos/hero_logo.svg" />
@@ -79,9 +99,16 @@ export default function RootLayout({
         {/* Manifest */}
         <link rel="manifest" href="/site.webmanifest" />
         
-        
+        {/* Critical CSS inlined for faster rendering */}
+        <style dangerouslySetInnerHTML={{
+          __html: `
+            body { margin: 0; padding: 0; font-family: 'DM Sans', system-ui, sans-serif; background: #000; color: #fff; }
+            .loading-container { min-height: 100vh; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; }
+          `
+        }} />
       </head>
       <body className={dm_sans.variable}>
+        <OptimizedFontLoader />
         <Providers>
           <ThemeProvider
             attribute="class"

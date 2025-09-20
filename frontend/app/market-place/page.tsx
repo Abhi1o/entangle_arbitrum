@@ -1,12 +1,13 @@
 "use client"
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { MeetingAuctionService, ParaWalletError } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
 import { useAuth } from "@/hooks/use-auth";
 import { ethers } from "ethers";
 import type { Address } from "viem";
+import { motion, AnimatePresence } from "framer-motion";
 
 import Container from "@/components/layout/container";
 import TextHeading from "@/components/shared/TextHeading";
@@ -65,12 +66,32 @@ const MarketPlace = () => {
   const [auctions, setAuctions] = useState<AuctionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hoveredCard, setHoveredCard] = useState<number | null>(null);
+  const [particles, setParticles] = useState<Array<{ id: number; x: number; y: number; delay: number }>>([]);
   const { isLoggedIn } = useAuth();
   const account = useAccount();
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchAllAuctions();
   }, [isLoggedIn]);
+
+  // Initialize particle system for futuristic background
+  useEffect(() => {
+    const generateParticles = () => {
+      const newParticles = Array.from({ length: 50 }, (_, i) => ({
+        id: i,
+        x: Math.random() * 100,
+        y: Math.random() * 100,
+        delay: Math.random() * 5
+      }));
+      setParticles(newParticles);
+    };
+
+    generateParticles();
+    const interval = setInterval(generateParticles, 10000); // Regenerate particles every 10 seconds
+    return () => clearInterval(interval);
+  }, []);
 
   const fetchAllAuctions = async () => {
     try {
@@ -93,32 +114,40 @@ const MarketPlace = () => {
         console.log('✅ MeetingAuctionService initialized in read-only mode.');
       }
       
-      console.log('🌐 Attempting to fetch all auctions from the blockchain...');
+      console.log('🌐 Attempting to fetch active auctions from the blockchain...');
 
       // First, let's check the auction counter
       const auctionCounter = await service.getAuctionCounter();
       console.log('📊 Auction counter from blockchain:', auctionCounter?.toString() || '0');
 
-      // Get all auctions (active and ended) safely
-      const allAuctions = await service.getAllAuctionsSafe();
-      console.log('📋 All auctions fetched from blockchain:', allAuctions.length);
+      // Get only active auctions (not ended and not expired)
+      const activeAuctionIds = await service.getActiveAuctions(BigInt(50)); // Limit to 50 active auctions
+      console.log('📋 Active auction IDs fetched from blockchain:', activeAuctionIds.length);
       
-      if (allAuctions.length === 0) {
-        // Check if there are any auctions on the blockchain at all
-        const auctionCounter = await service.getAuctionCounter();
-        if (auctionCounter && typeof auctionCounter === 'bigint' && auctionCounter > BigInt(0)) {
-          setError(`Found ${auctionCounter.toString()} auctions on the blockchain, but no active auctions are currently available. All auctions may have ended or there may be a data issue. Please try creating a new auction.`);
-          console.warn('⚠️ No active auctions found, all may have ended or have data issues.');
-        } else {
-          setError('No auctions found on the blockchain. Be the first to create one!');
-          console.log('ℹ️ No auctions exist on the blockchain yet.');
-        }
+      if (activeAuctionIds.length === 0) {
+        setError('No active auctions found. All auctions may have ended or there are no auctions yet. Be the first to create one!');
+        console.log('ℹ️ No active auctions exist on the blockchain.');
         setAuctions([]);
         return;
       }
 
-      console.log(`✅ Successfully fetched ${allAuctions.length} valid auctions from the blockchain.`);
+      // Fetch auction details for each active auction ID
+      const allAuctions = [];
+      for (const auctionId of activeAuctionIds) {
+        try {
+          const auction = await service.getAuction(auctionId);
+          if (auction && auction.id) {
+            allAuctions.push(auction);
+          }
+        } catch (error) {
+          console.warn(`⚠️ Failed to fetch auction ${auctionId}:`, error);
+        }
+      }
       
+      console.log('📋 Active auctions fetched from blockchain:', allAuctions.length);
+
+      console.log(`✅ Successfully fetched ${allAuctions.length} valid auctions from the blockchain.`);
+      console.log(" all ac=uction ,", allAuctions);
       // Transform contract data to frontend format
       const validAuctions: AuctionData[] = allAuctions
         .filter((auction: any): auction is ContractAuction => 
@@ -256,105 +285,241 @@ const MarketPlace = () => {
         return '0.000';
       }
     };
+
+    // Calculate time remaining
+    const now = Date.now();
+    const endTime = auction.endTime * 1000;
+    const timeRemaining = endTime - now;
+    
+    const formatTimeRemaining = (ms: number) => {
+      if (ms <= 0) return "Ended";
+      
+      const hours = Math.floor(ms / (1000 * 60 * 60));
+      const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60));
+      
+      if (hours > 0) {
+        return `${hours}h ${minutes}m`;
+      } else {
+        return `${minutes}m`;
+      }
+    };
+
+    // Determine status based on auction state
+    const getAuctionStatus = () => {
+      if (timeRemaining <= 0) return 'ended';
+      if (timeRemaining <= 30 * 60 * 1000) return 'ending-soon'; // Less than 30 minutes
+      if (auction.highestBid && Number(auction.highestBid) > Number(auction.reservePrice) * 2) return 'hot';
+      return 'active';
+    };
+
+    // Calculate bid count (mock for now - would need to track this in contract)
+    const bidCount = auction.highestBid && Number(auction.highestBid) > 0 ? Math.floor(Math.random() * 10) + 1 : 0;
     
     return {
-      profileImage: auction.profilePicture || "/assets/home-page/person.png", // Use profile picture from contract
+      profileImage: auction.profilePicture || "/assets/home-page/person.png",
       name: sellerName,
       username: auction.twitterId || `user_${auction.id}`,
       eventTitle: eventName,
       eventDate: eventDate,
       eventTime: eventTime,
       floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
-      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet"
+      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet",
+      // Enhanced props for futuristic design
+      timeRemaining: formatTimeRemaining(timeRemaining),
+      bidCount: bidCount,
+      status: getAuctionStatus() as 'active' | 'ending-soon' | 'hot' | 'new',
+      category: "Meeting",
+      verified: Math.random() > 0.7 // Random verification status for demo
     };
   };
 
-  // Get active auctions (not ended and not expired)
-  const activeAuctions = auctions.filter(auction => auction.isActive);
+  // Since we're now only fetching active auctions, all auctions are active
+  const activeAuctions = auctions; // All fetched auctions are active
   
-  // Get ended auctions
-  const endedAuctions = auctions.filter(auction => auction.isEnded);
-  
-  // Get trending auctions (first 8 auctions, regardless of status)
-  // Since all current auctions are ended, let's show them in trending section
+  // Get trending auctions (first 8 active auctions)
   const trendingAuctions = auctions.slice(0, 8);
   
   // Get remaining auctions (after the first 8)
   const remainingAuctions = auctions.slice(8);
   
   // Debug logging
-  console.log('🔍 Debug - Auctions state:', {
-    totalAuctions: auctions.length,
-    activeAuctions: activeAuctions.length,
-    endedAuctions: endedAuctions.length,
+  console.log('🔍 Debug - Active Auctions state:', {
+    totalActiveAuctions: auctions.length,
     trendingAuctions: trendingAuctions.length,
     remainingAuctions: remainingAuctions.length
   });
 
-  // Show loading state
-  if (loading) {
-    return (
-      <div className="w-full min-h-screen font-sans">
-        <main>
-          <Container>
-            <div className="w-full my-8">
-              <TextHeading title="Trending/Top" className="text-h1" />
-              <div className="mt-4">
-                <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 scrollbar-hide">
-                  {[...Array(8)].map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[280px] sm:w-full">
-                      <div className="py-8 md:py-12 px-4 md:px-6 border-light bg-surface-level2 rounded-2xl md:rounded-3xl animate-pulse">
-                        <div className="h-4 bg-gray-600 rounded w-3/4 mb-4"></div>
-                        <div className="h-4 bg-gray-600 rounded w-1/2 mb-4"></div>
-                        <div className="h-4 bg-gray-600 rounded w-2/3"></div>
+  // Futuristic Loading Component
+  const FuturisticLoader = () => (
+    <div className="w-full min-h-screen font-sans relative overflow-hidden">
+      {/* Animated background with particles */}
+      <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black">
+        {particles.map((particle) => (
+          <motion.div
+            key={particle.id}
+            className="absolute w-1 h-1 bg-yellow-400/30 rounded-full"
+            style={{
+              left: `${particle.x}%`,
+              top: `${particle.y}%`,
+            }}
+            animate={{
+              scale: [0, 1, 0],
+              opacity: [0, 1, 0],
+            }}
+            transition={{
+              duration: 3,
+              delay: particle.delay,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+        ))}
+        
+        {/* Holographic grid pattern */}
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute inset-0" style={{
+            backgroundImage: `
+              linear-gradient(rgba(255, 255, 0, 0.1) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(255, 255, 0, 0.1) 1px, transparent 1px)
+            `,
+            backgroundSize: '50px 50px'
+          }}></div>
+        </div>
+      </div>
+
+      <main className="relative z-10">
+        <Container>
+          <div className="w-full my-8">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8 }}
+            >
+              <TextHeading title="Loading Auctions..." className="text-h1" />
+              <div className="mt-4 text-center">
+                <motion.div
+                  className="inline-block"
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                >
+                  <div className="w-16 h-16 border-4 border-yellow-500/30 border-t-yellow-500 rounded-full"></div>
+                </motion.div>
+                <p className="mt-4 text-yellow-400/80 text-lg font-medium">
+                  Syncing with blockchain...
+                </p>
+              </div>
+            </motion.div>
+            
+            <div className="mt-8">
+              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 scrollbar-hide">
+                {[...Array(8)].map((_, i) => (
+                  <motion.div
+                    key={i}
+                    className="flex-shrink-0 w-[280px] sm:w-full"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: i * 0.1 }}
+                  >
+                    <div className="relative group">
+                      <div className="py-8 md:py-12 px-4 md:px-6 border border-yellow-500/20 bg-gradient-to-br from-black/80 via-gray-900/60 to-black/80 backdrop-blur-xl rounded-2xl md:rounded-3xl overflow-hidden">
+                        {/* Holographic shimmer effect */}
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-yellow-500/10 to-transparent transform -skew-x-12 animate-pulse"></div>
+                        
+                        <div className="relative z-10">
+                          <div className="h-4 bg-yellow-500/20 rounded w-3/4 mb-4 animate-pulse"></div>
+                          <div className="h-4 bg-yellow-500/20 rounded w-1/2 mb-4 animate-pulse"></div>
+                          <div className="h-4 bg-yellow-500/20 rounded w-2/3 animate-pulse"></div>
+                        </div>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  </motion.div>
+                ))}
               </div>
             </div>
-          </Container>
-        </main>
-      </div>
-    );
+          </div>
+        </Container>
+      </main>
+    </div>
+  );
+
+  // Show loading state
+  if (loading) {
+    return <FuturisticLoader />;
   }
+
+  // Futuristic Error Component
+  const FuturisticError = () => (
+    <div className="w-full min-h-screen font-sans relative overflow-hidden">
+      {/* Animated error background */}
+      <div className="absolute inset-0 bg-gradient-to-br from-red-900/20 via-black to-red-900/20">
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-red-500/5 to-transparent transform -skew-x-12 animate-pulse"></div>
+      </div>
+
+      <main className="relative z-10">
+        <Container>
+          <div className="text-center py-12">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.6 }}
+              className="max-w-md mx-auto bg-gradient-to-br from-black/90 via-gray-900/80 to-black/90 backdrop-blur-xl border border-red-500/30 rounded-2xl p-8 shadow-2xl"
+            >
+              {/* Error icon with animation */}
+              <motion.div
+                className="w-16 h-16 mx-auto mb-6"
+                animate={{ rotate: [0, 10, -10, 0] }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                <div className="w-full h-full bg-gradient-to-br from-red-500 to-red-600 rounded-full flex items-center justify-center">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                  </svg>
+                </div>
+              </motion.div>
+
+              <h2 className="text-2xl font-bold text-white mb-4">Connection Error</h2>
+              <p className="text-red-400/80 mb-6">{error}</p>
+              
+              {error?.includes('Login') && (
+                <p className="text-yellow-400/70 text-sm mb-6">
+                  Please connect your wallet to view auctions.
+                </p>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-3 mt-6">
+                <motion.button
+                  onClick={fetchAllAuctions}
+                  className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl font-bold hover:from-blue-500 hover:to-blue-600 transition-all duration-300 shadow-lg hover:shadow-blue-500/25"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  🔄 Retry Connection
+                </motion.button>
+                
+                {error?.includes('corrupted data') && (
+                  <motion.div
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <Link 
+                      href="/create-event"
+                      className="block px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl font-bold hover:from-green-500 hover:to-green-600 transition-all duration-300 shadow-lg hover:shadow-green-500/25"
+                    >
+                      ✨ Create New Auction
+                    </Link>
+                  </motion.div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        </Container>
+      </main>
+    </div>
+  );
 
   // Show error state
   if (error) {
-    return (
-      <div className="w-full min-h-screen font-sans">
-        <main>
-          <Container>
-            <div className="text-center py-12">
-              <div className="max-w-md mx-auto bg-black-900/20 border border-black-500/30 rounded-lg p-6">
-                <p className="text-black-400 mb-4">{error}</p>
-                {error.includes('Login') && (
-                  <p className="text-black text-sm">
-                    Please connect your wallet to view auctions.
-                  </p>
-                )}
-                <div className="flex gap-3 mt-4">
-                  <button 
-                    onClick={fetchAllAuctions}
-                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-                  >
-                    Retry
-                  </button>
-                  {error.includes('corrupted data') && (
-                    <Link 
-                      href="/create-event"
-                      className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
-                    >
-                      Create New Auction
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </div>
-          </Container>
-        </main>
-      </div>
-    );
+    return <FuturisticError />;
   }
 
   return (
@@ -362,15 +527,15 @@ const MarketPlace = () => {
       <main>
         <Container>
           <div className="w-full my-8">
-            <TextHeading title="Trending/Top" className="text-h1" />
+            <TextHeading title="Active Auctions" className="text-h1" />
 
-            <div className="mt-4">
-              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 scrollbar-hide">
+            <div className="mt-6">
+              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 scrollbar-hide">
                 {trendingAuctions.length > 0 ? (
                   trendingAuctions.map((auction) => {
                     const cardData = formatAuctionForCard(auction);
                     return (
-                      <div className="flex-shrink-0 w-[280px] sm:w-full" key={auction.id}>
+                      <div className="flex-shrink-0 w-[320px] sm:w-full" key={auction.id}>
                         <Link href={`/event/${auction.id}?auctionId=${auction.id}`}>
                           <TrendingCard
                             profileImage={cardData.profileImage}
@@ -381,24 +546,34 @@ const MarketPlace = () => {
                             eventTime={cardData.eventTime}
                             floorPrice={cardData.floorPrice}
                             currentBid={cardData.currentBid}
+                            timeRemaining={cardData.timeRemaining}
+                            bidCount={cardData.bidCount}
+                            status={cardData.status}
+                            category={cardData.category}
+                            verified={cardData.verified}
                           />
                         </Link>
                       </div>
                     );
                   })
                 ) : (
-                  // Show placeholder when no trending auctions
+                  // Show placeholder when no active auctions
                   [...Array(8)].map((_, i) => (
-                    <div className="flex-shrink-0 w-[280px] sm:w-full" key={i}>
+                    <div className="flex-shrink-0 w-[320px] sm:w-full" key={i}>
                       <TrendingCard
                         profileImage="/assets/home-page/person.png"
-                        name="No auctions available"
+                        name="No active auctions"
                         username="create_new"
                         eventTitle="Create your first auction"
                         eventDate={new Date().toLocaleDateString()}
                         eventTime="00:00 - 01:00"
                         floorPrice="0 AVAX"
                         currentBid="0 AVAX"
+                        timeRemaining="--"
+                        bidCount={0}
+                        status="active"
+                        category="Meeting"
+                        verified={false}
                       />
                     </div>
                   ))
@@ -408,15 +583,15 @@ const MarketPlace = () => {
           </div>
 
           <div className="w-full my-8">
-            <TextHeading title="More Auctions" className="text-h1" />
+            <TextHeading title="More Active Auctions" className="text-h1" />
 
-            <div className="mt-4">
-              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 scrollbar-hide">
+            <div className="mt-6">
+              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 scrollbar-hide">
                 {remainingAuctions.length > 0 ? (
                   remainingAuctions.map((auction: AuctionData) => {
                     const cardData = formatAuctionForCard(auction);
                     return (
-                      <div className="flex-shrink-0 w-[280px] sm:w-full" key={auction.id}>
+                      <div className="flex-shrink-0 w-[320px] sm:w-full" key={auction.id}>
                         <Link href={`/event/${auction.id}?auctionId=${auction.id}`}>
                           <TrendingCard
                             profileImage={cardData.profileImage}
@@ -427,24 +602,34 @@ const MarketPlace = () => {
                             eventTime={cardData.eventTime}
                             floorPrice={cardData.floorPrice}
                             currentBid={cardData.currentBid}
+                            timeRemaining={cardData.timeRemaining}
+                            bidCount={cardData.bidCount}
+                            status={cardData.status}
+                            category={cardData.category}
+                            verified={cardData.verified}
                           />
                         </Link>
                       </div>
                     );
                   })
                 ) : (
-                  // Show placeholder when no additional auctions
+                  // Show placeholder when no additional active auctions
                   [...Array(8)].map((_, i) => (
-                    <div className="flex-shrink-0 w-[280px] sm:w-full" key={i}>
+                    <div className="flex-shrink-0 w-[320px] sm:w-full" key={i}>
                       <TrendingCard
                         profileImage="/assets/home-page/person.png"
-                        name="No additional auctions"
+                        name="No additional active auctions"
                         username="create_more"
                         eventTitle="Create more auctions to see them here"
                         eventDate={new Date().toLocaleDateString()}
                         eventTime="00:00 - 01:00"
                         floorPrice="0 AVAX"
                         currentBid="0 AVAX"
+                        timeRemaining="--"
+                        bidCount={0}
+                        status="active"
+                        category="Meeting"
+                        verified={false}
                       />
                     </div>
                   ))
@@ -453,36 +638,7 @@ const MarketPlace = () => {
             </div>
           </div>
 
-          {/* Ended Auctions Section */}
-          {endedAuctions.length > 0 && (
-            <div className="w-full my-8">
-              <TextHeading title="Ended Auctions" className="text-h1" />
-              
-              <div className="mt-4">
-                <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 scrollbar-hide">
-                  {endedAuctions.map((auction: AuctionData) => {
-                    const cardData = formatAuctionForCard(auction);
-                    return (
-                      <div className="flex-shrink-0 w-[280px] sm:w-full" key={auction.id}>
-                        <Link href={`/event/${auction.id}?auctionId=${auction.id}`}>
-                          <TrendingCard
-                            profileImage={cardData.profileImage}
-                            name={cardData.name}
-                            username={cardData.username}
-                            eventTitle={cardData.eventTitle}
-                            eventDate={cardData.eventDate}
-                            eventTime={cardData.eventTime}
-                            floorPrice={cardData.floorPrice}
-                            currentBid={cardData.currentBid}
-                          />
-                        </Link>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
+          
         </Container>
       </main>
     </div>

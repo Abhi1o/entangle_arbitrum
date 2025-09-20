@@ -16,6 +16,7 @@ import { useAuctionApi } from "@/lib/api-service";
 import { toast } from "sonner";
 import { ethers } from "ethers";
 import { motion, AnimatePresence } from "framer-motion";
+import ErrorMessageParser from "./error-message-parser";
 
 type ModalStep =
 	| "invite-code"
@@ -81,6 +82,13 @@ export default function EventPostingModal({
 		remaining: number;
 		canCreate: boolean;
 	} | null>(null);
+	const [creationError, setCreationError] = useState<Error | null>(null);
+	
+	// Dynamic progress tracking
+	const [progressStage, setProgressStage] = useState<string>("");
+	const [progressPercentage, setProgressPercentage] = useState<number>(0);
+	const [progressDetails, setProgressDetails] = useState<string>("");
+	const [redirectCountdown, setRedirectCountdown] = useState<number>(0);
 	
 
 	// Initialize contract service when user is authenticated
@@ -181,6 +189,9 @@ export default function EventPostingModal({
 			twitterId: twitterData?.username || "",
 			generatedLink: "entangle.club/customURL",
 		});
+		// Reset progress and countdown
+		updateProgress("", 0, "");
+		setRedirectCountdown(0);
 	};
 
 	const validateCreateEvent = () => {
@@ -289,6 +300,9 @@ export default function EventPostingModal({
 				setCurrentStep("loading");
 				setStepNumber(0);
 				
+				// Reset progress when starting
+				updateProgress("Starting", 0, "Initializing auction creation...");
+				
 				try {
 					// Create auction on blockchain
 					const tx = await createAuctionOnChain();
@@ -314,50 +328,11 @@ export default function EventPostingModal({
 						cause: error.cause
 					});
 					
-					// Show specific error messages
-					if (error.message.includes('Twitter ID') && error.message.includes('already been used')) {
-						toast.error('🚫 Twitter ID Already Used\n\nThis Twitter account has already been used to create an auction.\n\n💡 Please use a different Twitter account or contact support if this is an error.');
-					} else if (error.message.includes('Transaction reverted')) {
-						toast.error('❌ Transaction Failed\n\nThe smart contract rejected your transaction.\n\nPossible reasons:\n• Twitter ID already used\n• Invalid parameters\n• Network issues\n\nPlease try again or contact support.');
-					} else if (error.message.includes('error signing transaction for account')) {
-						toast.error('🚧 Para SDK Internal Error\n\nPara SDK is experiencing internal issues with transaction signing.\n\n✅ This is a known issue with Para SDK alpha versions\n🔄 The system will automatically try MetaMask as fallback\n\n💡 If MetaMask popup appears, please approve the transaction');
-					} else if (error.message.includes('TransactionReviewTimeout')) {
-						toast.error('⏰ Para SDK Timeout\n\nThe Para SDK transaction review timed out.\n\n✅ This is a known issue with Para SDK alpha versions\n🔄 The system will automatically try MetaMask as fallback\n\n💡 If MetaMask popup appears, please approve the transaction');
-					} else if (error.message.includes('Para Wallet Transaction Methods Not Available') || error.message.includes('All attempted transaction methods have failed')) {
-						toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.\n\n📧 Contact Para support for timeline.');
-					} else if (error.message.includes('Para Wallet Transaction API Not Available') || error.message.includes('does not expose transaction signing APIs')) {
-						toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.');
-					} else if (error.message.includes('Para Wallet Not Connected to Ethereum Provider')) {
-						toast.error('🚧 Para Wallet Not Connected to Ethereum Provider\n\nPara wallet is authenticated but not connected to the ethereum provider.\n\n✅ Authentication: Working\n❌ Transaction Signing: Not Available\n\nPlease wait for Para SDK updates.');
-					} else if (error.message.includes('Para wallet not properly connected')) {
-						toast.error('Please login with Para wallet and ensure connection is active');
-					} else if (error.message.includes('Para wallet transaction failed')) {
-						toast.error('Para wallet transaction failed. Please try again or check your wallet connection.');
-					} else if (error.message.includes('Signer address') && error.message.includes('doesn\'t match')) {
-						toast.error('Account mismatch detected. Please ensure Para wallet is connected to the correct account.');
-					} else if (error.message.includes('Para EVM provider not available')) {
-						toast.error('Para wallet EVM provider not available. Please refresh and try again.');
-					} else if (error.message.includes('Transaction cancelled')) {
-						toast.error('Transaction was cancelled by user');
-					} else if (error.message.includes('insufficient funds')) {
-						toast.error('Insufficient AVAX balance for transaction fees');
-					} else if (error.message.includes('user rejected')) {
-						toast.error('Transaction was rejected in wallet');
-					} else if (error.message.includes('Twitter ID already used')) {
-						toast.error('Twitter ID conflict detected. Please try again.');
-					} else if (error.message.includes('Twitter ID auction limit exceeded')) {
-						toast.error('🚫 Auction Limit Reached\n\nYou have reached the maximum number of auctions (3) for this Twitter ID.\n\n💡 Please use a different Twitter account or wait for existing auctions to end.');
-					} else if (error.message.includes('execution reverted')) {
-						// Extract the specific revert reason
-						const revertReason = error.message.match(/reason="([^"]+)"/)?.[1] || 'Transaction failed';
-						toast.error(`Smart contract error: ${revertReason}`);
-					} else if (error.message.includes('value out-of-bounds')) {
-						toast.error('Invalid input values. Please check your form data.');
-					} else if (error.message.includes('network') || error.message.includes('connection')) {
-						toast.error('Network connection issue. Please check your internet and try again.');
-					} else {
-						toast.error(error.message || 'Failed to create auction');
-					}
+					// Store the error for display in the error component
+					setCreationError(error);
+					
+					// Show a simple toast notification
+					toast.error('Failed to create auction. See details below.');
 					
 					setCurrentStep("error");
 				}
@@ -637,15 +612,43 @@ export default function EventPostingModal({
 			generatedLink: "entangle.club/customURL",
 		});
 		setErrors({});
+		setCreationError(null);
+		// Reset progress and countdown
+		updateProgress("", 0, "");
+		setRedirectCountdown(0);
 	};
 
 	const handleRetry = () => {
 		setCurrentStep("preview");
 		setStepNumber(2);
+		setCreationError(null);
 	};
 
 	const updateEventData = (field: keyof EventData, value: string) => {
 		setEventData((prev) => ({ ...prev, [field]: value }));
+	};
+
+	// Progress update function
+	const updateProgress = (stage: string, percentage: number, details: string) => {
+		setProgressStage(stage);
+		setProgressPercentage(percentage);
+		setProgressDetails(details);
+		console.log(`🔄 Progress: ${stage} (${percentage}%) - ${details}`);
+	};
+
+	// Redirect countdown function
+	const startRedirectCountdown = () => {
+		setRedirectCountdown(3);
+		const countdownInterval = setInterval(() => {
+			setRedirectCountdown((prev) => {
+				if (prev <= 1) {
+					clearInterval(countdownInterval);
+					window.location.href = '/dashboard';
+					return 0;
+				}
+				return prev - 1;
+			});
+		}, 1000);
 	};
 
 	// Create auction on blockchain
@@ -658,6 +661,9 @@ export default function EventPostingModal({
 			throw new Error('No wallet address found');
 		}
 
+		// Stage 1: Validation (10%)
+		updateProgress("Validation", 10, "Checking auction limits and wallet status...");
+		
 		// Validate Twitter ID auction limit before proceeding
 		try {
 			toast.info('Validating auction limits...');
@@ -678,6 +684,9 @@ export default function EventPostingModal({
 			throw error;
 		}
 
+		// Stage 2: Data Preparation (25%)
+		updateProgress("Data Preparation", 25, "Calculating auction parameters and preparing metadata...");
+		
 		// Calculate auction duration in blocks (assuming 2 second block time)
 		const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 		const now = new Date();
@@ -737,12 +746,17 @@ export default function EventPostingModal({
 		}
 
 		try {
+			// Stage 3: Transaction Preparation (40%)
+			updateProgress("Transaction Preparation", 40, "Preparing blockchain transaction parameters...");
 			toast.info('Creating auction on blockchain...');
 
 			// Convert dates to Unix timestamps for contract
 			const eventDateTimestamp = Math.floor(new Date(eventData.dateOfEvent).getTime() / 1000);
 			const eventStartTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.startTime}`).getTime() / 1000);
 			const eventEndTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.endTime}`).getTime() / 1000);
+
+			// Stage 4: Transaction Signing (60%)
+			updateProgress("Transaction Signing", 60, "Signing transaction with your wallet...");
 
 			const tx = await contractService.createAuction({
 				host: account.embedded.wallets[0].address as `0x${string}`,
@@ -760,6 +774,12 @@ export default function EventPostingModal({
 				profilePicture: twitterData?.profileImageUrl || "/assets/home-page/person.png"
 			});
 
+			// Stage 5: Transaction Broadcasting (80%)
+			updateProgress("Transaction Broadcasting", 80, "Broadcasting transaction to Avalanche network...");
+
+			// Stage 6: Backend Recording (90%)
+			updateProgress("Backend Recording", 90, "Recording auction in database...");
+			
 			// Record auction creation in backend database
 			try {
 				toast.info('Recording auction in backend...');
@@ -797,16 +817,29 @@ export default function EventPostingModal({
 				const backendResult = await recordAuctionCreation(auctionData);
 				
 				if (backendResult?.success) {
+					// Stage 7: Complete (100%)
+					updateProgress("Complete", 100, "Auction created successfully! Redirecting to dashboard...");
 					toast.success('Auction created and recorded successfully!');
+					
+					// Start countdown and redirect
+					startRedirectCountdown();
 				} else {
 					console.warn('⚠️ Auction created on blockchain but backend recording failed:', backendResult?.error);
+					updateProgress("Complete", 100, "Auction created on blockchain! Redirecting to dashboard...");
 					toast.success('Auction created on blockchain! (Backend sync pending)');
+					
+					// Start countdown and redirect even if backend sync is pending
+					startRedirectCountdown();
 				}
 			} catch (backendError: any) {
 				console.error('❌ Backend recording failed:', backendError);
 				console.error('❌ Backend error message:', backendError.message);
 				console.error('❌ Backend error details:', backendError);
+				updateProgress("Complete", 100, "Auction created on blockchain! Redirecting to dashboard...");
 				toast.error(`Backend recording failed: ${backendError.message || 'Unknown error'}`);
+				
+				// Still redirect to dashboard since auction was created on blockchain
+				startRedirectCountdown();
 			}
 
 			return tx;
@@ -1220,21 +1253,87 @@ export default function EventPostingModal({
 					<div className="p-4 md:p-8 text-center space-y-4 md:space-y-6">
 						<div className="space-y-3 md:space-y-2">
 							<div className="flex justify-center">
-								<Image
-									src="/assets/loading_hour.gif"
-									alt="Loading"
-									width={170}
-									height={80}
-									className=" w-80px h-50px"
-									priority={true}
-								/>
+								{progressStage === "Complete" ? (
+									<motion.div
+										initial={{ scale: 0 }}
+										animate={{ scale: 1 }}
+										transition={{ duration: 0.5, ease: "easeOut" }}
+										className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center"
+									>
+										<svg
+											className="w-10 h-10 text-white"
+											fill="none"
+											stroke="currentColor"
+											viewBox="0 0 24 24"
+										>
+											<path
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												strokeWidth={3}
+												d="M5 13l4 4L19 7"
+											/>
+										</svg>
+									</motion.div>
+								) : (
+									<Image
+										src="/assets/loading_hour.gif"
+										alt="Loading"
+										width={170}
+										height={80}
+										className=" w-80px h-50px"
+										priority={true}
+									/>
+								)}
 							</div>
-							<h2 className="text-xl md:text-2xl font-semibold text-white animate-pulse">Creating Auction</h2>
-							<p className="text-gray-400 text-sm md:text-base pb-3">Broadcasting transaction to Avalanche</p>
-							<p className="text-xs md:text-sm text-gray-500 pt-0 ">This may take a few moments...</p>
-							<div className="mt-4">
+							<h2 className="text-xl md:text-2xl font-semibold text-white animate-pulse">
+								{progressStage === "Complete" ? "Auction Created!" : "Creating Auction"}
+							</h2>
+							<p className="text-gray-400 text-sm md:text-base pb-3">{progressStage || "Broadcasting transaction to Avalanche"}</p>
+							<p className="text-xs md:text-sm text-gray-500 pt-0 ">
+								{progressDetails || "This may take a few moments..."}
+								{redirectCountdown > 0 && (
+									<span className="block mt-2 text-yellow-400 font-medium">
+										Redirecting to dashboard in {redirectCountdown} second{redirectCountdown !== 1 ? 's' : ''}...
+									</span>
+								)}
+							</p>
+							
+							{/* Dynamic Progress Bar */}
+							<div className="mt-4 space-y-3">
 								<div className="w-full bg-gray-700 rounded-full h-2">
-									<div className="bg-yellow-500 h-2 rounded-full animate-pulse" style={{width: '60%'}}></div>
+									<motion.div 
+										className="bg-gradient-to-r from-yellow-500 to-green-500 h-2 rounded-full shadow-lg"
+										initial={{ width: "0%" }}
+										animate={{ width: `${progressPercentage}%` }}
+										transition={{ duration: 0.5, ease: "easeOut" }}
+									/>
+								</div>
+								<div className="flex justify-between items-center text-xs text-gray-400">
+									<span className="font-medium">{progressStage || "Processing..."}</span>
+									<span className="font-bold text-yellow-400">{progressPercentage}%</span>
+								</div>
+								
+								{/* Progress Stages Indicator */}
+								<div className="flex justify-center space-x-2 mt-2">
+									{['Validation', 'Data Preparation', 'Transaction Preparation', 'Transaction Signing', 'Transaction Broadcasting', 'Backend Recording', 'Complete'].map((stage, index) => {
+										const stagePercentage = (index + 1) * 14.28; // 100/7 stages
+										const isActive = progressPercentage >= stagePercentage - 14.28;
+										const isCurrent = progressStage === stage;
+										
+										return (
+											<div
+												key={stage}
+												className={`w-2 h-2 rounded-full transition-all duration-300 ${
+													isCurrent 
+														? 'bg-yellow-400 scale-125 shadow-lg' 
+														: isActive 
+															? 'bg-green-400' 
+															: 'bg-gray-600'
+												}`}
+												title={stage}
+											/>
+										);
+									})}
 								</div>
 							</div>
 						</div>
@@ -1243,8 +1342,8 @@ export default function EventPostingModal({
 
 			case "error":
 				return (
-					<div className="p-4 md:p-8 text-center space-y-4 md:space-y-6">
-						<div className="space-y-3 md:space-y-4">
+					<div className="p-4 md:p-8 space-y-4 md:space-y-6">
+						<div className="text-center space-y-3 md:space-y-4">
 							<div className="flex justify-center">
 								<Image
 									src="/assets/Opps_logo.png"
@@ -1255,25 +1354,31 @@ export default function EventPostingModal({
 								/>
 							</div>
 							<h2 className="text-xl md:text-2xl font-semibold text-white">Oops!</h2>
-							<div className="space-y-2">
-								<p className="text-gray-400 text-sm md:text-base">Something went wrong.</p>
+							
+							{/* Error Message Parser - Replace generic message with specific error */}
+							{creationError ? (
+								<div className="">
+									<ErrorMessageParser error={creationError} />
+								</div>
+							) : (
 								<p className="text-gray-400 text-sm md:text-base">
-									You should probably redo your last actions.
+									Something went wrong. You should probably redo your last actions.
 								</p>
-							</div>
-							<div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 pt-4">
-								<FormButton
-									variant="outline"
-									onClick={handleRetry}
-									className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
-									Try Again
-								</FormButton>
-								<FormButton 
-									onClick={handleCloseModal} 
-									className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
-									Close
-								</FormButton>
-							</div>
+							)}
+						</div>
+
+						<div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 pt-4">
+							<FormButton
+								variant="outline"
+								onClick={handleRetry}
+								className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
+								Try Again
+							</FormButton>
+							<FormButton 
+								onClick={handleCloseModal} 
+								className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
+								Close
+							</FormButton>
 						</div>
 					</div>
 				);

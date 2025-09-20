@@ -13,7 +13,10 @@ export {
   useContractService,
   useAuctionOperations,
   useServiceStatus,
-  useWalletStatus
+  useWalletStatus,
+  useExpiredAuctions,
+  usePendingReturns,
+  useAuctionValidation
 } from './hooks';
 
 // Types and interfaces
@@ -27,7 +30,8 @@ export type {
   ValidationResult,
   TestResults,
   ErrorContext,
-  ServiceStatus
+  ServiceStatus,
+  PendingReturnsData
 } from './types';
 
 // Error handling

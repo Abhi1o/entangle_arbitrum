@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DivTable from "@/components/shared/div-table";
 import EventPostingModal from "@/components/shared/event-posting-modal";
 import TitleHeading from "@/components/shared/TextHeading";
+import { UpgradedAuctionFeatures } from "@/components/auction/UpgradedAuctionFeatures";
 import { useMeetingApi } from "@/lib/api-service";
 import { useAuth } from "@/hooks/use-auth";
 import { MeetingAuctionService } from "@/lib/contract";
@@ -195,13 +196,18 @@ export default function Dashboard() {
 				<TabsList className="bg-transparent p-0 h-auto rounded-md-med border-2 border-primary">
 					<TabsTrigger
 						value="host"
-						className="text-lblm text-primary px-8 py-2 rounded-r-none rounded-l-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
+						className="text-lblm text-primary px-6 py-2 rounded-r-none rounded-l-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
 						Host
 					</TabsTrigger>
 					<TabsTrigger
 						value="attendee"
-						className="text-lblm text-primary px-8 py-2 rounded-l-none rounded-r-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
+						className="text-lblm text-primary px-6 py-2 border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
 						Attendee
+					</TabsTrigger>
+					<TabsTrigger
+						value="features"
+						className="text-lblm text-primary px-6 py-2 rounded-l-none rounded-r-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
+						New Features
 					</TabsTrigger>
 				</TabsList>
 				<TabsContent value="host" className="mt-6">
@@ -261,8 +267,8 @@ export default function Dashboard() {
 									/>
 								) : (
 									<div className="p-8 text-center">
-										<p className="text-gray-500">No upcoming meetings found</p>
-										<p className="text-sm text-gray-400 mt-1">Create an auction to start hosting meetings</p>
+										{/* <p className="text-gray-500">No upcoming meetings found</p>
+										<p className="text-sm text-gray-400 mt-1">Create an auction to start hosting meetings</p> */}
 									</div>
 								)}
 							</div>
@@ -270,7 +276,7 @@ export default function Dashboard() {
 
 						{/* Events In Auction */}
 						<section>
-							<TitleHeading title="Events In Auction" className="sm:text-h2 mb-4" />
+						{dashboardLoading ? ( <TitleHeading title="Events In Auction" className="sm:text-h2 mb-4" />) : ""}
 							{dashboardLoading ? (
 								<div className="p-8 text-center">
 									<div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
@@ -306,15 +312,15 @@ export default function Dashboard() {
 								/>
 							) : (
 								<div className="p-8 text-center">
-									<p className="text-gray-500">No events in auction</p>
-									<p className="text-sm text-gray-400 mt-1">Create an auction to start hosting events</p>
+									{/* <p className="text-gray-500">No events in auction</p>
+									<p className="text-sm text-gray-400 mt-1">Create an auction to start hosting events</p> */}
 								</div>
 							)}
 						</section>
 
 						{/* Past Events */}
 						<section>
-							<TitleHeading title="Past Events" className="sm:text-h2 mb-4" />
+							 {dashboardLoading ? ( <TitleHeading title="Past Events" className="sm:text-h2 mb-4" /> ) :""}
 							<div className="overflow-x-auto">
 								{dashboardLoading ? (
 									<div className="p-8 text-center">
@@ -342,8 +348,8 @@ export default function Dashboard() {
 									/>
 								) : (
 									<div className="p-8 text-center">
-										<p className="text-gray-500">No past events</p>
-										<p className="text-sm text-gray-400 mt-1">Completed auctions will appear here</p>
+										<p className="text-gray-500">No events</p>
+										{/* <p className="text-sm text-gray-400 mt-1">Completed auctions will appear here</p> */}
 									</div>
 								)}
 							</div>
@@ -483,6 +489,10 @@ export default function Dashboard() {
 							</div>
 						</section>
 					</div>
+				</TabsContent>
+				
+				<TabsContent value="features" className="mt-6">
+					<UpgradedAuctionFeatures />
 				</TabsContent>
 			</Tabs>
 			<EventPostingModal

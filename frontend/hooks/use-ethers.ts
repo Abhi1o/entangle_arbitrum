@@ -22,8 +22,15 @@ export function useEthers(rpcUrl: string = "https://ethereum-sepolia-rpc.publicn
       return { provider, signer: null };
     }
     
-    // Create Para-enabled signer for transaction signing
-    const signer = new ParaEthersSigner(para, provider);
+    // Get the first EVM wallet and its ID
+    const evmWallet = evmWallets[0];
+    if (!evmWallet.id) {
+      console.warn('⚠️ EVM wallet found but no wallet ID available');
+      return { provider, signer: null };
+    }
+    
+    // Create Para-enabled signer for transaction signing with wallet ID
+    const signer = new ParaEthersSigner(para as any, provider, evmWallet.id);
     return { provider, signer };
   }, [para, isConnected, embedded.wallets, rpcUrl]);
   

@@ -1,3 +1,9 @@
+import withBundleAnalyzer from '@next/bundle-analyzer';
+
+const bundleAnalyzer = withBundleAnalyzer({
+  enabled: process.env.ANALYZE === 'true',
+});
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Ensure proper output for Vercel
@@ -25,9 +31,7 @@ const nextConfig = {
   },
   
   transpilePackages: [
-    "@getpara/react-sdk",
     "@getpara/web-sdk",
-    "@getpara/core-sdk",
     "@getpara/react-components"
   ],
   
@@ -68,19 +72,91 @@ const nextConfig = {
       },
     });
 
-    // Performance optimizations
+    // Aggressive performance optimizations
     config.optimization = {
       ...config.optimization,
       splitChunks: {
         chunks: 'all',
+        minSize: 10000,
+        maxSize: 200000,
         cacheGroups: {
+          // Para SDK - separate chunk
+          para: {
+            test: /[\\/]node_modules[\\/]@getpara[\\/]/,
+            name: 'para',
+            chunks: 'all',
+            priority: 20,
+            enforce: true,
+          },
+          // Ethers.js - separate chunk
+          ethers: {
+            test: /[\\/]node_modules[\\/]ethers[\\/]/,
+            name: 'ethers',
+            chunks: 'all',
+            priority: 19,
+            enforce: true,
+          },
+          // React Query - separate chunk
+          reactQuery: {
+            test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+            name: 'react-query',
+            chunks: 'all',
+            priority: 18,
+            enforce: true,
+          },
+          // Radix UI - separate chunk
+          radix: {
+            test: /[\\/]node_modules[\\/]@radix-ui[\\/]/,
+            name: 'radix',
+            chunks: 'all',
+            priority: 17,
+            enforce: true,
+          },
+          // Chart libraries - separate chunk
+          charts: {
+            test: /[\\/]node_modules[\\/](recharts|d3)[\\/]/,
+            name: 'charts',
+            chunks: 'all',
+            priority: 16,
+            enforce: true,
+          },
+          // Form libraries - separate chunk
+          forms: {
+            test: /[\\/]node_modules[\\/](react-hook-form|zod|@hookform)[\\/]/,
+            name: 'forms',
+            chunks: 'all',
+            priority: 15,
+            enforce: true,
+          },
+          // Utility libraries - separate chunk
+          utils: {
+            test: /[\\/]node_modules[\\/](date-fns|lodash|moment|clsx|class-variance-authority)[\\/]/,
+            name: 'utils',
+            chunks: 'all',
+            priority: 14,
+            enforce: true,
+          },
+          // Other vendor libraries
           vendor: {
             test: /[\\/]node_modules[\\/]/,
             name: 'vendors',
             chunks: 'all',
+            priority: 10,
+            minChunks: 2,
+          },
+          // Common chunks
+          common: {
+            name: 'common',
+            minChunks: 2,
+            chunks: 'all',
+            priority: 5,
+            reuseExistingChunk: true,
           },
         },
       },
+      // Enable tree shaking
+            // usedExports: true, // Conflicts with cacheUnaffected
+            sideEffects: false,
     };
 
     return config;
@@ -98,6 +174,27 @@ const nextConfig = {
   // Performance optimizations
   compress: true,
   poweredByHeader: false,
+  
+  // Optimize CSS loading
+  experimental: {
+    optimizeCss: true,
+    optimizePackageImports: [
+      '@radix-ui/react-icons', 
+      'lucide-react',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-dropdown-menu',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-select',
+      '@radix-ui/react-tabs',
+      '@radix-ui/react-toast',
+      '@radix-ui/react-tooltip'
+    ],
+    // Enable modern bundling
+    esmExternals: true,
+  },
+  
+  // Server external packages (moved from experimental)
+  serverExternalPackages: ['@getpara/core-sdk', '@getpara/react-sdk'],
   
   // Suppress hydration warnings in development
   reactStrictMode: false,
@@ -134,4 +231,4 @@ const nextConfig = {
   },
 }
 
-export default nextConfig
+export default bundleAnalyzer(nextConfig)

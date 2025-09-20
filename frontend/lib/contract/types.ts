@@ -119,3 +119,22 @@ export interface ServiceStatus {
   contractAddress: Address | null;
   walletAddress: Address | null;
 }
+
+/**
+ * Pending returns data
+ */
+export interface PendingReturnsData {
+  totalAmount: string;
+  auctionIds: number[];
+  amounts: string[];
+}
+
+/**
+ * Auction validation result
+ */
+export interface ValidationResult {
+  canCreate: boolean;
+  currentCount: number;
+  maxLimit: number;
+  remaining: number;
+}

@@ -242,13 +242,142 @@ export class MeetingAuctionService {
    * Validate auction creation
    */
   async validateAuctionCreation(twitterId: string): Promise<ValidationResult> {
-    // Placeholder implementation - can be extended based on contract requirements
-    return {
-      canCreate: true,
-      currentCount: 0,
-      maxLimit: 3,
-      remaining: 3
-    };
+    try {
+      if (!this.contract) {
+        throw new Error('Contract not initialized');
+      }
+
+      // Check if user can create more auctions
+      const canCreate = await this.contract.read.canCreateAuction([twitterId]);
+      const currentCount = await this.contract.read.getTwitterIdAuctionCount([twitterId]);
+      const maxLimit = await this.contract.read.getMaxAuctionsPerTwitterId();
+
+      return {
+        canCreate: canCreate as boolean,
+        currentCount: Number(currentCount),
+        maxLimit: Number(maxLimit),
+        remaining: Number(maxLimit) - Number(currentCount)
+      };
+    } catch (error) {
+      console.error('Error validating auction creation:', error);
+      return {
+        canCreate: false,
+        currentCount: 0,
+        maxLimit: 3,
+        remaining: 0
+      };
+    }
+  }
+
+  /**
+   * Check and end expired auctions (NEW FUNCTION)
+   */
+  async checkAndEndExpiredAuctions(auctionIds: number[]): Promise<TransactionReceipt | null> {
+    try {
+      if (!this.contract || !this.walletClient) {
+        throw new Error('Contract or wallet not initialized');
+      }
+
+      console.log('🔄 Checking and ending expired auctions:', auctionIds);
+
+      const config = getNetworkConfig(this.network);
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'checkAndEndExpiredAuctions',
+        args: [auctionIds.map(id => BigInt(id))]
+      });
+
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: BigInt(0)
+      });
+
+      console.log('✅ Expired auctions processed successfully!');
+      return receipt;
+
+    } catch (error) {
+      console.error('❌ Failed to process expired auctions:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all pending returns for a user (NEW FUNCTION)
+   */
+  async getAllPendingReturns(userAddress: string): Promise<{
+    totalAmount: string;
+    auctionIds: number[];
+    amounts: string[];
+  }> {
+    try {
+      if (!this.contract) {
+        throw new Error('Contract not initialized');
+      }
+
+      const result = await this.contract.read.getAllPendingReturns([userAddress as `0x${string}`]);
+      
+      return {
+        totalAmount: formatEther(result[0] as bigint),
+        auctionIds: (result[1] as bigint[]).map(id => Number(id)),
+        amounts: (result[2] as bigint[]).map(amount => formatEther(amount))
+      };
+
+    } catch (error) {
+      console.error('❌ Failed to get pending returns:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Withdraw all pending returns (NEW FUNCTION)
+   */
+  async withdrawAllPendingReturns(): Promise<TransactionReceipt | null> {
+    try {
+      if (!this.contract || !this.walletClient) {
+        throw new Error('Contract or wallet not initialized');
+      }
+
+      console.log('💰 Withdrawing all pending returns...');
+
+      const config = getNetworkConfig(this.network);
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI,
+        functionName: 'withdrawAllPendingReturns',
+        args: []
+      });
+
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: BigInt(0)
+      });
+
+      console.log('✅ All pending returns withdrawn successfully!');
+      return receipt;
+
+    } catch (error) {
+      console.error('❌ Failed to withdraw pending returns:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get Twitter ID auction count (NEW FUNCTION)
+   */
+  async getTwitterIdAuctionCount(twitterId: string): Promise<number> {
+    try {
+      if (!this.contract) {
+        throw new Error('Contract not initialized');
+      }
+
+      const count = await this.contract.read.getTwitterIdAuctionCount([twitterId]);
+      return Number(count);
+
+    } catch (error) {
+      console.error('❌ Failed to get Twitter ID auction count:', error);
+      throw error;
+    }
   }
 
   /**

@@ -7,6 +7,7 @@ export interface SessionData {
   userId?: string;
   walletAddress?: string;
   token?: string;
+  verificationCode?: string;
 }
 
 export interface BackendSessionResponse {
@@ -31,6 +32,7 @@ class SessionManager {
   private static instance: SessionManager;
   private readonly STORAGE_KEY = 'para_session_data';
   private readonly TOKEN_KEY = 'auth_token';
+  private readonly VERIFICATION_CODE_KEY = 'para_verification_code';
   private readonly BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009';
 
   private constructor() {}
@@ -95,6 +97,9 @@ class SessionManager {
   private async basicAuthentication(paraClient: any): Promise<BackendSessionResponse | null> {
     try {
       const verificationToken = await paraClient.getVerificationToken();
+      
+      // Store verification code in localStorage before making API call
+      this.setVerificationCode(verificationToken);
       
       const response = await apiService.paraAuth(verificationToken);
       
@@ -178,6 +183,9 @@ class SessionManager {
   async getVerificationTokenAndValidate(paraClient: any): Promise<BackendSessionResponse | null> {
     try {
       const verificationToken = await paraClient.getVerificationToken();
+      
+      // Store verification code in localStorage before making API call
+      this.setVerificationCode(verificationToken);
       
       const response = await apiService.paraAuth(verificationToken);
       
@@ -302,10 +310,88 @@ class SessionManager {
   }
 
   /**
+   * Store verification code in localStorage
+   * This method stores the verification code received from Para before hitting the import session
+   * @param verificationCode - The verification code from Para client
+   */
+  setVerificationCode(verificationCode: string): void {
+    try {
+      if (!verificationCode || typeof verificationCode !== 'string') {
+        console.log('⚠️ Invalid verification code provided to setVerificationCode');
+        return;
+      }
+      
+      console.log('🔐 Storing verification code in localStorage...');
+      localStorage.setItem(this.VERIFICATION_CODE_KEY, verificationCode);
+      
+      // Verify the verification code was stored correctly
+      const storedCode = localStorage.getItem(this.VERIFICATION_CODE_KEY);
+      if (storedCode !== verificationCode) {
+        console.error('❌ Verification code storage verification failed');
+      } else {
+        console.log('✅ Verification code stored successfully in localStorage');
+      }
+    } catch (error) {
+      console.error('❌ Error storing verification code:', error);
+    }
+  }
+
+  /**
+   * Get stored verification code from localStorage
+   * @returns The stored verification code or null if not found
+   */
+  getVerificationCode(): string | null {
+    try {
+      const code = localStorage.getItem(this.VERIFICATION_CODE_KEY);
+      if (code) {
+        console.log('🔑 Retrieved verification code from localStorage');
+      } else {
+        console.log('⚠️ No verification code found in localStorage');
+      }
+      return code;
+    } catch (error) {
+      console.error('❌ Error retrieving verification code:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Clear stored verification code from localStorage
+   */
+  clearVerificationCode(): void {
+    try {
+      localStorage.removeItem(this.VERIFICATION_CODE_KEY);
+      console.log('✅ Verification code cleared from localStorage');
+    } catch (error) {
+      console.error('❌ Error clearing verification code:', error);
+    }
+  }
+
+  /**
+   * Check if verification code exists in localStorage
+   * @returns True if verification code exists, false otherwise
+   */
+  hasVerificationCode(): boolean {
+    try {
+      const code = localStorage.getItem(this.VERIFICATION_CODE_KEY);
+      return code !== null && code.length > 0;
+    } catch (error) {
+      console.error('❌ Error checking verification code:', error);
+      return false;
+    }
+  }
+
+  /**
    * Store session data in localStorage
    */
   private storeSessionLocally(sessionData: SessionData): void {
     try {
+      // Include verification code if available
+      const currentVerificationCode = this.getVerificationCode();
+      if (currentVerificationCode) {
+        sessionData.verificationCode = currentVerificationCode;
+      }
+      
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(sessionData));
     } catch (error) {
       // Silent error handling
@@ -330,6 +416,11 @@ class SessionManager {
         return null;
       }
       
+      // Restore verification code if it exists in session data
+      if (sessionData.verificationCode) {
+        this.setVerificationCode(sessionData.verificationCode);
+      }
+      
       return sessionData;
     } catch (error) {
       return null;
@@ -343,6 +434,7 @@ class SessionManager {
     try {
       localStorage.removeItem(this.STORAGE_KEY);
       this.clearAuthToken();
+      this.clearVerificationCode();
     } catch (error) {
       // Silent error handling
     }
