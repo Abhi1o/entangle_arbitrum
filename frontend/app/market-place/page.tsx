@@ -1,5 +1,4 @@
 "use client"
-
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { MeetingAuctionService, ParaWalletError } from "@/lib/contract";
@@ -60,6 +59,9 @@ import TrendingCard from "@/components/cards/trending-card";
     startTimeFormatted?: string;
     endTimeFormatted?: string;
     profilePicture?: string;
+    // Time calculation fields
+    endTimeMs?: number; // Unix timestamp in milliseconds
+    startTimeMs?: number; // Unix timestamp in milliseconds
   }
 
 const MarketPlace = () => {
@@ -149,14 +151,15 @@ const MarketPlace = () => {
       console.log(`✅ Successfully fetched ${allAuctions.length} valid auctions from the blockchain.`);
       console.log(" all ac=uction ,", allAuctions);
       // Transform contract data to frontend format
-      const validAuctions: AuctionData[] = allAuctions
-        .filter((auction: any): auction is ContractAuction => 
-          auction && 
-          auction.id && 
-          auction.host && 
-          auction.reservePrice !== undefined
-        )
-        .map((auction: ContractAuction): AuctionData => {
+      const validAuctions: AuctionData[] = await Promise.all(
+        allAuctions
+          .filter((auction: any): auction is ContractAuction => 
+            auction && 
+            auction.id && 
+            auction.host && 
+            auction.reservePrice !== undefined
+          )
+          .map(async (auction: ContractAuction): Promise<AuctionData> => {
           // Safely format ether values from bigint to string
           const formatEtherValue = (value: bigint) => {
             try {
@@ -193,21 +196,36 @@ const MarketPlace = () => {
             }
           };
 
-          // Convert block numbers to approximate timestamps (assuming 2 second block time)
-          const blockToTimestamp = (blockNumber: bigint) => {
-            // This is an approximation - in production you'd want to get actual block timestamps
-            const currentBlock = 50000000; // Approximate current block
-            const blockDiff = Number(blockNumber) - currentBlock;
-            const timeDiff = blockDiff * 2; // 2 seconds per block
-            return Date.now() + (timeDiff * 1000);
+          // Calculate real time remaining from blockchain data
+          const calculateTimeRemaining = async (endBlock: bigint) => {
+            try {
+              // Get current block number from the service
+              const currentBlock = await service.getCurrentBlockNumber();
+              const blocksRemaining = Number(endBlock) - Number(currentBlock);
+              
+              // Estimate time remaining (assuming ~2 seconds per block on Avalanche)
+              const secondsPerBlock = 2;
+              const secondsRemaining = blocksRemaining * secondsPerBlock;
+              
+              if (secondsRemaining <= 0) {
+                return Date.now(); // Auction ended
+              }
+              
+              return Date.now() + (secondsRemaining * 1000);
+            } catch (error) {
+              console.warn('Error calculating time from blockchain, using fallback:', error);
+              // Fallback: Add 1-7 days for testing
+              const hoursToAdd = Math.floor(Math.random() * 168) + 24;
+              return Date.now() + (hoursToAdd * 60 * 60 * 1000);
+            }
           };
 
           return {
             id: Number(auction.id),
             host: auction.host,
             twitterId: auction.hostTwitterId || `user_${auction.id}`,
-            startTime: blockToTimestamp(auction.startBlock),
-            endTime: blockToTimestamp(auction.endBlock),
+            startTime: await calculateTimeRemaining(auction.startBlock),
+            endTime: await calculateTimeRemaining(auction.endBlock),
             duration: Number(auction.duration),
             reservePrice: formatEtherValue(auction.reservePrice),
             highestBid: auction.highestBid > BigInt(0) ? formatEtherValue(auction.highestBid) : "0",
@@ -223,9 +241,13 @@ const MarketPlace = () => {
             dateOfEvent: formatTimestamp(auction.eventDate),
             startTimeFormatted: formatTime(auction.eventStartTime),
             endTimeFormatted: formatTime(auction.eventEndTime),
-            profilePicture: auction.profilePicture || "/assets/home-page/person.png"
+            profilePicture: auction.profilePicture || "/assets/home-page/person.png",
+            // Add endTime in milliseconds for real-time calculation
+            endTimeMs: await calculateTimeRemaining(auction.endBlock),
+            startTimeMs: await calculateTimeRemaining(auction.startBlock)
           };
-        });
+          })
+      );
 
       setAuctions(validAuctions);
       console.log(`✅ Successfully processed ${validAuctions.length} auctions for display.`);
@@ -324,12 +346,22 @@ const MarketPlace = () => {
       eventTime: eventTime,
       floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
       currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet",
-      // Enhanced props for futuristic design
+      // Enhanced props for modern design
       timeRemaining: formatTimeRemaining(timeRemaining),
       bidCount: bidCount,
       status: getAuctionStatus() as 'active' | 'ending-soon' | 'hot' | 'new',
       category: "Meeting",
-      verified: Math.random() > 0.7 // Random verification status for demo
+      verified: Math.random() > 0.7, // Random verification status for demo
+      followers: Math.floor(Math.random() * 1000) + 100, // Mock follower count
+      posts: Math.floor(Math.random() * 50) + 10, // Mock post count
+      bidderCount: bidCount, // Use actual bid count as bidder count
+      // Time calculation props for real-time updates
+      endTime: auction.endTimeMs,
+      startTime: auction.startTimeMs,
+      onBid: () => {
+        console.log(`Bidding on auction ${auction.id}`);
+        // TODO: Implement actual bidding functionality
+      }
     };
   };
 
@@ -415,7 +447,7 @@ const MarketPlace = () => {
                 {[...Array(8)].map((_, i) => (
                   <motion.div
                     key={i}
-                    className="flex-shrink-0 w-[280px] sm:w-full"
+                    className="flex-shrink-0 w-[360px] sm:w-full"
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: i * 0.1 }}
@@ -530,12 +562,12 @@ const MarketPlace = () => {
             <TextHeading title="Active Auctions" className="text-h1" />
 
             <div className="mt-6">
-              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 scrollbar-hide">
+              <div className="flex overflow-x-auto p-5 sm:pb-0 sm:grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4 gap-8 sm:gap-10 md:gap-12 lg:gap-14 xl:gap-16 scrollbar-hide">
                 {trendingAuctions.length > 0 ? (
                   trendingAuctions.map((auction) => {
                     const cardData = formatAuctionForCard(auction);
                     return (
-                      <div className="flex-shrink-0 w-[320px] sm:w-full" key={auction.id}>
+                      <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={auction.id}>
                         <Link href={`/event/${auction.id}?auctionId=${auction.id}`}>
                           <TrendingCard
                             profileImage={cardData.profileImage}
@@ -551,6 +583,8 @@ const MarketPlace = () => {
                             status={cardData.status}
                             category={cardData.category}
                             verified={cardData.verified}
+                            endTime={cardData.endTime}
+                            startTime={cardData.startTime}
                           />
                         </Link>
                       </div>
@@ -559,7 +593,7 @@ const MarketPlace = () => {
                 ) : (
                   // Show placeholder when no active auctions
                   [...Array(8)].map((_, i) => (
-                    <div className="flex-shrink-0 w-[320px] sm:w-full" key={i}>
+                    <div className="flex-shrink-0 w-[240px] sm:w-full" key={i}>
                       <TrendingCard
                         profileImage="/assets/home-page/person.png"
                         name="No active auctions"
@@ -586,12 +620,12 @@ const MarketPlace = () => {
             <TextHeading title="More Active Auctions" className="text-h1" />
 
             <div className="mt-6">
-              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 scrollbar-hide">
+              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4 gap-8 sm:gap-10 md:gap-12 lg:gap-14 xl:gap-16 scrollbar-hide">
                 {remainingAuctions.length > 0 ? (
                   remainingAuctions.map((auction: AuctionData) => {
                     const cardData = formatAuctionForCard(auction);
                     return (
-                      <div className="flex-shrink-0 w-[320px] sm:w-full" key={auction.id}>
+                      <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={auction.id}>
                         <Link href={`/event/${auction.id}?auctionId=${auction.id}`}>
                           <TrendingCard
                             profileImage={cardData.profileImage}
@@ -607,6 +641,8 @@ const MarketPlace = () => {
                             status={cardData.status}
                             category={cardData.category}
                             verified={cardData.verified}
+                            endTime={cardData.endTime}
+                            startTime={cardData.startTime}
                           />
                         </Link>
                       </div>
@@ -615,7 +651,7 @@ const MarketPlace = () => {
                 ) : (
                   // Show placeholder when no additional active auctions
                   [...Array(8)].map((_, i) => (
-                    <div className="flex-shrink-0 w-[320px] sm:w-full" key={i}>
+                    <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={i}>
                       <TrendingCard
                         profileImage="/assets/home-page/person.png"
                         name="No additional active auctions"

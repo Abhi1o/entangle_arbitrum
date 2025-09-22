@@ -1,7 +1,7 @@
 {
-  "address": "0x630457CC4eFab75aA48c695b01cCB169B91FBAE2",
-  "network": "sepolia",
+  "address": "0x9Eb470Efcd646dd244caC8c47bCe2Dfe526DBdd9",
+  "network": "fuji",
   "deployer": "0xE129236aAf50E8890a3eaad082FF37232bAB37b2",
-  "timestamp": "2025-09-17T18:03:14.229Z",
-  "transactionHash": "0x8d868b47149fdc38b4fbbabc77f0866e9c60411e54bd68588704cced123b701e"
+  "timestamp": "2025-09-22T04:00:52.412Z",
+  "transactionHash": "0x5dbdf4f6fdff65fd7bcc0546d101288ac9853e3720454b0837940c0f52217a7a"
 }

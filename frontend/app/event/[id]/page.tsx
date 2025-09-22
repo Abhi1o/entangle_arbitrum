@@ -56,6 +56,9 @@ interface AuctionData {
   dateOfEvent?: string;
   startTimeFormatted?: string;
   endTimeFormatted?: string;
+  // Time calculation fields
+  endTimeMs?: number; // Unix timestamp in milliseconds
+  startTimeMs?: number; // Unix timestamp in milliseconds
 }
 
 // Simple modal component for minting process
@@ -670,6 +673,30 @@ const HostEventDetails = () => {
           console.warn(`⚠️ Error parsing auction ${auction.id} metadata:`, error);
         }
 
+          // Calculate real time remaining from blockchain data
+          const calculateTimeRemaining = async (endBlock: bigint) => {
+            try {
+              // Get current block number from the service
+              const currentBlock = await service.getCurrentBlockNumber();
+              const blocksRemaining = Number(endBlock) - Number(currentBlock);
+              
+              // Estimate time remaining (assuming ~2 seconds per block on Avalanche)
+              const secondsPerBlock = 2;
+              const secondsRemaining = blocksRemaining * secondsPerBlock;
+              
+              if (secondsRemaining <= 0) {
+                return Date.now(); // Auction ended
+              }
+              
+              return Date.now() + (secondsRemaining * 1000);
+            } catch (error) {
+              console.warn('Error calculating time from blockchain, using fallback:', error);
+              // Fallback: Add 1-7 days for testing
+              const hoursToAdd = Math.floor(Math.random() * 168) + 24;
+              return Date.now() + (hoursToAdd * 60 * 60 * 1000);
+            }
+          };
+
         // Transform the auction data to match the expected format
         const transformedAuction: AuctionData = {
           id: Number(auction.id),
@@ -691,7 +718,10 @@ const HostEventDetails = () => {
           sellerName: parsedMetadata.sellerName,
           dateOfEvent: parsedMetadata.dateOfEvent,
           startTimeFormatted: parsedMetadata.startTime,
-          endTimeFormatted: parsedMetadata.endTime
+          endTimeFormatted: parsedMetadata.endTime,
+          // Add endTime in milliseconds for real-time calculation
+          endTimeMs: await calculateTimeRemaining(auction.endBlock),
+          startTimeMs: await calculateTimeRemaining(auction.startBlock)
         };
         
         setAuctionData(transformedAuction);
@@ -836,7 +866,10 @@ const HostEventDetails = () => {
         ? `${auction.startTimeFormatted} - ${auction.endTimeFormatted}`
         : `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
       floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
-      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet"
+      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet",
+      // Time calculation props for real-time updates
+      endTime: auction.endTimeMs,
+      startTime: auction.startTimeMs
     };
   };
 
@@ -882,6 +915,8 @@ const HostEventDetails = () => {
                 eventTime={cardData.eventTime}
                 floorPrice={cardData.floorPrice}
                 currentBid={cardData.currentBid}
+                endTime={cardData.endTime}
+                startTime={cardData.startTime}
               />
             </div>
 

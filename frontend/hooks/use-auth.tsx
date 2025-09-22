@@ -347,10 +347,13 @@ export const useAuth = () => {
             if (response.ok) {
               const twitterApiData = await response.json();
               
+              // 🎯 Fix profile image URL: Replace _normal with 400x400 for better quality
+              const profileImageUrl = twitterApiData.profile_image_url?.replace('_normal', '_400x400') || twitterApiData.profile_image_url;
+              
               twitterData = {
                 username: cleanUsername,
                 displayName: twitterApiData.name,
-                profileImageUrl: twitterApiData.profile_image_url,
+                profileImageUrl: profileImageUrl,
                 followersCount: twitterApiData.public_metrics?.followers_count,
                 followingCount: twitterApiData.public_metrics?.following_count,
                 tweetCount: twitterApiData.public_metrics?.tweet_count,
@@ -399,7 +402,16 @@ export const useAuth = () => {
     }
   }, [para, isLoggedIn, account.embedded?.userId]);
 
-  // Check API availability on mount (only once)
+  // 🎯 FIRST: Fetch Twitter user data immediately when logged in (before backend check)
+  useEffect(() => {
+    if (isLoggedIn && isHydrated && !hasInitialized) {
+      console.log('🐦 Fetching Twitter user data first...');
+      triggerUserMetadataFetching();
+      setHasInitialized(true);
+    }
+  }, [isLoggedIn, isHydrated, hasInitialized, triggerUserMetadataFetching]);
+
+  // 🎯 SECOND: Check API availability after Twitter data is fetched
   useEffect(() => {
     const checkApiAvailability = async () => {
       try {
@@ -410,9 +422,9 @@ export const useAuth = () => {
       }
     };
     
-    if (isHydrated && !hasInitialized) {
+    if (isHydrated && hasInitialized) {
+      console.log('🔍 Checking backend availability after Twitter data fetch...');
       checkApiAvailability();
-      setHasInitialized(true);
     }
   }, [isHydrated, hasInitialized]);
 
@@ -437,20 +449,17 @@ export const useAuth = () => {
       const run = async () => {
         const authResult = await authenticateWithPara();
         
-        // If authentication is successful, trigger metadata fetching
+        // If authentication is successful, verify token
         if (authResult?.success) {
-          // Dispatch custom event to trigger metadata fetching
+          // Dispatch custom event to notify other components
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('para_authentication_complete', {
               detail: { success: true, user: authResult.user }
             }));
           }
           
-          // 🎯 ADD THIS: Automatically trigger metadata fetching
-          await triggerUserMetadataFetching();
-          
-          // 🎯 ADD THIS: Verify authentication status AFTER metadata fetching
-          // This ensures the token is properly stored and verified
+          // 🎯 Verify authentication status after successful auth
+          // Twitter data was already fetched earlier
           setTimeout(async () => {
             try {
               console.log('🔍 Verifying token after successful authentication...');
@@ -463,22 +472,22 @@ export const useAuth = () => {
       };
       run();
     }
-  }, [isLoggedIn, isHydrated, isApiAvailable, backendSession?.success, authStatus.isAuthenticated, authenticateWithPara, triggerUserMetadataFetching, verifyAuthStatus]);
+  }, [isLoggedIn, isHydrated, isApiAvailable, backendSession?.success, authStatus.isAuthenticated, authenticateWithPara, verifyAuthStatus]);
 
-  // Trigger metadata fetching after successful session sync (only once)
+  // Trigger session sync completion event (metadata already fetched earlier)
   useEffect(() => {
     if (backendSession?.success && isLoggedIn && !hasInitialized) {
-      // Dispatch custom event to trigger metadata fetching
+      // Dispatch custom event to notify other components
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('para_session_sync_complete', {
           detail: { success: true, session: backendSession }
         }));
       }
       
-      // 🎯 ADD THIS: Also trigger metadata fetching after session sync
-      triggerUserMetadataFetching();
+      // Twitter data was already fetched earlier, no need to fetch again
+      console.log('✅ Session sync complete - Twitter data already fetched');
     }
-  }, [backendSession, isLoggedIn, hasInitialized, triggerUserMetadataFetching]);
+  }, [backendSession, isLoggedIn, hasInitialized]);
 
   return {
     // Para wallet state

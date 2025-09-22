@@ -4,12 +4,12 @@
  */
 
 // Import the ABI from the generated file
-import MeetingAuctionABI from './MeetingAuction.abi.json';
+import MeetingAuctionABI from './meeting-auction-abi.json';
 
 export const MEETING_AUCTION_ABI = MeetingAuctionABI;
 
 // Contract address for Avalanche Fuji testnet
-export const MEETING_AUCTION_ADDRESS = '0xB5D6eaD3f2b302ab38D59617C179a2f61a4ca0EC';
+export const MEETING_AUCTION_ADDRESS = '0x9Eb470Efcd646dd244caC8c47bCe2Dfe526DBdd9';
 
 // Function selectors for quick access
 export const FUNCTION_SELECTORS = {

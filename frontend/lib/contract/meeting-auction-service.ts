@@ -1256,4 +1256,22 @@ export class MeetingAuctionService {
     
     return results;
   }
+
+  /**
+   * Get current block number from the blockchain
+   */
+  async getCurrentBlockNumber(): Promise<bigint> {
+    if (!this.publicClient) {
+      throw new Error('Service not initialized. Call initialize() first.');
+    }
+    
+    try {
+      const blockNumber = await this.publicClient.getBlockNumber();
+      console.log('📊 Current block number:', blockNumber.toString());
+      return blockNumber;
+    } catch (error) {
+      console.error('❌ Error getting current block number:', error);
+      throw new Error(`Failed to get current block number: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
 }
