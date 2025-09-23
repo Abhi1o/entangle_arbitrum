@@ -384,22 +384,23 @@ const MarketPlace = () => {
   // Futuristic Loading Component
   const FuturisticLoader = () => (
     <div className="w-full min-h-screen font-sans relative overflow-hidden">
-      {/* Animated background with particles */}
-      <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black">
+      {/* Minimalistic gradient background */}
+      <div className="absolute inset-0 ">
+        {/* Subtle animated particles */}
         {particles.map((particle) => (
           <motion.div
             key={particle.id}
-            className="absolute w-1 h-1 bg-yellow-400/30 rounded-full"
+            className="absolute w-0.5 h-0.5 bg-white/20 rounded-full"
             style={{
               left: `${particle.x}%`,
               top: `${particle.y}%`,
             }}
             animate={{
               scale: [0, 1, 0],
-              opacity: [0, 1, 0],
+              opacity: [0, 0.6, 0],
             }}
             transition={{
-              duration: 3,
+              duration: 4,
               delay: particle.delay,
               repeat: Infinity,
               ease: "easeInOut"
@@ -407,14 +408,14 @@ const MarketPlace = () => {
           />
         ))}
         
-        {/* Holographic grid pattern */}
-        <div className="absolute inset-0 opacity-10">
+        {/* Subtle grid pattern */}
+        <div className="absolute inset-0 opacity-5">
           <div className="absolute inset-0" style={{
             backgroundImage: `
-              linear-gradient(rgba(255, 255, 0, 0.1) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255, 255, 0, 0.1) 1px, transparent 1px)
+              linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px)
             `,
-            backgroundSize: '50px 50px'
+            backgroundSize: '60px 60px'
           }}></div>
         </div>
       </div>
@@ -423,51 +424,166 @@ const MarketPlace = () => {
         <Container>
           <div className="w-full my-8">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
+              transition={{ duration: 1, ease: "easeOut" }}
+              className="text-center"
             >
-              <TextHeading title="Loading Auctions..." className="text-h1" />
-              <div className="mt-4 text-center">
+              {/* Minimalistic loading animation */}
+              <div className="flex flex-col items-center justify-center min-h-[60vh]">
+                {/* Main loading orb */}
                 <motion.div
-                  className="inline-block"
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                  className="relative mb-8"
+                  animate={{ 
+                    scale: [1, 1.05, 1],
+                    opacity: [0.8, 1, 0.8]
+                  }}
+                  transition={{ 
+                    duration: 2, 
+                    repeat: Infinity, 
+                    ease: "easeInOut" 
+                  }}
                 >
-                  <div className="w-16 h-16 border-4 border-yellow-500/30 border-t-yellow-500 rounded-full"></div>
+                  {/* Outer glow ring */}
+                  <motion.div
+                    className="absolute inset-0 w-24 h-24 border border-white/20 rounded-full"
+                  animate={{ rotate: 360 }}
+                    transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+                  />
+                  
+                  {/* Inner pulsing circle */}
+                  <motion.div
+                    className="w-20 h-20 bg-gradient-to-br from-white/10 to-white/5 rounded-full backdrop-blur-sm border border-white/30"
+                    animate={{ 
+                      scale: [1, 1.1, 1],
+                      boxShadow: [
+                        "0 0 20px rgba(255, 255, 255, 0.1)",
+                        "0 0 40px rgba(255, 255, 255, 0.2)",
+                        "0 0 20px rgba(255, 255, 255, 0.1)"
+                      ]
+                    }}
+                    transition={{ 
+                      duration: 2, 
+                      repeat: Infinity, 
+                      ease: "easeInOut" 
+                    }}
+                  />
+                  
+                  {/* Center dot */}
+                  <motion.div
+                    className="absolute top-1/2 left-1/2 w-2 h-2 bg-white rounded-full transform -translate-x-1/2 -translate-y-1/2"
+                    animate={{ 
+                      scale: [1, 1.5, 1],
+                      opacity: [0.6, 1, 0.6]
+                    }}
+                    transition={{ 
+                      duration: 1.5, 
+                      repeat: Infinity, 
+                      ease: "easeInOut" 
+                    }}
+                  />
                 </motion.div>
-                <p className="mt-4 text-yellow-400/80 text-lg font-medium">
-                  Syncing with blockchain...
-                </p>
+
+                {/* Loading text with typewriter effect */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.5, duration: 0.8 }}
+                >
+                  <h2 className="text-2xl md:text-3xl font-light text-white/90 mb-2">
+                    Syncing with blockchain
+                  </h2>
+                  <motion.p
+                    className="text-white/60 text-sm md:text-base font-light"
+                    animate={{ opacity: [0.6, 1, 0.6] }}
+                    transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                  >
+                    Loading active auctions...
+                  </motion.p>
+                </motion.div>
+
+                {/* Progress indicator */}
+                <motion.div
+                  className="mt-8 w-64 h-0.5 bg-white/10 rounded-full overflow-hidden"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 1, duration: 0.5 }}
+                >
+                  <motion.div
+                    className="h-full bg-gradient-to-r from-white/20 to-white/60 rounded-full"
+                    animate={{ x: ["-100%", "100%"] }}
+                    transition={{ 
+                      duration: 2, 
+                      repeat: Infinity, 
+                      ease: "easeInOut" 
+                    }}
+                  />
+                </motion.div>
               </div>
             </motion.div>
             
-            <div className="mt-8">
-              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 scrollbar-hide">
+            {/* Minimalistic skeleton cards */}
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.8, duration: 0.8 }}
+              className="mt-16"
+            >
+              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 scrollbar-hide">
                 {[...Array(8)].map((_, i) => (
                   <motion.div
                     key={i}
                     className="flex-shrink-0 w-[360px] sm:w-full"
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: i * 0.1 }}
+                    transition={{ duration: 0.6, delay: 1 + i * 0.1 }}
                   >
                     <div className="relative group">
-                      <div className="py-8 md:py-12 px-4 md:px-6 border border-yellow-500/20 bg-gradient-to-br from-black/80 via-gray-900/60 to-black/80 backdrop-blur-xl rounded-2xl md:rounded-3xl overflow-hidden">
-                        {/* Holographic shimmer effect */}
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-yellow-500/10 to-transparent transform -skew-x-12 animate-pulse"></div>
+                      <div className="py-8 md:py-12 px-6 md:px-8 border border-white/10 bg-gradient-to-br from-white/5 to-white/2 backdrop-blur-xl rounded-2xl md:rounded-3xl overflow-hidden">
+                        {/* Subtle shimmer effect */}
+                        <motion.div
+                          className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent transform -skew-x-12"
+                          animate={{ x: ["-100%", "100%"] }}
+                          transition={{ 
+                            duration: 2, 
+                            repeat: Infinity, 
+                            ease: "easeInOut",
+                            delay: i * 0.2
+                          }}
+                        />
                         
-                        <div className="relative z-10">
-                          <div className="h-4 bg-yellow-500/20 rounded w-3/4 mb-4 animate-pulse"></div>
-                          <div className="h-4 bg-yellow-500/20 rounded w-1/2 mb-4 animate-pulse"></div>
-                          <div className="h-4 bg-yellow-500/20 rounded w-2/3 animate-pulse"></div>
+                        <div className="relative z-10 space-y-4">
+                          {/* Profile section */}
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-white/10 rounded-full animate-pulse"></div>
+                            <div className="space-y-2 flex-1">
+                              <div className="h-3 bg-white/10 rounded w-2/3 animate-pulse"></div>
+                              <div className="h-2 bg-white/5 rounded w-1/2 animate-pulse"></div>
+                            </div>
+                          </div>
+                          
+                          {/* Event details */}
+                          <div className="space-y-3">
+                            <div className="h-4 bg-white/10 rounded w-3/4 animate-pulse"></div>
+                            <div className="h-3 bg-white/5 rounded w-1/2 animate-pulse"></div>
+                            <div className="h-3 bg-white/5 rounded w-2/3 animate-pulse"></div>
+                          </div>
+                          
+                          {/* Price section */}
+                          <div className="flex justify-between items-center pt-4 border-t border-white/10">
+                            <div className="space-y-2">
+                              <div className="h-3 bg-white/10 rounded w-16 animate-pulse"></div>
+                              <div className="h-2 bg-white/5 rounded w-12 animate-pulse"></div>
+                            </div>
+                            <div className="h-8 bg-white/10 rounded-lg w-20 animate-pulse"></div>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </motion.div>
                 ))}
               </div>
-            </div>
+            </motion.div>
           </div>
         </Container>
       </main>
@@ -479,8 +595,170 @@ const MarketPlace = () => {
     return <FuturisticLoader />;
   }
 
+  // Check if it's a "no auctions" error
+  const isNoAuctionsError = error?.includes('No active auctions found');
+
   // Futuristic Error Component
-  const FuturisticError = () => (
+  const FuturisticError = () => {
+    if (isNoAuctionsError) {
+      return <NoAuctionsError />;
+    }
+    
+    return <ConnectionError />;
+  };
+
+  // No Auctions Error Component - Smooth, cool, minimalistic, futuristic
+  const NoAuctionsError = () => (
+    <div className="w-full min-h-screen font-sans relative overflow-hidden">
+      
+
+      <main className="relative z-10">
+        <Container>
+          <div className="flex items-center justify-center min-h-screen py-12">
+            <motion.div
+              initial={{ opacity: 0, y: 40, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.8, ease: "easeOut" }}
+              className="text-center max-w-2xl mx-auto"
+            >
+              {/* Main empty state icon */}
+              <motion.div
+                className="relative mb-20"
+                animate={{ 
+                  scale: [1, 1.02, 1],
+                  opacity: [0.9, 1, 0.9]
+                }}
+                transition={{ 
+                  duration: 3, 
+                  repeat: Infinity, 
+                  ease: "easeInOut" 
+                }}
+              >
+                {/* Outer glow rings */}
+                <motion.div
+                  className="absolute inset-0 w-32 h-32 border border-white/10 rounded-full mx-auto"
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+                />
+                <motion.div
+                  className="absolute inset-0 w-24 h-24 border border-white/20 rounded-full mx-auto"
+                  animate={{ rotate: -360 }}
+                  transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
+                />
+                
+                {/* Central empty state icon */}
+                <motion.div
+                  className="w-20 h-20 bg-gradient-to-br from-white/5 to-white/2 rounded-full backdrop-blur-sm border border-white/20 mx-auto flex items-center justify-center"
+                  animate={{ 
+                    boxShadow: [
+                      "0 0 20px rgba(255, 255, 255, 0.05)",
+                      "0 0 40px rgba(255, 255, 255, 0.1)",
+                      "0 0 20px rgba(255, 255, 255, 0.05)"
+                    ]
+                  }}
+                  transition={{ 
+                    duration: 4, 
+                    repeat: Infinity, 
+                    ease: "easeInOut" 
+                  }}
+                >
+                  <motion.div
+                    animate={{ 
+                      scale: [1, 1.1, 1],
+                      opacity: [0.6, 1, 0.6]
+                    }}
+                    transition={{ 
+                      duration: 2, 
+                      repeat: Infinity, 
+                      ease: "easeInOut" 
+                    }}
+                  >
+                    <svg className="w-8 h-8 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                  </motion.div>
+                </motion.div>
+              </motion.div>
+
+              {/* Main content */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.3, duration: 0.8 }}
+              >
+                <h1 className="text-3xl md:text-4xl font-light text-white/90 m-4">
+                  No Active Auctions
+                </h1>
+                <motion.p
+                  className="text-white/60 text-lg md:text-xl font-light mb-8 max-w-lg mx-auto leading-relaxed"
+                  animate={{ opacity: [0.6, 1, 0.6] }}
+                  transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  The marketplace is empty. Be the first to create an auction and start the bidding!
+                </motion.p>
+              </motion.div>
+
+              {/* Action buttons */}
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.6, duration: 0.8 }}
+                className="flex flex-col sm:flex-row gap-4 justify-center items-center"
+              >
+                <motion.div
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Link 
+                    href="/create-event"
+                    className="group relative px-8 py-4 bg-gradient-to-r from-white/10 to-white/5 backdrop-blur-xl border border-white/20 rounded-2xl text-white font-medium hover:from-white/20 hover:to-white/10 transition-all duration-300 overflow-hidden"
+                  >
+                    {/* Shimmer effect */}
+                   
+                    
+                      Create First Auction
+                    
+                  </Link>
+                </motion.div>
+
+                <motion.button
+                  onClick={fetchAllAuctions}
+                  className="group px-6 py-4 text-white/60 hover:text-white/90 font-medium transition-all duration-300 flex items-center gap-2"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </motion.div>
+                  Refresh
+                </motion.button>
+              </motion.div>
+
+              {/* Subtle hint */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 1, duration: 0.8 }}
+                className="mt-12 text-center"
+              >
+                <p className="text-white/30 text-sm font-light">
+                  Connect your wallet to create and manage auctions
+                </p>
+              </motion.div>
+            </motion.div>
+          </div>
+        </Container>
+      </main>
+    </div>
+  );
+
+  // Connection Error Component (for other errors)
+  const ConnectionError = () => (
     <div className="w-full min-h-screen font-sans relative overflow-hidden">
       {/* Animated error background */}
       <div className="absolute inset-0 bg-gradient-to-br from-red-900/20 via-black to-red-900/20">
@@ -568,7 +846,6 @@ const MarketPlace = () => {
                     const cardData = formatAuctionForCard(auction);
                     return (
                       <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={auction.id}>
-                        <Link href={`/event/${auction.id}?auctionId=${auction.id}`}>
                           <TrendingCard
                             profileImage={cardData.profileImage}
                             name={cardData.name}
@@ -585,8 +862,8 @@ const MarketPlace = () => {
                             verified={cardData.verified}
                             endTime={cardData.endTime}
                             startTime={cardData.startTime}
+                            auctionId={auction.id}
                           />
-                        </Link>
                       </div>
                     );
                   })
@@ -616,63 +893,7 @@ const MarketPlace = () => {
             </div>
           </div>
 
-          <div className="w-full my-8">
-            <TextHeading title="More Active Auctions" className="text-h1" />
-
-            <div className="mt-6">
-              <div className="flex overflow-x-auto pb-4 sm:pb-0 sm:grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4 gap-8 sm:gap-10 md:gap-12 lg:gap-14 xl:gap-16 scrollbar-hide">
-                {remainingAuctions.length > 0 ? (
-                  remainingAuctions.map((auction: AuctionData) => {
-                    const cardData = formatAuctionForCard(auction);
-                    return (
-                      <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={auction.id}>
-                        <Link href={`/event/${auction.id}?auctionId=${auction.id}`}>
-                          <TrendingCard
-                            profileImage={cardData.profileImage}
-                            name={cardData.name}
-                            username={cardData.username}
-                            eventTitle={cardData.eventTitle}
-                            eventDate={cardData.eventDate}
-                            eventTime={cardData.eventTime}
-                            floorPrice={cardData.floorPrice}
-                            currentBid={cardData.currentBid}
-                            timeRemaining={cardData.timeRemaining}
-                            bidCount={cardData.bidCount}
-                            status={cardData.status}
-                            category={cardData.category}
-                            verified={cardData.verified}
-                            endTime={cardData.endTime}
-                            startTime={cardData.startTime}
-                          />
-                        </Link>
-                      </div>
-                    );
-                  })
-                ) : (
-                  // Show placeholder when no additional active auctions
-                  [...Array(8)].map((_, i) => (
-                    <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={i}>
-                      <TrendingCard
-                        profileImage="/assets/home-page/person.png"
-                        name="No additional active auctions"
-                        username="create_more"
-                        eventTitle="Create more auctions to see them here"
-                        eventDate={new Date().toLocaleDateString()}
-                        eventTime="00:00 - 01:00"
-                        floorPrice="0 AVAX"
-                        currentBid="0 AVAX"
-                        timeRemaining="--"
-                        bidCount={0}
-                        status="active"
-                        category="Meeting"
-                        verified={false}
-                      />
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
+        
 
           
         </Container>

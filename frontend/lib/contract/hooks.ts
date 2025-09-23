@@ -18,7 +18,7 @@ export function useContractService() {
   const [service, setService] = useState<MeetingAuctionService | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { address, signer, provider } = usePara();
+  const { address, signer, provider, paraClient, walletId } = usePara();
 
   const initializeService = useCallback(async () => {
     try {
@@ -26,12 +26,12 @@ export function useContractService() {
         throw new Error('Para wallet not connected');
       }
 
-      // Create mock account data from Para provider
+      // Create account data from Para provider with real wallet ID
       const accountData = {
         isConnected: true,
         embedded: {
           wallets: [{
-            id: 'mock-wallet-id',
+            id: walletId || 'fallback-wallet-id',
             address: address,
             type: 'EVM'
           }]
@@ -41,7 +41,7 @@ export function useContractService() {
       const contractService = new MeetingAuctionService();
       await contractService.initialize({
         accountData,
-        paraClient: signer as any, // Type assertion to bypass ParaClient interface
+        paraClient: paraClient, // Use raw Para client instead of signer
         signTransactionHook: null
       });
 
@@ -53,7 +53,7 @@ export function useContractService() {
       setError(errorMessage);
       setIsInitialized(false);
     }
-  }, [address, signer]);
+  }, [address, signer, paraClient, walletId]);
 
   useEffect(() => {
     if (address && signer && !isInitialized) {

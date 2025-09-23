@@ -2,7 +2,9 @@ import Image from "next/image";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
+import { HiOutlineSlash } from "react-icons/hi2";
 import { FaXTwitter } from "react-icons/fa6";
+import Link from "next/link";
 
 interface TrendingCardProps {
   profileImage: string;
@@ -26,6 +28,8 @@ interface TrendingCardProps {
   // Time calculation props
   endTime?: number; // Unix timestamp in milliseconds
   startTime?: number; // Unix timestamp in milliseconds
+  // Navigation prop
+  auctionId?: number;
 }
 
 const TrendingCard = ({
@@ -48,6 +52,7 @@ const TrendingCard = ({
   bidderCount = 0,
   endTime,
   startTime,
+  auctionId,
 }: TrendingCardProps) => {
   const [imageError, setImageError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -177,172 +182,249 @@ const TrendingCard = ({
     }
   };
 
-  return (
+  const CardContent = () => (
     <motion.div
       className="relative group cursor-pointer"
-      whileHover={{ y: -8, scale: 1.02 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
+      whileHover={{ y: -7, scale: 1.01 }}
+      transition={{ duration: 0.5, ease: "easeOut" }}
     >
-      {/* Clean Card Container */}
+      {/* Futuristic Card Container */}
       <div className={`
         relative overflow-hidden rounded-[35px]
         bg-[#222222]
-        border border-gray-700/50
-        shadow-lg shadow-black
+        backdrop-blur-xl
+        border border-white/10
+        shadow-2xl shadow-black/50
+        before:absolute before:inset-0 before:rounded-[35px] 
+        
+        before:opacity-0 before:group-hover:opacity-100 before:transition-opacity before:duration-500
       `}>
         
-        {/* Profile Image Section */}
+        {/* Enhanced Profile Image Section */}
         <div className="relative w-full aspect-square p-2">
-          <div className="w-full h-full rounded-[30px] overflow-hidden border-2 border-gray-700/30 shadow-lg shadow-black/40 ">
+          <div className="relative w-full h-full rounded-[30px] overflow-hidden border border-gray-700/20 shadow-2xl shadow-black/60 group-hover:shadow-white/10 transition-all duration-500">
+            {/* Gradient overlay for depth */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/60 z-10  " />
+            
           <Image
               width={400}
               height={400}
             src={imageSrc}
             alt={`${name}'s profile`}
-            className="w-full h-full object-cover"
+              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
             onError={() => setImageError(true)}
                 unoptimized={imageSrc.startsWith('/assets/')}
           />
+            
+            {/* Subtle inner glow effect */}
+            <div className="absolute inset-0 rounded-[30px] shadow-inner shadow-white/5" />
         </div>
 
-          {/* Status Badge */}
-          <div className="absolute top-4 right-4 z-10">
-            <div className={`px-3 py-1.5 rounded-full text-xs font-bold ${statusConfig.badge}`}>
-              {getDynamicStatus() === 'hot' ? '🔥 HOT' : 
-               getDynamicStatus() === 'ending-soon' ? '⏰ ENDING' :
-               getDynamicStatus() === 'ended' ? '⏹️ ENDED' :
-               getDynamicStatus() === 'new' ? '✨ NEW' : '● LIVE'}
+          {/* Enhanced Status Badge */}
+          <div className="absolute top-4 right-4 z-20">
+            <motion.div 
+              className={`px-3 py-1 rounded-full text-xs font-semibold  bg-white/10 border border-white/10 shadow-lg ${statusConfig.badge}`}
+              whileHover={{ scale: 1.05 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div className="flex items-center gap-1.5">
+                {getDynamicStatus() === 'hot' ? (
+                  <>
+                    <motion.span animate={{ rotate: [0, 10, -10, 0] }} transition={{ duration: 1, repeat: Infinity }}>
+                      🔥
+                    </motion.span>
+                    <span>HOT</span>
+                  </>
+                ) : getDynamicStatus() === 'ending-soon' ? (
+                  <>
+                    <motion.span animate={{ scale: [1, 1.1, 1] }} transition={{ duration: 1, repeat: Infinity }}>
+                      ⏰
+                    </motion.span>
+                    <span>ENDING</span>
+                  </>
+                ) : getDynamicStatus() === 'ended' ? (
+                  <>
+                    <span>⏹️</span>
+                    <span>ENDED</span>
+                  </>
+                ) : getDynamicStatus() === 'new' ? (
+                  <>
+                    <motion.span animate={{ rotate: [0, 360] }} transition={{ duration: 2, repeat: Infinity, ease: "linear" }}>
+                      ✨
+                    </motion.span>
+                    <span>NEW</span>
+                  </>
+                ) : (
+                  <>
+                    <motion.span animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 1.5, repeat: Infinity }}>
+                      ●
+                    </motion.span>
+                    <span>LIVE</span>
+                  </>
+                )}
             </div>
+            </motion.div>
           </div>
 
           
         </div>
 
-        {/* Content Section */}
-        <div className="p-6 space-y-4">
-          {/* Name and Verification */}
-          <div className="flex items-center gap-2">
-            <h3 className="text-white text-xl font-bold">{name}</h3>
+        {/* Enhanced Content Section */}
+        <div className="p-6 space-y-5">
+          {/* Enhanced Name and Verification */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1">
+              <h3 className="text-white text-xl font-bold group-hover:text-white/90 transition-colors duration-300">
+                {name}
+              </h3>
+              
+                <motion.div 
+                >
+                  <RiVerifiedBadgeFill color="#2BA4F3" className="w-5 h-5 drop-shadow-lg" />
+                </motion.div>
             
-              <div className="">
-                <RiVerifiedBadgeFill color="skyblue" />
               </div>
-            {/* Twitter/X Icon */}
-          <div className="flex items-center gap-2">
-            <a 
-              href={`https://x.com/${username}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors duration-200"
-              onClick={(e) => e.stopPropagation()}
+            
+            {/* Enhanced Twitter/X Icon */}
+            <motion.button 
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                window.open(`https://x.com/${username}`, '_blank', 'noopener,noreferrer');
+              }}
+              className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-all duration-300 cursor-pointer p-2 rounded-full hover:bg-white/10"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
             >
               <FaXTwitter className="w-4 h-4" />
-             
-            </a>
-          </div>
-
-            
+            </motion.button>
       </div>
 
           
 
-          {/* Event Title */}
-          <h2 className="text-white text-lg font-semibold leading-tight">
+          {/* Enhanced Event Title */}
+          <motion.h2 
+            className="text-white text-lg font-semibold leading-tight group-hover:text-white/90 transition-colors duration-300"
+            whileHover={{ scale: 1.02 }}
+            transition={{ duration: 0.2 }}
+          >
         {eventTitle}
-      </h2>
+          </motion.h2>
 
-          {/* Event Details */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-gray-300">
+          {/* Enhanced Event Details - Compact Format */}
+          <motion.div 
+            className="flex items-center gap-3 text-gray-300 group-hover:text-white/80 transition-colors duration-300"
+            whileHover={{ x: 2 }}
+            transition={{ duration: 0.2 }}
+          >
+            <div className="p-1.5 rounded-lg bg-white/5 group-hover:bg-white/10 transition-colors duration-300">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span className="text-sm">{eventDate}</span>
             </div>
-            <div className="flex items-center gap-2 text-gray-300">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span className="text-sm">{eventTime}</span>
-            </div>
-      </div>
+            <span className="text-sm font-medium">
+              {(() => {
+                try {
+                  const date = new Date(eventDate);
+                  const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+                  const day = date.getDate();
+                  const month = date.toLocaleDateString('en-US', { month: 'short' });
+                  const time = eventTime;
+                  return `${dayName}, ${day} ${month} at ${time}`;
+                } catch (error) {
+                  return `${eventDate} at ${eventTime}`;
+                }
+              })()}
+            </span>
+          </motion.div>
 
-          {/* Pricing Section */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-gray-800/50 rounded-xl p-3">
-              <p className="text-xs text-gray-400 font-medium mb-1">Floor Price</p>
-              <p className="text-white text-sm font-bold">{floorPrice}</p>
+          {/* Price and Time - Horizontal Line */}
+          <div className="flex items-center justify-between py-3 border-t border-gray-700/30">
+            <div className="flex flex-col">
+              <div className="text-white text-lg font-bold group-hover:text-white/90 transition-colors duration-300">
+                {(() => {
+                  // Show current bid if there are actual bids, otherwise show floor price
+                  if (currentBid && currentBid !== "0.000 AVAX" && currentBid !== "No bids yet") {
+                    return currentBid;
+                  } else {
+                    return floorPrice;
+                  }
+                })()}
             </div>
-            <div className="bg-gray-800/50 rounded-xl p-3">
-              <p className="text-xs text-gray-400 font-medium mb-1">Current Bid</p>
-              <p className="text-white text-sm font-bold">{currentBid}</p>
-              {bidCount > 0 && (
-                <p className="text-xs text-gray-400 mt-1">{bidCount} bid{bidCount !== 1 ? 's' : ''}</p>
-              )}
+              <div className="text-gray-400 text-xs mt-1">
+                {/* Convert AVAX to USD (approximate rate) */}
+                {(() => {
+                  const avaxAmount = parseFloat(floorPrice.replace(' AVAX', ''));
+                  const usdValue = (avaxAmount * 25).toFixed(2); // Approximate $25 per AVAX
+                  return `$${usdValue} USD`;
+                })()}
           </div>
         </div>
 
-          {/* Time Remaining */}
-          <div className="flex items-center justify-between bg-gray-800/50 rounded-xl p-3">
-            <div className="flex items-center gap-2">
-              <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span className="text-sm text-gray-300">Time Remaining</span>
+            {/* Forward Slash Separator */}
+            <div className="flex items-center justify-center w-10 h-10 ">
+            <HiOutlineSlash className=" text-gray-800 w-10 h-10 mx-2 " />
             </div>
-            <span className={`text-sm font-bold ${statusConfig.text} px-2 py-1 rounded-lg ${statusConfig.accent}`}>
+            
+            <div className="flex flex-col items-end">
+              <div className={`text-lg font-bold ${statusConfig.text} group-hover:text-white/90 transition-colors duration-300`}>
               {timeLeft}
-            </span>
-          </div>
-          
-          {/* Metrics and Bid Button */}
-          <div className="flex items-center justify-between">
-            {/* Metrics Section */}
-            <div className="flex items-center gap-4">
-              {/* Bidders Count */}
-              <div className="flex items-center gap-1">
-                <div className="w-4 h-4 text-gray-400">
-                  <svg fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-                  </svg>
-                </div>
-                <span className="text-gray-300 text-sm font-medium">{bidderCount}</span>
               </div>
-
-              {/* Posts/Items Count */}
-              <div className="flex items-center gap-1">
-                <div className="w-4 h-4 text-gray-400">
-                  <svg fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <span className="text-gray-300 text-sm font-medium">{posts}</span>
+              <div className="text-gray-400 text-xs mt-1">
+                Time Left
               </div>
             </div>
+          </div>
 
-            {/* Bid Now Button */}
+          
+          {/* Bid Button */}
+          {/* <div className="flex items-center justify-between">
+
             <motion.button
               onClick={handleBid}
               disabled={isEnded}
               className={`
-                flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-sm
-                transition-all duration-200
-                ${isEnded ? 'bg-gray-500 text-gray-300 cursor-not-allowed' : statusConfig.button}
-              `}
-              whileHover={!isEnded ? { scale: 1.05 } : {}}
+                 flex items-center gap-2 px-6 py-3 rounded-[30px] font-medium text-sm
+                 transition-all duration-300 backdrop-blur-sm border
+                 ${isEnded 
+                   ? 'bg-gray-500/50 text-gray-300 cursor-not-allowed border-gray-600/50' 
+                   : `${statusConfig.button} border-white/20 hover:border-white/30 shadow-lg hover:shadow-xl`
+                 }
+               `}
+               whileHover={!isEnded ? { scale: 1.05, y: -2 } : {}}
               whileTap={!isEnded ? { scale: 0.95 } : {}}
+               transition={{ duration: 0.2 }}
+             >
+               <motion.div
+                 animate={!isEnded ? { rotate: [0, 10, -10, 0] } : {}}
+                 transition={{ duration: 1, repeat: Infinity }}
             >
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
               </svg>
+               </motion.div>
+               <span className="font-semibold">
               {isEnded ? 'Auction Ended' : 'Bid Now'}
+               </span>
             </motion.button>
-          </div>
+          </div> */}
         </div>
 
       </div>
     </motion.div>
   );
+
+  // If auctionId is provided, wrap with Link for navigation
+  if (auctionId) {
+    return (
+      <Link href={`/event/${auctionId}?auctionId=${auctionId}`}>
+        <CardContent />
+      </Link>
+    );
+  }
+
+  // Otherwise, return the card content directly
+  return <CardContent />;
 };
 
 export default TrendingCard;

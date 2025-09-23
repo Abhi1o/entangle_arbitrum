@@ -60,9 +60,19 @@ export class TransactionService {
       // Create Para provider (same as working example)
       const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
       
-      // Create ParaEthersSigner (same as working example)
-      const ethersSigner = new ParaEthersSigner(this.paraClient as any, ethersProvider);
-      console.log('🔧 ParaEthersSigner created successfully');
+      // Get wallet ID from account data
+      const walletId = this.accountData.embedded?.wallets?.[0]?.id;
+      if (!walletId) {
+        throw ErrorFactory.create(
+          'PARA_WALLET',
+          'Wallet ID not found in account data',
+          { operation: 'signAndSendTransaction' }
+        );
+      }
+      
+      // Create ParaEthersSigner with wallet ID (same as working example)
+      const ethersSigner = new ParaEthersSigner(this.paraClient as any, ethersProvider, walletId);
+      console.log('🔧 ParaEthersSigner created successfully with wallet ID:', walletId);
       
       // Create ethers contract with ParaEthersSigner (SAME AS WORKING EXAMPLE)
       const ethersContract = new ethers.Contract(
@@ -161,7 +171,18 @@ export class TransactionService {
   createContractInstance(abi: any[]) {
     const config = getNetworkConfig(this.network);
     const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
-    const ethersSigner = new ParaEthersSigner(this.paraClient as any, ethersProvider);
+    
+    // Get wallet ID from account data
+    const walletId = this.accountData.embedded?.wallets?.[0]?.id;
+    if (!walletId) {
+      throw ErrorFactory.create(
+        'PARA_WALLET',
+        'Wallet ID not found in account data',
+        { operation: 'createContractInstance' }
+      );
+    }
+    
+    const ethersSigner = new ParaEthersSigner(this.paraClient as any, ethersProvider, walletId);
     
     return new ethers.Contract(
       config.contractAddress,

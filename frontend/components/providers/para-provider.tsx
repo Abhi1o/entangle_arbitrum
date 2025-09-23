@@ -33,6 +33,7 @@ interface ParaContextType {
   closeModal: () => void;
   signer: ParaEthersSigner | null;
   provider: ethers.JsonRpcProvider | null;
+  paraClient: any; // Raw Para client for TransactionService
 }
 
 const ParaContext = createContext<ParaContextType | undefined>(undefined);
@@ -222,6 +223,7 @@ function ParaContextProvider({ children }: { children: React.ReactNode }) {
         closeModal,
         signer,
         provider,
+        paraClient: para, // Expose raw Para client
       }}>
       {children}
     </ParaContext.Provider>

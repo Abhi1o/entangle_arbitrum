@@ -663,7 +663,7 @@ export default function EventPostingModal({
 
 		// Stage 1: Validation (10%)
 		updateProgress("Validation", 10, "Checking auction limits and wallet status...");
-		
+
 		// Validate Twitter ID auction limit before proceeding
 		try {
 			toast.info('Validating auction limits...');
@@ -686,7 +686,7 @@ export default function EventPostingModal({
 
 		// Stage 2: Data Preparation (25%)
 		updateProgress("Data Preparation", 25, "Calculating auction parameters and preparing metadata...");
-		
+
 		// Calculate auction duration in blocks (assuming 2 second block time)
 		const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 		const now = new Date();
@@ -779,7 +779,7 @@ export default function EventPostingModal({
 
 			// Stage 6: Backend Recording (90%)
 			updateProgress("Backend Recording", 90, "Recording auction in database...");
-			
+
 			// Record auction creation in backend database
 			try {
 				toast.info('Recording auction in backend...');
@@ -1275,14 +1275,14 @@ export default function EventPostingModal({
 										</svg>
 									</motion.div>
 								) : (
-									<Image
+								<Image
 										src="/assets/loading_hour.gif"
-										alt="Loading"
+									alt="Loading"
 										width={170}
-										height={80}
+									height={80}
 										className=" w-80px h-50px"
 										priority={true}
-									/>
+								/>
 								)}
 							</div>
 							<h2 className="text-xl md:text-2xl font-semibold text-white animate-pulse">
@@ -1365,20 +1365,20 @@ export default function EventPostingModal({
 									Something went wrong. You should probably redo your last actions.
 								</p>
 							)}
-						</div>
+							</div>
 
-						<div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 pt-4">
-							<FormButton
-								variant="outline"
-								onClick={handleRetry}
-								className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
-								Try Again
-							</FormButton>
-							<FormButton 
-								onClick={handleCloseModal} 
-								className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
-								Close
-							</FormButton>
+							<div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 pt-4">
+								<FormButton
+									variant="outline"
+									onClick={handleRetry}
+									className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
+									Try Again
+								</FormButton>
+								<FormButton 
+									onClick={handleCloseModal} 
+									className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
+									Close
+								</FormButton>
 						</div>
 					</div>
 				);
