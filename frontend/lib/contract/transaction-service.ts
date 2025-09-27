@@ -9,13 +9,13 @@ import { getNetworkConfig, type SupportedNetwork } from './config';
  * Transaction service for handling Para wallet transactions
  */
 export class TransactionService {
-  private paraClient: ParaClient;
-  private accountData: ParaAccount;
+  private paraClient: ParaClient | null;
+  private accountData: ParaAccount | null;
   private network: SupportedNetwork;
 
   constructor(
-    paraClient: ParaClient,
-    accountData: ParaAccount,
+    paraClient: ParaClient | null,
+    accountData: ParaAccount | null,
     network: SupportedNetwork
   ) {
     this.paraClient = paraClient;
@@ -44,6 +44,14 @@ export class TransactionService {
    * Sign and send transaction using Para wallet
    */
   async signAndSendTransaction(transaction: TransactionRequest): Promise<TransactionReceipt> {
+    if (!this.paraClient || !this.accountData) {
+      throw ErrorFactory.create(
+        'PARA_WALLET',
+        'Para client or account data not available',
+        { operation: 'signAndSendTransaction' }
+      );
+    }
+
     if (!this.isWalletConnected()) {
       throw ErrorFactory.create(
         'PARA_WALLET',
@@ -61,7 +69,7 @@ export class TransactionService {
       const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
       
       // Get wallet ID from account data
-      const walletId = this.accountData.embedded?.wallets?.[0]?.id;
+      const walletId = this.accountData?.embedded?.wallets?.[0]?.id;
       if (!walletId) {
         throw ErrorFactory.create(
           'PARA_WALLET',
@@ -173,7 +181,7 @@ export class TransactionService {
     const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
     
     // Get wallet ID from account data
-    const walletId = this.accountData.embedded?.wallets?.[0]?.id;
+    const walletId = this.accountData?.embedded?.wallets?.[0]?.id;
     if (!walletId) {
       throw ErrorFactory.create(
         'PARA_WALLET',

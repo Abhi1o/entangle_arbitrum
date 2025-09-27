@@ -22,14 +22,15 @@ import EventHorizontalCard from "@/components/cards/event-horizontal-card";
 import DivTable from "@/components/shared/div-table";
 import TextHeading from "@/components/shared/TextHeading";
 import ShareModal from "@/components/shared/share-modal";
+import CancelAuctionModal from "@/components/ui/cancel-auction-modal";
 
 // Transaction history interface
 interface BidTransaction {
   bidder: string;
   amount: bigint;
   timestamp: bigint;
-  blockNumber: bigint;
-  isOutbid: boolean;
+  blockNumber?: bigint;
+  isOutbid?: boolean;
 }
 
 interface TransactionTableData {
@@ -374,17 +375,24 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
   );
 };
 
-// Cancel Event Modal Component
+// Cancel Event Modal Component - using the new CancelAuctionModal
 interface CancelEventModalProps {
   isOpen: boolean;
   onClose: () => void;
   auctionId: number;
   contractService: MeetingAuctionService | null;
   onCancelSuccess: () => void;
+  auctionData?: {
+    id: string;
+    title: string;
+    currentBid: string;
+    bidCount: number;
+    timeLeft: string;
+  };
 }
 
-const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCancelSuccess }: CancelEventModalProps) => {
-  const [status, setStatus] = useState<CancelStatus>("confirm");
+const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCancelSuccess, auctionData }: CancelEventModalProps) => {
+  const [isLoading, setIsLoading] = useState(false);
   const account = useAccount();
 
   // Handle cancel confirmation
@@ -394,12 +402,12 @@ const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCance
       return;
     }
 
-    setStatus("loading");
+    setIsLoading(true);
 
     try {
       const tx = await contractService.cancelAuction(BigInt(auctionId));
       
-      setStatus("success");
+      toast.success('Auction cancelled successfully!');
       onCancelSuccess();
       
       // Close modal after success
@@ -419,7 +427,6 @@ const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCance
         name: error.name,
         cause: error.cause
       });
-      setStatus("error");
       
       if (error.message.includes('Para Wallet Transaction Methods Not Available') || error.message.includes('All attempted transaction methods have failed')) {
         toast.error('🚧 Para Wallet Transaction API Not Available\n\nPara SDK 2.0.0-alpha.50 doesn\'t support transaction signing yet.\n\n✅ Authentication works perfectly!\n⏳ Transactions coming in future SDK update.\n\n📧 Contact Para support for timeline.');
@@ -438,132 +445,19 @@ const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCance
       } else {
         toast.error(error.message || 'Failed to cancel auction');
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  // Handle retry
-  const handleRetry = () => {
-    setStatus("confirm");
-  };
-
-  // Reset status when modal closes
-  const handleClose = () => {
-    // Wait a bit before resetting status to avoid visual glitches
-    setTimeout(() => {
-      setStatus("confirm");
-    }, 300);
-    onClose();
-  };
-
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50">
-      
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black bg-opacity-70" onClick={status === "confirm" ? handleClose : undefined} />
-
-      {/* Modal Content */}
-      <div className="relative z-10 bg-[var(--srf-l2,hsla(0,0%,11%,0.9))] border-light max-w-md mx-auto rounded-[24px] p-8 space-y-6">
-        {/* cross close */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          className="text-gray-400 hover:text-white absolute top-4 right-4 hover:bg-transparent"
-        >
-          <X className="h-5 w-5" />
-        </Button>
-        <div className="flex flex-col items-center text-center space-y-6 font-sans">
-          {/* Icon/Status */}
-          {status === "loading" ? (
-            <Image
-              src="/assets/loading_hour.gif"
-              alt="Loading"
-              width={100}
-              height={100}
-              className="animate-pulse"
-            />
-          ) : status === "success" ? (
-            <div className="h-24 w-24 bg-green-500 rounded-full flex items-center justify-center">
-              <Check className="h-12 w-12 text-white" />
-            </div>
-          ) : status === "error" ? (
-            <div className="h-24 w-24 bg-red-500 rounded-full flex items-center justify-center">
-              <X className="h-12 w-12 text-white" />
-            </div>
-          ) : status === "confirm" ? (
-            <div className="h-24 w-24 bg-yellow-500 rounded-full flex items-center justify-center">
-              <Trash className="h-12 w-12 text-white" />
-            </div>
-          ) : null}
-
-          {/* Title */}
-          <h2 className="text-2xl font-semibold text-white">
-            {status === "confirm"
-              ? "Cancel this event?"
-              : status === "loading"
-              ? "Cancelling event"
-              : status === "success"
-              ? "Event Cancelled!"
-              : "Oops!"}
-          </h2>
-
-          {/* Description */}
-          <p className="text-medium-emphasis text-center">
-            {status === "confirm"
-              ? "This will make this event unavailable"
-              : status === "loading"
-              ? "Please wait while we process your request."
-              : status === "success"
-              ? "Your event has been cancelled and is no longer available."
-              : "Something went wrong, please try again."}
-          </p>
-
-          {/* Action Buttons */}
-          {status === "confirm" && (
-            <div className="flex space-x-4 w-full">
-              <FormButton
-                variant="outline"
-                onClick={handleClose}
-                className="border border-action-primary text-action-primary"
-              >
-                <X className="h-4 w-4 mr-2" />
-                Don't Cancel
-              </FormButton>
-              <FormButton
-                onClick={handleConfirmCancel}
-                className="flex-1 bg-red-500 text-white"
-              >
-                <Check className="h-4 w-4 mr-2" />
-                Cancel
-              </FormButton>
-            </div>
-          )}
-
-          {/* Error state action buttons */}
-          {status === "error" && (
-            <div className="flex space-x-4 w-full">
-              <FormButton
-                variant="outline"
-                onClick={handleClose}
-                className="border border-action-primary text-action-primary"
-              >
-                <X className="h-4 w-4 mr-2" />
-                Close
-              </FormButton>
-              <FormButton
-                onClick={handleRetry}
-                className="flex-1 bg-action-primary text-black"
-              >
-                <Check className="h-4 w-4 mr-2" />
-                Try Again
-              </FormButton>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+    <CancelAuctionModal
+      isOpen={isOpen}
+      onClose={onClose}
+      onConfirm={handleConfirmCancel}
+      auctionData={auctionData}
+      isLoading={isLoading}
+    />
   );
 };
 
@@ -588,6 +482,13 @@ const HostEventDetails = () => {
   const [isBidModalOpen, setIsBidModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [auctionModalData, setAuctionModalData] = useState<{
+    id: string;
+    title: string;
+    currentBid: string;
+    bidCount: number;
+    timeLeft: string;
+  } | null>(null);
 
   const auctionId = searchParams.get("auctionId") || params.id;
   
@@ -682,7 +583,6 @@ const HostEventDetails = () => {
           auction.id > BigInt(0) &&
           auction.host !== "0x0000000000000000000000000000000000000000" &&
           auction.host !== "" &&
-          auction.startBlock > BigInt(0) &&
           auction.endBlock > BigInt(0) &&
           auction.reservePrice > BigInt(0) &&
           auction.duration > BigInt(0) &&
@@ -708,23 +608,23 @@ const HostEventDetails = () => {
 
         // Parse metadata from IPFS string
         let parsedMetadata = {
-          eventName: `Event #${auction.id}`,
-          sellerName: `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
-          dateOfEvent: new Date().toISOString().split('T')[0],
-          startTime: "00:00",
-          endTime: "01:00",
+          eventName: auction.eventName || `Event #${auction.id}`,
+          sellerName: auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
+          dateOfEvent: auction.eventDate ? new Date(Number(auction.eventDate) * 1000).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+          startTime: auction.eventStartTime ? new Date(Number(auction.eventStartTime) * 1000).toTimeString().slice(0, 5) : "00:00",
+          endTime: auction.eventEndTime ? new Date(Number(auction.eventEndTime) * 1000).toTimeString().slice(0, 5) : "01:00",
           floorPrice: "0",
-          meetingDuration: 60
+          meetingDuration: Number(auction.duration)
         };
 
         try {
-          if (auction.meetingMetadataIPFS && auction.meetingMetadataIPFS.startsWith('data:application/json;base64,')) {
-            const base64Data = auction.meetingMetadataIPFS.replace('data:application/json;base64,', '');
+          if (auction.metadataIPFS && auction.metadataIPFS.startsWith('data:application/json;base64,')) {
+            const base64Data = auction.metadataIPFS.replace('data:application/json;base64,', '');
             const jsonString = atob(base64Data);
             parsedMetadata = { ...parsedMetadata, ...JSON.parse(jsonString) };
-          } else if (auction.meetingMetadataIPFS && auction.meetingMetadataIPFS.length > 0) {
+          } else if (auction.metadataIPFS && auction.metadataIPFS.length > 0) {
             // Handle corrupted metadata
-            console.warn(`⚠️ Auction ${auction.id} has corrupted metadata: ${auction.meetingMetadataIPFS}`);
+            console.warn(`⚠️ Auction ${auction.id} has corrupted metadata: ${auction.metadataIPFS}`);
           }
         } catch (error) {
           console.warn(`⚠️ Error parsing auction ${auction.id} metadata:`, error);
@@ -759,14 +659,14 @@ const HostEventDetails = () => {
           id: Number(auction.id),
           host: auction.host,
           twitterId: auction.hostTwitterId || parsedMetadata.sellerName || `user_${auction.id}`,
-          startTime: Number(auction.startBlock), // Convert block to timestamp
-          endTime: Number(auction.endBlock), // Convert block to timestamp
+          startTime: Number(auction.eventStartTime || auction.eventDate || 0), // Use event start time
+          endTime: Number(auction.eventEndTime || auction.eventDate || 0), // Use event end time
           duration: Number(auction.duration),
           reservePrice: (Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(3),
           highestBid: auction.highestBid > BigInt(0) ? (Number(auction.highestBid) / Math.pow(10, 18)).toFixed(3) : (Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(3),
           highestBidder: auction.highestBidder,
           meetingDuration: parsedMetadata.meetingDuration || Number(auction.duration),
-          metadataIPFS: auction.meetingMetadataIPFS || "",
+          metadataIPFS: auction.metadataIPFS || "",
           isActive: !auction.ended && auction.endBlock > BigInt(0),
           isEnded: auction.ended,
           nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined,
@@ -779,7 +679,7 @@ const HostEventDetails = () => {
           profileImage: auction.profilePicture || "/assets/home-page/person.png",
           // Add endTime in milliseconds for real-time calculation
           endTimeMs: await calculateTimeRemaining(auction.endBlock),
-          startTimeMs: await calculateTimeRemaining(auction.startBlock)
+          startTimeMs: await calculateTimeRemaining(auction.endBlock) // Use endBlock for both since we don't have startBlock
         };
         
         setAuctionData(transformedAuction);
@@ -803,7 +703,7 @@ const HostEventDetails = () => {
       setTransactionHistory(bidHistory);
       
       // Format transaction data for table display
-      const formattedRows = bidHistory.map((tx: BidTransaction) => {
+      const formattedRows = bidHistory.map((tx: any) => {
         const date = new Date(Number(tx.timestamp) * 1000);
         const formattedDate = date.toLocaleDateString('en-US', { 
           day: 'numeric', 
@@ -859,7 +759,69 @@ const HostEventDetails = () => {
     setIsBidModalOpen(false);
   };
   
-  const handleOpenCancelModal = () => {
+  const handleOpenCancelModal = async () => {
+    if (!auctionData || !contractService) {
+      setIsCancelModalOpen(true);
+      return;
+    }
+
+    try {
+      // Get bid count from contract
+      const bidCount = await contractService.getAuctionBidCount(BigInt(auctionData.id));
+      
+      // Calculate time left
+      let timeLeftText = "Unknown";
+      if (auctionData.isEnded) {
+        timeLeftText = "Expired";
+      } else {
+        try {
+          const currentBlock = await contractService.getCurrentBlockNumber();
+          const endBlock = Number(auctionData.endTime); // This should be endBlock from contract
+          const blocksRemaining = endBlock - Number(currentBlock);
+          
+          if (blocksRemaining > 0) {
+            const timeLeftMs = blocksRemaining * 2000; // 2 seconds per block
+            const days = Math.floor(timeLeftMs / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((timeLeftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((timeLeftMs % (1000 * 60 * 60)) / (1000 * 60));
+            
+            if (days > 0) {
+              timeLeftText = `${days} day${days > 1 ? 's' : ''}`;
+            } else if (hours > 0) {
+              timeLeftText = `${hours} hour${hours > 1 ? 's' : ''}`;
+            } else if (minutes > 0) {
+              timeLeftText = `${minutes} minute${minutes > 1 ? 's' : ''}`;
+            } else {
+              timeLeftText = "Less than 1 minute";
+            }
+          } else {
+            timeLeftText = "Expired";
+          }
+        } catch (error) {
+          console.warn('Error calculating time left:', error);
+          timeLeftText = "Unknown";
+        }
+      }
+
+      setAuctionModalData({
+        id: auctionData.id.toString(),
+        title: auctionData.eventName || `Event #${auctionData.id}`,
+        currentBid: auctionData.highestBid,
+        bidCount: Number(bidCount),
+        timeLeft: timeLeftText
+      });
+    } catch (error) {
+      console.error('Error preparing auction modal data:', error);
+      // Set fallback data
+      setAuctionModalData({
+        id: auctionData.id.toString(),
+        title: auctionData.eventName || `Event #${auctionData.id}`,
+        currentBid: auctionData.highestBid,
+        bidCount: 0,
+        timeLeft: "Unknown"
+      });
+    }
+
     setIsCancelModalOpen(true);
   };
   
@@ -1329,6 +1291,7 @@ const HostEventDetails = () => {
         auctionId={auctionData.id}
         contractService={contractService}
         onCancelSuccess={handleCancelSuccess}
+        auctionData={auctionModalData || undefined}
       />
 
       {/* Share Modal */}
