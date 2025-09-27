@@ -190,4 +190,78 @@ export class TransactionService {
       ethersSigner
     );
   }
+
+  /**
+   * Get network configuration
+   */
+  getNetworkConfig() {
+    return getNetworkConfig(this.network);
+  }
+
+  /**
+   * 🔧 CRITICAL FIX: Check and end expired auctions
+   * This prevents Twitter ID count from getting stuck
+   */
+  async checkAndEndExpiredAuctions(auctionIds: number[]): Promise<TransactionReceipt | null> {
+    if (!this.isWalletConnected()) {
+      throw ErrorFactory.create(
+        'PARA_WALLET',
+        'Wallet not connected',
+        { operation: 'checkAndEndExpiredAuctions' }
+      );
+    }
+
+    try {
+      console.log(`🔍 Checking ${auctionIds.length} auctions for expiration...`);
+      
+      const networkConfig = this.getNetworkConfig();
+      const provider = new ethers.JsonRpcProvider(networkConfig.rpcUrl);
+      const paraEthersSigner = new ParaEthersSigner(this.paraClient as any, provider);
+      
+      // Import contract ABI
+      const { MEETING_AUCTION_ABI } = await import('./abi');
+      
+      // Create contract instance
+      const contract = new ethers.Contract(
+        networkConfig.contractAddress,
+        MEETING_AUCTION_ABI,
+        paraEthersSigner
+      );
+      
+      // Call checkAndEndExpiredAuctions
+      const tx = await contract.checkAndEndExpiredAuctions(auctionIds);
+      console.log('📤 Expired auctions check transaction sent:', tx.hash);
+      
+      // Wait for confirmation
+      const receipt = await tx.wait();
+      console.log('✅ Expired auctions check confirmed:', receipt.blockNumber);
+      
+      return {
+        blockNumber: BigInt(receipt.blockNumber),
+        blockHash: receipt.blockHash as `0x${string}`,
+        transactionHash: receipt.transactionHash as `0x${string}`,
+        status: receipt.status === 1 ? 'success' : 'reverted',
+        gasUsed: BigInt(receipt.gasUsed.toString()),
+        effectiveGasPrice: BigInt(receipt.effectiveGasPrice?.toString() || '0'),
+        logs: receipt.logs.map((log: any) => ({
+          address: log.address as `0x${string}`,
+          topics: log.topics as `0x${string}`[],
+          data: log.data as `0x${string}`,
+          blockNumber: BigInt(log.blockNumber),
+          transactionHash: log.transactionHash as `0x${string}`,
+          logIndex: BigInt(log.logIndex),
+          transactionIndex: BigInt(log.transactionIndex)
+        }))
+      } as TransactionReceipt;
+      
+    } catch (error) {
+      console.error('❌ Failed to check expired auctions:', error);
+      throw ErrorFactory.create(
+        'TRANSACTION',
+        ErrorFactory.getUserFriendlyMessage(error as Error),
+        { operation: 'checkAndEndExpiredAuctions' },
+        error as Error
+      );
+    }
+  }
 }

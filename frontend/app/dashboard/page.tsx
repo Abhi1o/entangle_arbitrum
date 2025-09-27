@@ -1,20 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Copy, Plus } from "lucide-react";
+import { Copy, Plus, Calendar, Clock, Users, Trophy, TrendingUp, ArrowRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-import DivTable from "@/components/shared/div-table";
-import EventPostingModal from "@/components/shared/event-posting-modal";
-import TitleHeading from "@/components/shared/TextHeading";
-import { UpgradedAuctionFeatures } from "@/components/auction/UpgradedAuctionFeatures";
 import { useMeetingApi } from "@/lib/api-service";
 import { useAuth } from "@/hooks/use-auth";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
-
-// Remove dummy data - will be replaced with real contract data
 
 export default function Dashboard() {
 	const [isModalOpen, setIsModalOpen] = useState(false);
@@ -106,32 +99,14 @@ export default function Dashboard() {
 		}
 	}, [contractService, account?.embedded?.wallets?.[0]?.address, dataLoaded, dashboardLoading, loadDashboardData]);
 
-	// Format auction data for table display
-	const formatAuctionForTable = (auction: any) => {
-		const eventDate = auction.eventDate ? new Date(Number(auction.eventDate) * 1000) : new Date();
-		const eventStartTime = auction.eventStartTime ? new Date(Number(auction.eventStartTime) * 1000) : new Date();
-		
-		return [
-			auction.eventName || 'Untitled Event',
-			eventDate.toLocaleDateString(),
-			eventStartTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-			auction.highestBidder ? `${auction.highestBidder.slice(0, 6)}...${auction.highestBidder.slice(-4)}` : 'No bids',
-			`$${Number(auction.highestBid) / 1e18}`
-		];
-	};
-
 	const handleCancelAuction = async (auctionId: bigint) => {
 		if (!contractService) return;
 		
 		try {
-			// Show confirmation dialog
 			const confirmed = window.confirm('Are you sure you want to cancel this auction? This action cannot be undone.');
 			if (!confirmed) return;
 			
-			// Cancel the auction
 			await contractService.cancelAuction(auctionId);
-			
-			// Reset data loaded state and refresh dashboard data
 			setDataLoaded(false);
 			await loadDashboardData();
 			
@@ -152,7 +127,6 @@ export default function Dashboard() {
 			const result = await getMyMeetings();
 			
 			if (result?.success && result.meetings) {
-				// Transform API data to table format
 				const meetingsData = result.meetings.map((meeting: any) => [
 					meeting.title || meeting.eventName || 'Untitled Meeting',
 					meeting.eventDate ? new Date(meeting.eventDate).toLocaleDateString() : 'TBD',
@@ -190,315 +164,510 @@ export default function Dashboard() {
 		}
 	};
 
+	// Format date for display
+	const formatDate = (timestamp: bigint) => {
+		return new Date(Number(timestamp) * 1000).toLocaleDateString('en-US', {
+			month: 'short',
+			day: 'numeric',
+			year: 'numeric'
+		});
+	};
+
+	// Format time for display
+	const formatTime = (timestamp: bigint) => {
+		return new Date(Number(timestamp) * 1000).toLocaleTimeString('en-US', {
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+	};
+
+	// Format price for display
+	const formatPrice = (price: bigint) => {
+		return `$${(Number(price) / 1e18).toFixed(2)}`;
+	};
+
+	// Format address for display
+	const formatAddress = (address: string) => {
+		return `${address.slice(0, 6)}...${address.slice(-4)}`;
+	};
+
+	// Loading component
+	const LoadingSpinner = () => (
+		<div className="flex items-center justify-center py-12">
+			<div className="relative">
+				<div className="w-8 h-8 border-2 border-white/20 rounded-full animate-spin"></div>
+				<div className="absolute top-0 left-0 w-8 h-8 border-2 border-transparent border-t-white rounded-full animate-spin"></div>
+			</div>
+		</div>
+	);
+
+	// Empty state component
+	const EmptyState = ({ title, description, icon: Icon }: { title: string; description: string; icon: any }) => (
+		<div className="flex flex-col items-center justify-center py-16 px-8 text-center">
+			<div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-6">
+				<Icon className="w-8 h-8 text-white/40" />
+			</div>
+			<h3 className="text-lg font-medium text-white/60 mb-2">{title}</h3>
+			<p className="text-sm text-white/40 max-w-sm">{description}</p>
+		</div>
+	);
+
+	// Event card component
+	const EventCard = ({ event, type, onAction }: { event: any; type: string; onAction?: () => void }) => {
+		const isUpcoming = type === 'upcoming';
+		const isInAuction = type === 'auction';
+		const isPast = type === 'past';
+
+		return (
+			<div 
+				className="group relative glass-card hover-lift rounded-2xl p-6 cursor-pointer"
+				onClick={() => window.location.href = `/event/${event.id}`}
+			>
+				<div className="flex items-start justify-between mb-4">
+					<div className="flex-1">
+						<h3 className="text-lg font-semibold text-white mb-2 group-hover:text-white/90 transition-colors">
+							{event.eventName || 'Untitled Event'}
+						</h3>
+						<div className="flex items-center space-x-4 text-sm text-white/60">
+							<div className="flex items-center space-x-1">
+								<Calendar className="w-4 h-4" />
+								<span>{formatDate(event.eventDate)}</span>
+							</div>
+							<div className="flex items-center space-x-1">
+								<Clock className="w-4 h-4" />
+								<span>{formatTime(event.eventStartTime)}</span>
+							</div>
+						</div>
+					</div>
+					<div className="flex items-center space-x-2">
+						{isInAuction && (
+							<div className="px-3 py-1 bg-yellow-500/20 text-yellow-400 rounded-full text-xs font-medium status-indicator animate-pulse-glow">
+								Live Auction
+							</div>
+						)}
+						{isUpcoming && (
+							<div className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-medium status-indicator">
+								Upcoming
+							</div>
+						)}
+						{isPast && (
+							<div className="px-3 py-1 bg-gray-500/20 text-gray-400 rounded-full text-xs font-medium status-indicator">
+								Completed
+							</div>
+						)}
+					</div>
+				</div>
+
+				<div className="flex items-center justify-between">
+					<div className="flex items-center space-x-4">
+						<div className="text-sm text-white/60">
+							<span className="block">Highest Bid</span>
+							<span className="text-lg font-semibold text-white">
+								{formatPrice(event.highestBid)}
+							</span>
+						</div>
+						{event.highestBidder && (
+							<div className="text-sm text-white/60">
+								<span className="block">Winner</span>
+								<span className="text-white font-medium">
+									{formatAddress(event.highestBidder)}
+								</span>
+							</div>
+						)}
+					</div>
+					<ArrowRight className="w-5 h-5 text-white/40 group-hover:text-white/60 group-hover:translate-x-1 transition-all duration-200" />
+				</div>
+
+				{isInAuction && onAction && (
+					<div className="mt-4 pt-4 border-t border-white/10">
+						<button
+							onClick={(e) => {
+								e.stopPropagation();
+								onAction();
+							}}
+							className="text-red-400 hover:text-red-300 text-sm font-medium transition-colors"
+						>
+							Cancel Auction
+						</button>
+					</div>
+				)}
+			</div>
+		);
+	};
+
+	// Bid card component
+	const BidCard = ({ bid, auction }: { bid: any; auction: any }) => (
+		<div 
+			className="group relative glass-card hover-lift rounded-2xl p-6 cursor-pointer"
+			onClick={() => window.location.href = `/event/${bid.auctionId}`}
+		>
+			<div className="flex items-start justify-between mb-4">
+				<div className="flex-1">
+					<h3 className="text-lg font-semibold text-white mb-2 group-hover:text-white/90 transition-colors">
+						{auction?.eventName || `Auction #${bid.auctionId}`}
+					</h3>
+					<div className="flex items-center space-x-4 text-sm text-white/60">
+						<div className="flex items-center space-x-1">
+							<Calendar className="w-4 h-4" />
+							<span>{auction?.eventDate ? formatDate(auction.eventDate) : 'TBD'}</span>
+						</div>
+						<div className="flex items-center space-x-1">
+							<Clock className="w-4 h-4" />
+							<span>{auction?.eventStartTime ? formatTime(auction.eventStartTime) : 'TBD'}</span>
+						</div>
+					</div>
+				</div>
+				<div className="flex items-center space-x-2">
+					{bid.isWinning ? (
+						<div className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-medium status-indicator animate-pulse-glow">
+							Winning
+						</div>
+					) : (
+						<div className="px-3 py-1 bg-red-500/20 text-red-400 rounded-full text-xs font-medium status-indicator">
+							Outbid
+						</div>
+					)}
+				</div>
+			</div>
+
+			<div className="flex items-center justify-between">
+				<div className="flex items-center space-x-6">
+					<div className="text-sm text-white/60">
+						<span className="block">Your Bid</span>
+						<span className="text-lg font-semibold text-white">
+							{formatPrice(bid.highestBidAmount)}
+						</span>
+					</div>
+					<div className="text-sm text-white/60">
+						<span className="block">Total Bids</span>
+						<span className="text-white font-medium">
+							{bid.totalBidsPlaced}
+						</span>
+					</div>
+				</div>
+				<ArrowRight className="w-5 h-5 text-white/40 group-hover:text-white/60 group-hover:translate-x-1 transition-all duration-200" />
+			</div>
+		</div>
+	);
+
 	return (
-		<main className="container mx-auto p-4 md:p-6">
-			<Tabs defaultValue="host" className="mb-6">
-				<TabsList className="bg-transparent p-0 h-auto rounded-md-med border-2 border-primary">
+		<div className="min-h-screen dashboard-bg">
+			<div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 dashboard-scroll">
+				{/* Header */}
+				<div className="mb-12">
+					<h1 className="text-4xl font-bold text-white mb-4">Dashboard</h1>
+					<p className="text-white/60 text-lg">Manage your events and track your bids</p>
+				</div>
+
+				{/* Tabs */}
+				<Tabs defaultValue="host" className="space-y-8">
+					<TabsList className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-2">
 					<TabsTrigger
 						value="host"
-						className="text-lblm text-primary px-6 py-2 rounded-r-none rounded-l-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
-						Host
+							className="flex-1 py-3 px-6 rounded-xl text-white/80 data-[state=active]:bg-white/10 data-[state=active]:text-white transition-all duration-200"
+						>
+							Host Dashboard
 					</TabsTrigger>
 					<TabsTrigger
 						value="attendee"
-						className="text-lblm text-primary px-6 py-2 border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
-						Attendee
-					</TabsTrigger>
-					<TabsTrigger
-						value="features"
-						className="text-lblm text-primary px-6 py-2 rounded-l-none rounded-r-md-med border-2 border-primary data-[state=active]:bg-primary data-[state=active]:text-black">
-						New Features
+							className="flex-1 py-3 px-6 rounded-xl text-white/80 data-[state=active]:bg-white/10 data-[state=active]:text-white transition-all duration-200"
+						>
+							Attendee Dashboard
 					</TabsTrigger>
 				</TabsList>
-				<TabsContent value="host" className="mt-6">
-					<div className="flex flex-col space-y-8">
-						<div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-							<TitleHeading title="Host Dashboard" className="sm:text-h1" />
-							<div className="flex flex-col sm:flex-row gap-2">
-								<Button
-									variant="outline"
-									size="sm"
-									className="rounded-md-med text-lblm border-action-primary bg-transparent text-action-primary px-4">
-									Copy invite code
-									<Copy className="h-4 w-4 mr-2" />
-								</Button>
+
+					{/* Host Dashboard */}
+					<TabsContent value="host" className="space-y-12">
+						{/* Quick Actions */}
+						<div className="flex items-center justify-between">
+							<div className="flex items-center space-x-4">
 								<Button
 									onClick={() => window.location.href = "/create-event"}
-									size="sm"
-									className="rounded-md-med px-4">
-									<Plus className="h-4 w-4 mr-2" />
-									Create a new event
+									className="bg-white text-black hover:bg-white/90 px-6 py-3 rounded-xl font-medium transition-all duration-200 hover:scale-105"
+								>
+									<Plus className="w-5 h-5 mr-2" />
+									Create Event
+								</Button>
+								<Button
+									variant="outline"
+									onClick={refreshDashboardData}
+									disabled={dashboardLoading}
+									className="border-white/20 text-white hover:bg-white/10 px-6 py-3 rounded-xl transition-all duration-200"
+								>
+									<RefreshCw className={`w-5 h-5 mr-2 ${dashboardLoading ? 'animate-spin' : ''}`} />
+									Refresh
 								</Button>
 							</div>
 						</div>
 
-						{/* My Upcoming Events */}
-						<section>
-							<div className="flex items-center justify-between mb-4">
-								<TitleHeading title="My Upcoming Events" className="sm:text-h2" />
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={refreshDashboardData}
-									disabled={dashboardLoading}
-									className="text-xs"
-								>
-									{dashboardLoading ? 'Loading...' : 'Refresh'}
-								</Button>
-							</div>
-							<div className="overflow-x-auto">
-								{meetingsLoading ? (
-									<div className="p-8 text-center">
-										<div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
-										<p className="text-sm text-gray-500">Loading your meetings...</p>
-									</div>
-								) : hostDashboardData.upcomingEvents.length > 0 ? (
-									<DivTable
-										columns={["Event Name", "Date", "Time", "Buyer", "Price (in USD)"]}
-										rows={hostDashboardData.upcomingEvents.map(auction => formatAuctionForTable(auction))}
-										onRowClick={(row) => {
-											// Find the auction by matching the event name from the row data
-											const eventName = row[0];
-											const auction = hostDashboardData.upcomingEvents.find(a => a.eventName === eventName);
-											if (auction) {
-												window.location.href = `/event/${auction.id}`;
-											}
-										}}
-									/>
-								) : (
-									<div className="p-8 text-center">
-										{/* <p className="text-gray-500">No upcoming meetings found</p>
-										<p className="text-sm text-gray-400 mt-1">Create an auction to start hosting meetings</p> */}
-									</div>
-								)}
-							</div>
-						</section>
-
 						{/* Events In Auction */}
 						<section>
-						{dashboardLoading ? ( <TitleHeading title="Events In Auction" className="sm:text-h2 mb-4" />) : ""}
+							<div className="flex items-center justify-between mb-8">
+								<div className="flex items-center space-x-3">
+									<div className="w-10 h-10 rounded-xl bg-yellow-500/20 flex items-center justify-center">
+										<TrendingUp className="w-5 h-5 text-yellow-400" />
+									</div>
+									<div>
+										<h2 className="text-2xl font-bold text-white">Events In Auction</h2>
+										<p className="text-white/60">Live auctions that are currently active</p>
+									</div>
+								</div>
+								<div className="text-sm text-white/40">
+									{hostDashboardData.eventsInAuction.length} active
+								</div>
+							</div>
+
 							{dashboardLoading ? (
-								<div className="p-8 text-center">
-									<div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
-									<p className="text-sm text-gray-500">Loading auction data...</p>
-								</div>
+								<LoadingSpinner />
 							) : hostDashboardData.eventsInAuction.length > 0 ? (
-								<DivTable
-									columns={["Event Name", "URL", "Date", "Time", "Buyer", "Price (in USD)"]}
-									rows={hostDashboardData.eventsInAuction.map(auction => [
-										auction.eventName || 'Untitled Event',
-										`event/${auction.id}`,
-										auction.eventDate ? new Date(Number(auction.eventDate) * 1000).toLocaleDateString() : 'TBD',
-										auction.eventStartTime ? new Date(Number(auction.eventStartTime) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD',
-										auction.highestBidder ? `${auction.highestBidder.slice(0, 6)}...${auction.highestBidder.slice(-4)}` : 'No bids',
-										`$${Number(auction.highestBid) / 1e18}`
-									])}
-									showActions={true}
-									actionButtons={[
-										{
-											label: "Cancel event",
-											onClick: (row) => {
-												// Find the auction by matching the event name from the row data
-												const eventName = row[0];
-												const auction = hostDashboardData.eventsInAuction.find(a => a.eventName === eventName);
-												if (auction && contractService) {
-													handleCancelAuction(auction.id);
-												}
-											},
-											className: "text-red-500 hover:text-red-400 bg-transparent"
-										}
-									]}
-									hoverColor="hover:bg-surface-level1"
-								/>
-							) : (
-								<div className="p-8 text-center">
-									{/* <p className="text-gray-500">No events in auction</p>
-									<p className="text-sm text-gray-400 mt-1">Create an auction to start hosting events</p> */}
+								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
+									{hostDashboardData.eventsInAuction.map((event, index) => (
+										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
+											<EventCard 
+												event={event} 
+												type="auction" 
+												onAction={() => handleCancelAuction(event.id)}
+											/>
+										</div>
+									))}
 								</div>
+							) : (
+								<EmptyState 
+									title="No Active Auctions" 
+									description="Create an event to start an auction and begin receiving bids."
+									icon={TrendingUp}
+								/>
+							)}
+						</section>
+
+						{/* Upcoming Events */}
+						<section>
+							<div className="flex items-center justify-between mb-8">
+								<div className="flex items-center space-x-3">
+									<div className="w-10 h-10 rounded-xl bg-green-500/20 flex items-center justify-center">
+										<Calendar className="w-5 h-5 text-green-400" />
+									</div>
+									<div>
+										<h2 className="text-2xl font-bold text-white">Upcoming Events</h2>
+										<p className="text-white/60">Events with completed auctions, meetings scheduled</p>
+									</div>
+								</div>
+								<div className="text-sm text-white/40">
+									{hostDashboardData.upcomingEvents.length} upcoming
+								</div>
+							</div>
+
+							{dashboardLoading ? (
+								<LoadingSpinner />
+							) : hostDashboardData.upcomingEvents.length > 0 ? (
+								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
+									{hostDashboardData.upcomingEvents.map((event, index) => (
+										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
+											<EventCard event={event} type="upcoming" />
+										</div>
+									))}
+								</div>
+							) : (
+								<EmptyState 
+									title="No Upcoming Events" 
+									description="Events with completed auctions will appear here once they're scheduled."
+									icon={Calendar}
+								/>
 							)}
 						</section>
 
 						{/* Past Events */}
 						<section>
-							 {dashboardLoading ? ( <TitleHeading title="Past Events" className="sm:text-h2 mb-4" /> ) :""}
-							<div className="overflow-x-auto">
-								{dashboardLoading ? (
-									<div className="p-8 text-center">
-										<div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
-										<p className="text-sm text-gray-500">Loading past events...</p>
+							<div className="flex items-center justify-between mb-8">
+								<div className="flex items-center space-x-3">
+									<div className="w-10 h-10 rounded-xl bg-gray-500/20 flex items-center justify-center">
+										<Trophy className="w-5 h-5 text-gray-400" />
 									</div>
-								) : hostDashboardData.pastEvents.length > 0 ? (
-									<DivTable
-										columns={["Event Name", "Date", "Time", "Current Bid (in USD)", "Status"]}
-										rows={hostDashboardData.pastEvents.map(auction => [
-											auction.eventName || 'Untitled Event',
-											auction.eventDate ? new Date(Number(auction.eventDate) * 1000).toLocaleDateString() : 'TBD',
-											auction.eventStartTime ? new Date(Number(auction.eventStartTime) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD',
-											`$${Number(auction.highestBid) / 1e18}`,
-											{ content: <span className="text-green-500">Completed</span> }
-										])}
-										onRowClick={(row) => {
-											// Find the auction by matching the event name from the row data
-											const eventName = row[0];
-											const auction = hostDashboardData.pastEvents.find(a => a.eventName === eventName);
-											if (auction) {
-												window.location.href = `/event/${auction.id}`;
-											}
-										}}
-									/>
-								) : (
-									<div className="p-8 text-center">
-										<p className="text-gray-500">No events</p>
-										{/* <p className="text-sm text-gray-400 mt-1">Completed auctions will appear here</p> */}
+									<div>
+										<h2 className="text-2xl font-bold text-white">Past Events</h2>
+										<p className="text-white/60">Completed events and meetings</p>
 									</div>
-								)}
+								</div>
+								<div className="text-sm text-white/40">
+									{hostDashboardData.pastEvents.length} completed
+								</div>
 							</div>
+
+							{dashboardLoading ? (
+								<LoadingSpinner />
+							) : hostDashboardData.pastEvents.length > 0 ? (
+								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
+									{hostDashboardData.pastEvents.map((event, index) => (
+										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
+											<EventCard event={event} type="past" />
+										</div>
+									))}
+								</div>
+							) : (
+								<EmptyState 
+									title="No Past Events" 
+									description="Completed events and meetings will appear here."
+									icon={Trophy}
+								/>
+							)}
 						</section>
-					</div>
 				</TabsContent>
-				<TabsContent value="attendee" className="mt-6">
-					<div className="flex flex-col space-y-8">
+
+					{/* Attendee Dashboard */}
+					<TabsContent value="attendee" className="space-y-12">
+						{/* Quick Actions */}
 						<div className="flex items-center justify-between">
-							<h1 className="text-h1 font-[700] text-medium-emphasis opacity-60">
-								Attendee Dashboard
-							</h1>
+							<div className="flex items-center space-x-4">
+								<Button
+									onClick={() => window.location.href = "/market-place"}
+									className="bg-white text-black hover:bg-white/90 px-6 py-3 rounded-xl font-medium transition-all duration-200 hover:scale-105"
+								>
+									<Users className="w-5 h-5 mr-2" />
+									Browse Events
+								</Button>
 							<Button
 								variant="outline"
-								size="sm"
-								onClick={loadMyNFTs}
-								disabled={nftsLoading}
-								className="text-xs"
-							>
-								{nftsLoading ? 'Loading...' : 'Refresh'}
+									onClick={refreshDashboardData}
+									disabled={dashboardLoading}
+									className="border-white/20 text-white hover:bg-white/10 px-6 py-3 rounded-xl transition-all duration-200"
+								>
+									<RefreshCw className={`w-5 h-5 mr-2 ${dashboardLoading ? 'animate-spin' : ''}`} />
+									Refresh
 							</Button>
+							</div>
 						</div>
 
 						{/* My Bids */}
 						<section>
-							<h2 className="text-h2 font-[700] text-medium-emphasis opacity-60 mb-4">
-								My Bids ({userDashboardData.myBids.length})
-							</h2>
-							<div className="overflow-x-auto">
-								{dashboardLoading ? (
-									<div className="p-8 text-center">
-										<div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
-										<p className="text-sm text-gray-500">Loading your bids...</p>
+							<div className="flex items-center justify-between mb-8">
+								<div className="flex items-center space-x-3">
+									<div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
+										<TrendingUp className="w-5 h-5 text-blue-400" />
 									</div>
-								) : userDashboardData.myBids.length > 0 ? (
-									<DivTable
-										columns={["Auction ID", "My Bid Amount", "Total Bids", "Status", "Actions"]}
-										rows={userDashboardData.myBids.map((bid, index) => [
-											bid.auctionId.toString(),
-											`$${Number(bid.highestBidAmount) / 1e18}`,
-											bid.totalBidsPlaced.toString(),
-											bid.isWinning ? 'Winning' : 'Outbid',
-											'View Details'
-										])}
-										onRowClick={(row) => {
-											// Find the bid by matching the auction ID from the row data
-											const auctionId = row[0];
-											const bid = userDashboardData.myBids.find(b => b.auctionId.toString() === auctionId);
-											if (bid) {
-												window.location.href = `/event/${bid.auctionId}`;
-											}
-										}}
-									/>
-								) : (
-									<div className="p-8 text-center">
-										<p className="text-gray-500">No bids placed</p>
-										<p className="text-sm text-gray-400 mt-1">Start bidding on events to see them here</p>
+									<div>
+										<h2 className="text-2xl font-bold text-white">My Bids</h2>
+										<p className="text-white/60">Track your active bids and their status</p>
 									</div>
-								)}
+								</div>
+								<div className="text-sm text-white/40">
+									{userDashboardData.myBids.length} bids
+								</div>
 							</div>
+
+							{dashboardLoading ? (
+								<LoadingSpinner />
+							) : userDashboardData.myBids.length > 0 ? (
+								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
+									{userDashboardData.myBids.map((bid, index) => {
+										const auction = userDashboardData.myBidAuctions.find(a => a.id === bid.auctionId);
+										return (
+											<div key={bid.auctionId} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
+												<BidCard bid={bid} auction={auction} />
+											</div>
+										);
+									})}
+								</div>
+							) : (
+								<EmptyState 
+									title="No Active Bids" 
+									description="Start bidding on events to see your bids here."
+									icon={TrendingUp}
+								/>
+							)}
 						</section>
 
-						{/* My Won Auctions (NFTs) */}
+						{/* Won Auctions */}
 						<section>
-							<h2 className="text-h2 font-[700] text-medium-emphasis opacity-60 mb-4">
-								My Won Auctions ({userDashboardData.pastEventAuctions.length})
-							</h2>
-							<div className="overflow-x-auto">
-								{dashboardLoading ? (
-									<div className="p-8 text-center">
-										<div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
-										<p className="text-sm text-gray-500">Loading your won auctions...</p>
+							<div className="flex items-center justify-between mb-8">
+								<div className="flex items-center space-x-3">
+									<div className="w-10 h-10 rounded-xl bg-green-500/20 flex items-center justify-center">
+										<Trophy className="w-5 h-5 text-green-400" />
 									</div>
-								) : userDashboardData.pastEventAuctions.length > 0 ? (
-									<DivTable
-										columns={["Event Name", "Date", "Time", "Winning Bid", "Status"]}
-										rows={userDashboardData.pastEventAuctions.map(auction => [
-											auction.eventName || 'Untitled Event',
-											auction.eventDate ? new Date(Number(auction.eventDate) * 1000).toLocaleDateString() : 'TBD',
-											auction.eventStartTime ? new Date(Number(auction.eventStartTime) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD',
-											`$${Number(auction.highestBid) / 1e18}`,
-											{ content: <span className="text-green-500">Won</span> }
-										])}
-										onRowClick={(row) => {
-											// Find the auction by matching the event name from the row data
-											const eventName = row[0];
-											const auction = userDashboardData.pastEventAuctions.find(a => a.eventName === eventName);
-											if (auction) {
-												window.location.href = `/event/${auction.id}`;
-											}
-										}}
-									/>
-								) : (
-									<div className="p-8 text-center">
-										<p className="text-gray-500">No won auctions found</p>
-										<p className="text-sm text-gray-400 mt-1">Win an auction to receive an NFT for meeting access</p>
+									<div>
+										<h2 className="text-2xl font-bold text-white">Won Auctions</h2>
+										<p className="text-white/60">Events you've successfully won</p>
 									</div>
-								)}
+								</div>
+								<div className="text-sm text-white/40">
+									{userDashboardData.pastEventAuctions.length} won
+								</div>
 							</div>
+
+							{dashboardLoading ? (
+								<LoadingSpinner />
+							) : userDashboardData.pastEventAuctions.length > 0 ? (
+								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
+									{userDashboardData.pastEventAuctions.map((event, index) => (
+										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
+											<EventCard event={event} type="past" />
+										</div>
+									))}
+								</div>
+							) : (
+								<EmptyState 
+									title="No Won Auctions" 
+									description="Win an auction to receive an NFT for meeting access."
+									icon={Trophy}
+								/>
+							)}
 						</section>
 
-						{/* Meeting Access Instructions */}
+						{/* Meeting Access Guide */}
 						<section>
-							<h2 className="text-h2 font-[700] text-medium-emphasis opacity-60 mb-4">
-								How to Access Meetings
-							</h2>
-							<div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-								<div className="space-y-3 text-sm">
-									<div className="flex items-start space-x-3">
-										<div className="w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center text-xs font-bold">1</div>
+							<div className="glass-card rounded-2xl p-8">
+								<div className="flex items-center space-x-3 mb-6">
+									<div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
+										<Users className="w-5 h-5 text-blue-400" />
+									</div>
+									<div>
+										<h3 className="text-xl font-bold text-white">How to Access Meetings</h3>
+										<p className="text-white/60">Follow these steps to join your won meetings</p>
+									</div>
+								</div>
+
+								<div className="grid md:grid-cols-3 gap-6">
+									<div className="flex items-start space-x-4">
+										<div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+											<span className="text-sm font-bold text-blue-400">1</span>
+										</div>
 										<div>
-											<p className="font-medium">Win an Auction</p>
-											<p className="text-gray-600">Bid and win an auction to receive an NFT</p>
+											<h4 className="font-semibold text-white mb-2">Win an Auction</h4>
+											<p className="text-sm text-white/60">Bid and win an auction to receive an NFT</p>
 										</div>
 									</div>
-									<div className="flex items-start space-x-3">
-										<div className="w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center text-xs font-bold">2</div>
+									<div className="flex items-start space-x-4">
+										<div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+											<span className="text-sm font-bold text-blue-400">2</span>
+										</div>
 										<div>
-											<p className="font-medium">Go to NFTs Page</p>
-											<p className="text-gray-600">Visit the NFTs page to see your won auctions</p>
+											<h4 className="font-semibold text-white mb-2">Go to NFTs Page</h4>
+											<p className="text-sm text-white/60">Visit the NFTs page to see your won auctions</p>
 										</div>
 									</div>
-									<div className="flex items-start space-x-3">
-										<div className="w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center text-xs font-bold">3</div>
+									<div className="flex items-start space-x-4">
+										<div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+											<span className="text-sm font-bold text-blue-400">3</span>
+										</div>
 										<div>
-											<p className="font-medium">Burn NFT for Access</p>
-											<p className="text-gray-600">Burn your NFT to get meeting access link</p>
+											<h4 className="font-semibold text-white mb-2">Burn NFT for Access</h4>
+											<p className="text-sm text-white/60">Burn your NFT to get meeting access link</p>
 										</div>
 									</div>
 								</div>
+
+								<div className="mt-8 pt-6 border-t border-white/10">
 								<Button
-									onClick={() => window.location.href = `/nfts`}
-									className="mt-4 bg-blue-600 hover:bg-blue-700"
+										onClick={() => window.location.href = "/nfts"}
+										className="bg-white text-black hover:bg-white/90 px-6 py-3 rounded-xl font-medium transition-all duration-200 hover:scale-105"
 								>
 									Go to NFTs Page
 								</Button>
+								</div>
 							</div>
 						</section>
-					</div>
-				</TabsContent>
-				
-				<TabsContent value="features" className="mt-6">
-					<UpgradedAuctionFeatures />
 				</TabsContent>
 			</Tabs>
-			<EventPostingModal
-				isModalOpen={isModalOpen}
-				onClose={() => setIsModalOpen(false)}
-			/>
-		</main>
+			</div>
+		</div>
 	);
 }

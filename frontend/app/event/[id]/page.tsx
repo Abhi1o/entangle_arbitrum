@@ -8,6 +8,8 @@ import { useAccount, useClient } from "@getpara/react-sdk";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { ethers } from "ethers";
+import { motion } from "framer-motion";
+import Link from "next/link";
 
 import { Check, Cross, CrossIcon, Share2, Trash, X } from "lucide-react";
 
@@ -16,9 +18,10 @@ import { FormInput } from "@/components/ui/form-input";
 import { FormButton } from "@/components/ui/form-button";
 
 import Container from "@/components/layout/container";
-import TrendingCard from "@/components/cards/trending-card";
+import EventHorizontalCard from "@/components/cards/event-horizontal-card";
 import DivTable from "@/components/shared/div-table";
 import TextHeading from "@/components/shared/TextHeading";
+import ShareModal from "@/components/shared/share-modal";
 
 // Transaction history interface
 interface BidTransaction {
@@ -56,6 +59,7 @@ interface AuctionData {
   dateOfEvent?: string;
   startTimeFormatted?: string;
   endTimeFormatted?: string;
+  profileImage?: string; // Add profileImage field
   // Time calculation fields
   endTimeMs?: number; // Unix timestamp in milliseconds
   startTimeMs?: number; // Unix timestamp in milliseconds
@@ -457,7 +461,7 @@ const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCance
     <div className="fixed inset-0 flex items-center justify-center z-50">
       
       {/* Backdrop */}
-      <div className="fixed inset-0 bg-black bg-opacity-50" onClick={status === "confirm" ? handleClose : undefined} />
+      <div className="fixed inset-0 bg-black bg-opacity-70" onClick={status === "confirm" ? handleClose : undefined} />
 
       {/* Modal Content */}
       <div className="relative z-10 bg-[var(--srf-l2,hsla(0,0%,11%,0.9))] border-light max-w-md mx-auto rounded-[24px] p-8 space-y-6">
@@ -474,7 +478,7 @@ const CancelEventModal = ({ isOpen, onClose, auctionId, contractService, onCance
           {/* Icon/Status */}
           {status === "loading" ? (
             <Image
-              src="/assets/hour_glass.png"
+              src="/assets/loading_hour.gif"
               alt="Loading"
               width={100}
               height={100}
@@ -583,9 +587,33 @@ const HostEventDetails = () => {
   const [isMintModalOpen, setIsMintModalOpen] = useState(false);
   const [isBidModalOpen, setIsBidModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   const auctionId = searchParams.get("auctionId") || params.id;
-  const isHost = auctionData?.host === account.embedded.wallets?.[0]?.address;
+  
+  // More robust host verification with address normalization
+  const isHost = (() => {
+    if (!auctionData?.host || !account.embedded?.wallets?.[0]?.address) {
+      return false;
+    }
+    // Normalize addresses to lowercase for comparison
+    const auctionHost = auctionData.host.toLowerCase();
+    const currentWalletAddress = account.embedded.wallets[0].address.toLowerCase();
+    return auctionHost === currentWalletAddress;
+  })();
+  
+  // Debug: Log host verification details
+  console.log('🔍 Host Verification Debug:', {
+    auctionData: auctionData,
+    auctionHost: auctionData?.host,
+    accountConnected: account.isConnected,
+    accountWallets: account.embedded?.wallets,
+    currentWalletAddress: account.embedded?.wallets?.[0]?.address,
+    isHost: isHost,
+    comparison: auctionData?.host === account.embedded.wallets?.[0]?.address,
+    contractService: contractService,
+    isContractInitialized: isContractInitialized
+  });
 
   // Initialize contract service and fetch auction data with Para wallet
   useEffect(() => {
@@ -649,6 +677,35 @@ const HostEventDetails = () => {
       console.log('📊 Fetched auction data:', auction);
       
       if (auction) {
+        // Check if auction data is valid (not default/empty values)
+        const isAuctionValid = (
+          auction.id > BigInt(0) &&
+          auction.host !== "0x0000000000000000000000000000000000000000" &&
+          auction.host !== "" &&
+          auction.startBlock > BigInt(0) &&
+          auction.endBlock > BigInt(0) &&
+          auction.reservePrice > BigInt(0) &&
+          auction.duration > BigInt(0) &&
+          // Check if all critical fields are not empty/default
+          !(auction.eventName === "" && auction.sellerName === "" && auction.hostTwitterId === "")
+        );
+
+        if (!isAuctionValid) {
+          console.log('🚫 Invalid auction data detected:', {
+            id: auction.id,
+            host: auction.host,
+            startBlock: auction.startBlock,
+            endBlock: auction.endBlock,
+            reservePrice: auction.reservePrice,
+            duration: auction.duration,
+            eventName: auction.eventName,
+            sellerName: auction.sellerName,
+            hostTwitterId: auction.hostTwitterId
+          });
+          setAuctionData(null);
+          return;
+        }
+
         // Parse metadata from IPFS string
         let parsedMetadata = {
           eventName: `Event #${auction.id}`,
@@ -705,8 +762,8 @@ const HostEventDetails = () => {
           startTime: Number(auction.startBlock), // Convert block to timestamp
           endTime: Number(auction.endBlock), // Convert block to timestamp
           duration: Number(auction.duration),
-          reservePrice: (Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(6),
-          highestBid: auction.highestBid > BigInt(0) ? (Number(auction.highestBid) / Math.pow(10, 18)).toFixed(6) : "0.000000",
+          reservePrice: (Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(3),
+          highestBid: auction.highestBid > BigInt(0) ? (Number(auction.highestBid) / Math.pow(10, 18)).toFixed(3) : (Number(auction.reservePrice) / Math.pow(10, 18)).toFixed(3),
           highestBidder: auction.highestBidder,
           meetingDuration: parsedMetadata.meetingDuration || Number(auction.duration),
           metadataIPFS: auction.meetingMetadataIPFS || "",
@@ -719,6 +776,7 @@ const HostEventDetails = () => {
           dateOfEvent: parsedMetadata.dateOfEvent,
           startTimeFormatted: parsedMetadata.startTime,
           endTimeFormatted: parsedMetadata.endTime,
+          profileImage: auction.profilePicture || "/assets/home-page/person.png",
           // Add endTime in milliseconds for real-time calculation
           endTimeMs: await calculateTimeRemaining(auction.endBlock),
           startTimeMs: await calculateTimeRemaining(auction.startBlock)
@@ -809,6 +867,14 @@ const HostEventDetails = () => {
     setIsCancelModalOpen(false);
   };
 
+  const handleOpenShareModal = () => {
+    setIsShareModalOpen(true);
+  };
+
+  const handleCloseShareModal = () => {
+    setIsShareModalOpen(false);
+  };
+
   const handleBidSuccess = () => {
     // Refresh auction data after successful bid
     if (contractService) {
@@ -817,10 +883,13 @@ const HostEventDetails = () => {
   };
 
   const handleCancelSuccess = () => {
-    // Refresh auction data after successful cancellation
-    if (contractService) {
-      fetchAuctionData(contractService);
-    }
+    // Show success message
+    toast.success('Auction cancelled successfully!');
+    
+    // Redirect to marketplace page after a short delay
+    setTimeout(() => {
+      window.location.href = '/market-place';
+    }, 1500);
   };
 
   // Format auction data for TrendingCard
@@ -845,15 +914,15 @@ const HostEventDetails = () => {
         const etherValue = Number(weiValue) / Math.pow(10, 18);
         
         // Format to reasonable decimal places
-        return etherValue.toFixed(6);
+        return etherValue.toFixed(3);
       } catch (error) {
         console.warn('Error formatting ether value:', value, error);
-        return '0.000000';
+        return '0.000';
       }
     };
     
     return {
-      profileImage: "/assets/home-page/person.png",
+      profileImage: auction.profileImage || "/assets/home-page/person.png",
       name: auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
       username: auction.twitterId || `user_${auction.id}`,
       eventTitle: auction.eventName || `Event #${auction.id}`,
@@ -866,10 +935,18 @@ const HostEventDetails = () => {
         ? `${auction.startTimeFormatted} - ${auction.endTimeFormatted}`
         : `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
       floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
-      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet",
+      currentBid: (() => {
+        const hasActualBids = auction.highestBid && Number(auction.highestBid) > Number(auction.reservePrice);
+        if (hasActualBids) {
+          return `${formatEtherValue(auction.highestBid)} AVAX`;
+        } else {
+          return "No bids yet";
+        }
+      })(),
       // Time calculation props for real-time updates
       endTime: auction.endTimeMs,
-      startTime: auction.startTimeMs
+      startTime: auction.startTimeMs,
+      status: "active" as const
     };
   };
 
@@ -877,10 +954,104 @@ const HostEventDetails = () => {
     return (
       <div className="w-full font-sans">
         <Container className="w-full mt-4 md:mt-6">
-          <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-yellow-500"></div>
-            <span className="ml-3 text-gray-400">Loading auction details...</span>
-          </div>
+        <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, ease: "easeOut" }}
+            className="text-center"
+          >
+            {/* Minimalistic loading animation */}
+            <div className="flex flex-col items-center justify-center min-h-[60vh]">
+              {/* Main loading orb */}
+              <motion.div
+                className="relative mb-8"
+                animate={{ 
+                  scale: [1, 1.05, 1],
+                  opacity: [0.8, 1, 0.8]
+                }}
+                transition={{ 
+                  duration: 2, 
+                  repeat: Infinity, 
+                  ease: "easeInOut" 
+                }}
+              >
+                {/* Outer glow ring */}
+                <motion.div
+                  className="absolute inset-0 w-24 h-24 border border-white/20 rounded-full"
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+                />
+                
+                {/* Inner pulsing circle */}
+                <motion.div
+                  className="w-20 h-20 bg-gradient-to-br from-white/10 to-white/5 rounded-full backdrop-blur-sm border border-white/30"
+                  animate={{ 
+                    scale: [1, 1.1, 1],
+                    boxShadow: [
+                      "0 0 20px rgba(255, 255, 255, 0.1)",
+                      "0 0 40px rgba(255, 255, 255, 0.2)",
+                      "0 0 20px rgba(255, 255, 255, 0.1)"
+                    ]
+                  }}
+                  transition={{ 
+                    duration: 2, 
+                    repeat: Infinity, 
+                    ease: "easeInOut" 
+                  }}
+                />
+                
+                {/* Center dot */}
+                <motion.div
+                  className="absolute top-1/2 left-1/2 w-2 h-2 bg-white rounded-full transform -translate-x-1/2 -translate-y-1/2"
+                  animate={{ 
+                    scale: [1, 1.5, 1],
+                    opacity: [0.6, 1, 0.6]
+                  }}
+                  transition={{ 
+                    duration: 1.5, 
+                    repeat: Infinity, 
+                    ease: "easeInOut" 
+                  }}
+                />
+              </motion.div>
+
+              {/* Loading text with typewriter effect */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.5, duration: 0.8 }}
+              >
+                <h2 className="text-2xl md:text-3xl font-light text-white/90 mb-2">
+                  Syncing with blockchain
+                </h2>
+                <motion.p
+                  className="text-white/60 text-sm md:text-base font-light"
+                  animate={{ opacity: [0.6, 1, 0.6] }}
+                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  Loading active auctions...
+                </motion.p>
+              </motion.div>
+
+              {/* Progress indicator */}
+              <motion.div
+                className="mt-8 w-64 h-0.5 bg-white/10 rounded-full overflow-hidden"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 1, duration: 0.5 }}
+              >
+                <motion.div
+                  className="h-full bg-gradient-to-r from-white/20 to-white/60 rounded-full"
+                  animate={{ x: ["-100%", "100%"] }}
+                  transition={{ 
+                    duration: 2, 
+                    repeat: Infinity, 
+                    ease: "easeInOut" 
+                  }}
+                />
+              </motion.div>
+            </div>
+          </motion.div>
         </Container>
       </div>
     );
@@ -889,10 +1060,141 @@ const HostEventDetails = () => {
   if (!auctionData) {
     return (
       <div className="w-full font-sans">
-        <Container className="w-full mt-4 md:mt-6">
-          <div className="text-center py-12">
-            <p className="text-gray-400">Auction not found</p>
-          </div>
+        <Container className="w-full mt-4 md:mt-6 ">
+        <div className="flex items-center justify-center min-h-screen py-12">
+          <motion.div
+            initial={{ opacity: 0, y: 40, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="text-center max-w-2xl mx-auto"
+          >
+            {/* Main empty state icon */}
+            <motion.div
+              className="relative mb-20"
+              animate={{ 
+                scale: [1, 1.02, 1],
+                opacity: [0.9, 1, 0.9]
+              }}
+              transition={{ 
+                duration: 3, 
+                repeat: Infinity, 
+                ease: "easeInOut" 
+              }}
+            >
+              {/* Outer glow rings */}
+              <motion.div
+                className="absolute inset-0 w-32 h-32 border border-white/10 rounded-full mx-auto"
+                animate={{ rotate: 360 }}
+                transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+              />
+              <motion.div
+                className="absolute inset-0 w-24 h-24 border border-white/20 rounded-full mx-auto"
+                animate={{ rotate: -360 }}
+                transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
+              />
+              
+              {/* Central empty state icon */}
+              <motion.div
+                className="w-20 h-20 bg-gradient-to-br from-white/5 to-white/2 rounded-full backdrop-blur-sm border border-white/20 mx-auto flex items-center justify-center"
+                animate={{ 
+                  boxShadow: [
+                    "0 0 20px rgba(255, 255, 255, 0.05)",
+                    "0 0 40px rgba(255, 255, 255, 0.1)",
+                    "0 0 20px rgba(255, 255, 255, 0.05)"
+                  ]
+                }}
+                transition={{ 
+                  duration: 4, 
+                  repeat: Infinity, 
+                  ease: "easeInOut" 
+                }}
+              >
+                <motion.div
+                  animate={{ 
+                    scale: [1, 1.1, 1],
+                    opacity: [0.6, 1, 0.6]
+                  }}
+                  transition={{ 
+                    duration: 2, 
+                    repeat: Infinity, 
+                    ease: "easeInOut" 
+                  }}
+                >
+                  <svg className="w-8 h-8 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                  </svg>
+                </motion.div>
+              </motion.div>
+            </motion.div>
+
+            {/* Main content */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.3, duration: 0.8 }}
+            >
+              <h1 className="text-3xl md:text-4xl font-light text-white/90 m-4">
+                Auction Not Found
+              </h1>
+              <motion.p
+                className="text-white/60 text-lg md:text-xl font-light mb-8 max-w-lg mx-auto leading-relaxed"
+                animate={{ opacity: [0.6, 1, 0.6] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              >
+                The auction you are looking for does not exist or has been removed.
+              </motion.p>
+            </motion.div>
+
+            {/* Action buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6, duration: 0.8 }}
+              className="flex flex-col sm:flex-row gap-4 justify-center items-center"
+            >
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <Link 
+                  href="/market-place"
+                  className="group relative px-8 py-4 bg-gradient-to-r from-white/10 to-white/5 backdrop-blur-xl border border-white/20 rounded-2xl text-white font-medium hover:from-white/20 hover:to-white/10 transition-all duration-300 overflow-hidden"
+                >
+                  Browse Auctions
+                </Link>
+              </motion.div>
+
+              <motion.button
+                onClick={() => window.history.back()}
+                className="group px-6 py-4 text-white/60 hover:text-white/90 font-medium transition-all duration-300 flex items-center gap-2"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </motion.div>
+                Refresh
+              </motion.button>
+            </motion.div>
+
+            {/* Subtle hint */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1, duration: 0.8 }}
+              className="mt-12 text-center"
+            >
+              <p className="text-white/30 text-sm font-light">
+                Connect your wallet to create and manage auctions
+              </p>
+            </motion.div>
+          </motion.div>
+        </div>
         </Container>
       </div>
     );
@@ -903,10 +1205,10 @@ const HostEventDetails = () => {
   return (
     <div className="w-full font-sans">
       <Container className="w-full mt-4 md:mt-6">
-        <div className="w-full flex items-center justify-center">
-          <div className="w-full flex flex-col md:flex-row gap-4 md:gap-6 justify-center items-center md:items-start max-w-3xl">
-            <div className="w-full flex-1">
-              <TrendingCard
+        <div className="w-full flex items-center justify-center mb-28">
+          <div className="w-full flex flex-col lg:flex-row gap-8 lg:gap-20 justify-center items-center lg:items-start max-w-4xl">
+            <div className="w-full  max-w-lg">
+              <EventHorizontalCard
                 profileImage={cardData.profileImage}
                 name={cardData.name}
                 username={cardData.username}
@@ -917,39 +1219,47 @@ const HostEventDetails = () => {
                 currentBid={cardData.currentBid}
                 endTime={cardData.endTime}
                 startTime={cardData.startTime}
+                status={cardData.status}
               />
             </div>
 
             {isHost ? (
-              <div className="flex flex-col flex-1 gap-2 w-full md:w-auto">
+              <div className="flex flex-col gap-3 w-full lg:w-1/4 max-w-xs">
                 <Button
-                  size="sm"
-                  className="text-black rounded-md-med px-3 md:px-4 text-sm md:text-lblm w-full"
+                  onClick={handleOpenShareModal}
+                  className="text-black rounded-md-med px-4 text-sm w-full"
                 >
-                  Share This event
+                  Share This auction
                   <Share2 className="h-4 w-4 ml-2" />
                 </Button>
 
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="rounded-md-med text-sm md:text-lblm border-action-primary hover:bg-action-primary hover:text-black bg-transparent text-action-primary px-3 md:px-4"
+                  
+                  className="rounded-md-med text-sm border-action-primary hover:bg-action-primary hover:text-black bg-transparent text-action-primary px-4"
                   onClick={handleOpenCancelModal}
+                  disabled={!isContractInitialized || !contractService}
                 >
                   <Trash className="h-4 w-4 mr-2" />
-                  Cancel this event
+                  Cancel this auction
                 </Button>
+                
+                {(!isContractInitialized || !contractService) && (
+                  <p className="text-xs text-gray-400 text-center">
+                    Para wallet connection required for cancellation
+                  </p>
+                )}
               </div>
             ) : (
-              <div className="flex-1 flex flex-col gap-2">
+              <div className="flex flex-col gap-3 w-full lg:w-1/4 max-w-xs">
                 <Button
-                  className="w-full bg-yellow-500 rounded-md-med px-3 md:px-4 text-sm md:text-lblm"
+                  className="w-full bg-yellow-500 rounded-md-med px-4 text-sm"
                   onClick={handleMintEvent}
                 >
                   Mint Event
                 </Button>
                 <Button
-                  className="rounded-md-med px-3 md:px-4 text-sm md:text-lblm w-full"
+                  className="rounded-md-med px-4 text-sm w-full"
                   onClick={handleOpenBidModal}
                   disabled={!isLoggedIn || !account.isConnected}
                 >
@@ -976,7 +1286,7 @@ const HostEventDetails = () => {
             />
           </center>
           <div className="w-full flex items-center justify-center my-6 md:my-8">
-            <div className="w-[90%] md:w-[7 0%]">
+            <div className="w-[90%] md:w-[70%]">
               <DivTable
                 rows={transactionTableData.rows}
                 columns={transactionTableData.columns}
@@ -1002,7 +1312,7 @@ const HostEventDetails = () => {
           <div className="relative z-10 max-w-md mx-auto">
             <BiddingComponent 
               auctionId={auctionData.id}
-              currentBid={auctionData.highestBid || "0"}
+              currentBid={auctionData.highestBid}
               reservePrice={auctionData.reservePrice}
               onBidSuccess={handleBidSuccess}
               onClose={handleCloseBidModal}
@@ -1020,7 +1330,25 @@ const HostEventDetails = () => {
         contractService={contractService}
         onCancelSuccess={handleCancelSuccess}
       />
+
+      {/* Share Modal */}
+      <ShareModal 
+        isOpen={isShareModalOpen}
+        onClose={handleCloseShareModal}
+        auctionData={auctionData ? {
+          id: auctionData.id,
+          eventTitle: auctionData.eventName || `Event #${auctionData.id}`,
+          sellerName: auctionData.sellerName || "Host",
+          eventDate: auctionData.dateOfEvent || new Date().toISOString().split('T')[0],
+          eventTime: `${auctionData.startTime || "00:00"} - ${auctionData.endTime || "01:00"}`,
+          floorPrice: auctionData.reservePrice,
+          currentBid: auctionData.highestBid,
+          profileImage: auctionData.profileImage || "/assets/home-page/person.png"
+
+        } : undefined}
+      />
     </div>
+
   );
 };
 

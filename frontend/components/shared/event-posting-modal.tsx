@@ -8,7 +8,7 @@ import { FormInput } from "@/components/ui/form-input";
 import { FormSelect, FormSelectItem } from "@/components/ui/form-select";
 import { FormField } from "@/components/ui/form-field";
 import { FormButton } from "@/components/ui/form-button";
-import TrendingCard from "../cards/trending-card";
+import EventHorizontalCard from "../cards/event-horizontal-card";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount, useSignTransaction, useClient } from "@getpara/react-sdk";
 import { useCachedUserMetadata } from "@/components/auth";
@@ -64,10 +64,10 @@ export default function EventPostingModal({
 		inviteCode: "",
 		eventName: "",
 		sellerName: twitterData?.displayName || "",
-		dateOfEvent: "2025-09-11",
+		dateOfEvent: "2025-09-27",
 		startTime: "10:00",
 		endTime: "11:00",
-		closingDate: "2025-09-10",
+		closingDate: "2025-09-26",
 		closingTime: "11:00",
 		floorPrice: "0.1",
 		twitterId: twitterData?.username || "",
@@ -349,250 +349,6 @@ export default function EventPostingModal({
 		}
 	};
 
-	// Test all contract functions with ParaEthersSigner
-	const handleTestParaWallet = async () => {
-		try {
-			toast.info('Testing ParaEthersSigner with all contract functions...');
-			
-			if (!contractService) {
-				toast.error('Contract service not initialized');
-				return;
-			}
-			
-			// Test all contract functions
-			const results = await contractService!.testAllContractFunctions();
-			
-			// Show individual results
-			Object.entries(results).forEach(([functionName, success]) => {
-				if (success) {
-					toast.success(`✅ ${functionName} - Para wallet working!`);
-				} else {
-					toast.error(`❌ ${functionName} - Para wallet failed, using MetaMask`);
-				}
-			});
-			
-			// Summary
-			const totalTests = Object.keys(results).length;
-			const passedTests = Object.values(results).filter(result => result).length;
-			
-			if (passedTests === totalTests) {
-				toast.success(`🎉 All ${totalTests} contract functions work with Para wallet!`);
-			} else if (passedTests > 0) {
-				toast.info(`⚡ ${passedTests}/${totalTests} functions work with Para wallet. Others use MetaMask fallback.`);
-			} else {
-				toast.error(`❌ Para wallet failed for all functions. All transactions will use MetaMask.`);
-			}
-			
-		} catch (error) {
-			toast.error('Contract function tests failed: ' + (error as Error).message);
-		}
-	};
-
-	// Test message signing with Para wallet (no gas required)
-	const handleTestMessageSigning = async () => {
-		try {
-			toast.info('Testing Para wallet message signing...');
-			
-			if (!account.isConnected) {
-				toast.error('Please connect your wallet first');
-				return;
-			}
-
-			if (!paraClient) {
-				toast.error('Para client not available');
-				return;
-			}
-
-			// Create a test message with current timestamp
-			const testMessage = `Para Wallet Test - ${new Date().toISOString()}`;
-			
-			const rpcUrl = 'https://api.avax-test.network/ext/bc/C/rpc';	
-			const chainId = 43113;
-
-			const provider = new ethers.JsonRpcProvider(rpcUrl, chainId, {
-				staticNetwork: true
-			  });
-			const paraEthersSigner = new (await import('@getpara/ethers-v6-integration')).ParaEthersSigner(paraClient as any, provider);
-			
-			// Sign the message using ParaEthersSigner (handles signature format properly)
-			const signature = await paraEthersSigner.signMessage(testMessage);
-			
-			// Verify the signature using ethers
-			const recoveredAddress = ethers.verifyMessage(testMessage, signature);
-			const expectedAddress = account.embedded.wallets?.[0]?.address;
-			
-			// Check if addresses match
-			const isValid = recoveredAddress.toLowerCase() === expectedAddress?.toLowerCase();
-			
-			if (isValid) {
-				toast.success('✅ Para wallet message signing working perfectly!');
-				console.log('✅ Message signing test results:');
-				console.log('  - Original message:', testMessage);
-				console.log('  - Signature:', signature);
-				console.log('  - Recovered address:', recoveredAddress);
-				console.log('  - Expected address:', expectedAddress);
-				console.log('  - Signature valid:', isValid);
-			} else {
-				toast.error('❌ Message signing failed - address mismatch');
-				console.error('❌ Message signing test failed:');
-				console.error('  - Recovered address:', recoveredAddress);
-				console.error('  - Expected address:', expectedAddress);
-			}
-			
-		} catch (error) {
-			toast.error('Message signing test failed: ' + (error as Error).message);
-			console.error('❌ Message signing error:', error);
-		}
-	};
-
-	// Test AVAX transfer with Para wallet (real blockchain transaction)
-	const handleTestAvaxTransfer = async () => {
-		try {
-			toast.info('Testing AVAX transfer with Para wallet...');
-			
-			if (!account.isConnected) {
-				toast.error('Please connect your wallet first');
-				return;
-			}
-
-			if (!paraClient) {
-				toast.error('Para client not available');
-				return;
-			}
-			const rpcUrl = 'https://api.avax-test.network/ext/bc/C/rpc';
-			const chainId = 43113;
-			// Use ParaEthersSigner for real blockchain transactions
-			const provider = new ethers.JsonRpcProvider(rpcUrl, chainId, {
-				staticNetwork: true
-			  });
-			const paraEthersSigner = new (await import('@getpara/ethers-v6-integration')).ParaEthersSigner(paraClient as any, provider);
-			
-			// Check network
-			const network = await provider.getNetwork();
-			console.log('🌐 Network Info:');
-			console.log('  - Chain ID:', network.chainId);
-			console.log('  - Network name:', network.name);
-			console.log('  - Expected Chain ID for Fuji:', 43113);
-			
-			// Get the actual wallet address from ParaEthersSigner
-			const signerAddress = await paraEthersSigner.getAddress();
-			const accountAddress = account.embedded.wallets?.[0]?.address;
-			
-			// Check balance before transfer
-			const balance = await provider.getBalance(signerAddress);
-			const balanceInAvax = ethers.formatEther(balance);
-			
-			// Also check balance using direct RPC call
-			const directBalance = await provider.send('eth_getBalance', [signerAddress, 'latest']);
-			const directBalanceInAvax = ethers.formatEther(directBalance);
-			
-			console.log('🔍 Wallet Address Debug:');
-			console.log('  - ParaEthersSigner address:', signerAddress);
-			console.log('  - Account embedded address:', accountAddress);
-			console.log('  - Balance (getBalance):', balanceInAvax, 'AVAX');
-			console.log('  - Balance (direct RPC):', directBalanceInAvax, 'AVAX');
-			console.log('  - Balance in Wei:', balance.toString());
-			console.log('  - Direct balance in Wei:', directBalance);
-			
-			// Test recipient address (you can change this to any address)
-			const recipientAddress = "0x19e4aF5ddf305d5b3783071D18d6dc99807F92ee"; // Example address
-			const transferAmount = "0.001"; // 0.1 AVAX
-			
-			console.log('🚀 Starting AVAX transfer test:');
-			console.log('  - From:', signerAddress);
-			console.log('  - To:', recipientAddress);
-			console.log('  - Amount:', transferAmount, 'AVAX');
-			
-			// Check if balance is sufficient
-			const requiredAmount = ethers.parseEther(transferAmount);
-			if (balance < requiredAmount) {
-				console.log(`Insufficient balance. Required: ${transferAmount} AVAX, Available: ${balanceInAvax} AVAX`);
-				throw new Error(`Insufficient balance. Required: ${transferAmount} AVAX, Available: ${balanceInAvax} AVAX`);
-			}
-			
-			// Get gas price and nonce
-			const feeData = await provider.getFeeData();
-			const nonce = await provider.getTransactionCount(signerAddress, 'latest');
-			
-			// Construct the transaction with explicit parameters
-			const transaction = {
-				to: recipientAddress,
-				value: ethers.parseEther(transferAmount),
-				gasLimit: 21000, // Standard ETH transfer gas limit
-				gasPrice: feeData.gasPrice,
-				nonce: nonce
-			};
-			
-			console.log('📋 Transaction Details:');
-			console.log('  - Transaction object:', transaction);
-			console.log('  - Value in Wei:', transaction.value.toString());
-			console.log('  - Gas price:', feeData.gasPrice?.toString() || 'N/A');
-			
-			// Log nonce (already declared above)
-			console.log('  - Current nonce:', nonce);
-			
-			// Try to estimate gas first
-			try {
-				const gasEstimate = await provider.estimateGas({
-					from: signerAddress,
-					to: recipientAddress,
-					value: ethers.parseEther(transferAmount)
-				});
-				console.log('  - Gas estimate:', gasEstimate.toString());
-			} catch (gasError) {
-				console.error('  - Gas estimation failed:', gasError);
-			}
-			
-			// Try alternative approach - use signTransaction then broadcast
-			let tx;
-			try {
-				console.log('🔄 Trying signTransaction approach...');
-				const signedTx = await paraEthersSigner.signTransaction(transaction);
-				console.log('✅ Transaction signed:', signedTx);
-				
-				// Broadcast the signed transaction using the provider
-				tx = await provider.broadcastTransaction(signedTx);
-				console.log('📤 Transaction broadcasted:', tx);
-				console.log('📤 Transaction broadcasted:', tx.hash);
-			} catch (signError) {
-				console.log('❌ SignTransaction failed, trying sendTransaction...');
-				// Fallback to original method
-				tx = await paraEthersSigner.sendTransaction(transaction);
-				console.log('📤 Transaction sent:', tx.hash);
-			}
-			
-			toast.success(`✅ AVAX transfer initiated! Hash: ${tx.hash.slice(0, 10)}...`);
-			
-			// Wait for confirmation
-			toast.info('⏳ Waiting for transaction confirmation...');
-			const receipt = await tx.wait();
-			
-			if (receipt) {
-				console.log('✅ Transaction confirmed:');
-				console.log('  - Block number:', receipt.blockNumber);
-				console.log('  - Gas used:', receipt.gasUsed.toString());
-				console.log('  - Transaction hash:', receipt.hash);
-				
-				toast.success(`🎉 AVAX transfer confirmed in block ${receipt.blockNumber}!`);
-				toast.info(`🔗 View on explorer: https://subnets-test.avax.network/c-chain/tx/${receipt.hash}`);
-			} else {
-				console.log('⚠️ Transaction receipt not available');
-				toast.warning('⚠️ Transaction submitted but receipt not available');
-			}
-			
-		} catch (error) {
-			console.error('❌ AVAX transfer failed:', error);
-			
-			if (error instanceof Error && error.message.includes('insufficient funds')) {
-				toast.error('❌ Insufficient AVAX balance for transfer');
-				toast.info('💡 Get testnet AVAX from: https://faucet.avax.network/');
-			} else if (error instanceof Error && error.message.includes('user rejected')) {
-				toast.error('❌ Transaction rejected by user');
-			} else {
-				toast.error('AVAX transfer failed: ' + (error as Error).message);
-			}
-		}
-	};
 
 	const handleStartOver = () => {
 		setCurrentStep("create-event");
@@ -906,19 +662,39 @@ export default function EventPostingModal({
 				return (
 					<div className="p-4 md:p-8 space-y-4 md:space-y-6">
 						<div className="flex items-center justify-between">
-							<div className="space-y-1 md:space-y-2">
-								<p className="text-xs text-gray-400 uppercase tracking-wider">
-									STEP {stepNumber} OF 2
-								</p>
-								<h2 className="text-xl md:text-2xl font-semibold text-white">
-									Create an event
-								</h2>
+							<div className="space-y-1 md:space-y-2 relative">
+								{/* Futuristic step indicator */}
+								<div className="flex items-center space-x-2">
+									<p className="text-xs text-gray-400 uppercase tracking-wider">
+										STEP {stepNumber} OF 2
+									</p>
+									<div className="flex space-x-1">
+										<div className="w-2 h-2 bg-yellow-500/60 rounded-full animate-pulse"></div>
+										<div className="w-2 h-2 bg-gray-600 rounded-full"></div>
+									</div>
+								</div>
+								
+								{/* Enhanced title with glow effect */}
+								<div className="relative">
+									<h2 className="text-xl md:text-2xl font-semibold text-white relative z-10">
+										Create an event
+									</h2>
+									{/* Subtle glow behind title */}
+									<div className="absolute inset-0 text-xl md:text-2xl font-semibold text-yellow-500/20 blur-sm -z-10">
+										Create an event
+									</div>
+								</div>
+								
+								{/* Decorative line */}
+								<div className="w-16 h-px bg-gradient-to-r from-yellow-500/50 to-transparent"></div>
 							</div>
+							
+							{/* Enhanced close button with glass effect */}
 							<Button
 								variant="ghost"
 								size="icon"
 								onClick={handleCloseModal}
-								className="text-gray-400 hover:text-white p-2 md:p-3">
+								className="text-gray-400 hover:text-white p-2 md:p-3 bg-black/20 hover:bg-black/30 backdrop-blur-sm border border-white/10 hover:border-white/20 transition-all duration-300 rounded-full">
 								<svg
 									xmlns="http://www.w3.org/2000/svg"
 									width="24"
@@ -939,16 +715,18 @@ export default function EventPostingModal({
 
 						{/* Authentication Status */}
 						{!account.isConnected && (
-							<div className="bg-red-900/20 border border-red-500/30 rounded-2xl p-4">
-								<p className="text-red-400 text-sm">
+							<div className="bg-red-900/20 border border-red-500/30 rounded-2xl p-4 backdrop-blur-sm shadow-lg shadow-red-500/10 relative overflow-hidden">
+								<div className="absolute inset-0 bg-gradient-to-r from-red-500/5 to-transparent"></div>
+								<p className="text-red-400 text-sm relative z-10">
 									Please connect your wallet to create an auction
 								</p>
 							</div>
 						)}
 
 						{account.isConnected && !isContractInitialized && (
-							<div className="bg-yellow-900/20 border border-yellow-500/30 rounded-2xl p-4">
-								<p className="text-yellow-400 text-sm">
+							<div className="bg-yellow-900/20 border border-yellow-500/30 rounded-2xl p-4 backdrop-blur-sm shadow-lg shadow-yellow-500/10 relative overflow-hidden">
+								<div className="absolute inset-0 bg-gradient-to-r from-yellow-500/5 to-transparent"></div>
+								<p className="text-yellow-400 text-sm relative z-10">
 									Connecting to blockchain...
 								</p>
 							</div>
@@ -961,12 +739,13 @@ export default function EventPostingModal({
 									animate={{ opacity: 1, y: 0 }}
 									exit={{ opacity: 0, y: -20 }}
 									transition={{ duration: 0.5, ease: "easeOut" }}
-									className="bg-green-900/20 border border-green-500/30 rounded-2xl p-4"
+									className="bg-green-900/20 border border-green-500/30 rounded-2xl p-4 backdrop-blur-sm shadow-lg shadow-green-500/10 relative overflow-hidden"
 								>
-									<p className="text-green-400 text-sm">
+									<div className="absolute inset-0 bg-gradient-to-r from-green-500/5 to-transparent"></div>
+									<p className="text-green-400 text-sm relative z-10">
 										Connected to Avalanche Fuji Testnet
 									</p>
-									<p className="text-green-400/70 text-xs mt-1">
+									<p className="text-green-400/70 text-xs mt-1 relative z-10">
 										Wallet: {account.embedded.wallets?.[0]?.address?.slice(0, 6)}...{account.embedded.wallets?.[0]?.address?.slice(-4)}
 									</p>
 								</motion.div>
@@ -1082,8 +861,9 @@ export default function EventPostingModal({
 								
 								{/* Real-time duration display */}
 								{eventData.closingDate && eventData.closingTime && (
-									<div className="mt-2 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
-										<p className="text-xs text-gray-300 mb-1">Bidding Duration:</p>
+									<div className="mt-2 p-3 bg-gray-800/30 rounded-lg border border-gray-700/50 backdrop-blur-sm shadow-lg shadow-black/20 relative overflow-hidden">
+										<div className="absolute inset-0 bg-gradient-to-r from-gray-500/5 to-transparent"></div>
+										<p className="text-xs text-gray-300 mb-1 relative z-10">Bidding Duration:</p>
 										{(() => {
 											const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 											const now = new Date();
@@ -1093,12 +873,12 @@ export default function EventPostingModal({
 											const durationInHours = Math.floor(durationInMinutes / 60);
 											
 											if (durationInSeconds < 0) {
-												return <p className="text-red-400 text-sm">⚠️ Closing time is in the past</p>;
+												return <p className="text-red-400 text-sm relative z-10">⚠️ Closing time is in the past</p>;
 											} else if (durationInBlocks > 43200) {
-												return <p className="text-red-400 text-sm">❌ Duration exceeds 24 hours limit</p>;
+												return <p className="text-red-400 text-sm relative z-10">❌ Duration exceeds 24 hours limit</p>;
 											} else {
 												return (
-													<p className="text-green-400 text-sm">
+													<p className="text-green-400 text-sm relative z-10">
 														✅ {durationInHours > 0 ? `${durationInHours}h ` : ''}{durationInMinutes % 60}m 
 														<span className="text-gray-400 ml-2">({durationInBlocks} blocks)</span>
 													</p>
@@ -1177,30 +957,72 @@ export default function EventPostingModal({
 				return (
 					<div className="p-4 md:p-8 space-y-4 md:space-y-6">
 						<div className="flex items-center justify-between">
-							<div className="space-y-1 md:space-y-2">
-								<p className="text-xs text-gray-400 uppercase tracking-wider">
-									STEP {stepNumber} OF 2
-								</p>
-								<h2 className="text-xl md:text-2xl font-semibold text-white">Looks okay?</h2>
+							<div className="space-y-1 md:space-y-2 relative">
+								{/* Enhanced step indicator for preview */}
+								<div className="flex items-center space-x-2">
+									<p className="text-xs text-gray-400 uppercase tracking-wider">
+										STEP {stepNumber} OF 2
+									</p>
+									<div className="flex space-x-1">
+										<div className="w-2 h-2 bg-green-500/60 rounded-full animate-pulse"></div>
+										<div className="w-2 h-2 bg-yellow-500/60 rounded-full animate-pulse"></div>
+									</div>
+								</div>
+								
+								{/* Enhanced preview title */}
+								<div className="relative">
+									<h2 className="text-xl md:text-2xl font-semibold text-white relative z-10">
+										Looks okay?
+									</h2>
+									{/* Subtle glow behind title */}
+									<div className="absolute inset-0 text-xl md:text-2xl font-semibold text-green-500/20 blur-sm -z-10">
+										Looks okay?
+									</div>
+								</div>
+								
+								{/* Decorative line */}
+								<div className="w-16 h-px bg-gradient-to-r from-green-500/50 to-transparent"></div>
 							</div>
+							
+							{/* Enhanced back button */}
 							<Button
 								variant="ghost"
 								size="icon"
 								onClick={handlePrevStep}
-								className="text-gray-400 hover:text-white p-2 md:p-3">
+								className="text-gray-400 hover:text-white p-2 md:p-3 bg-black/20 hover:bg-black/30 backdrop-blur-sm border border-white/10 hover:border-white/20 transition-all duration-300 rounded-full">
 								<ArrowLeft className="h-4 w-4 md:h-5 md:w-5" />
 							</Button>
 						</div>
 
-						<TrendingCard
+						<EventHorizontalCard
 							profileImage={twitterData?.profileImageUrl || "/assets/home-page/person.png"}
 							name={twitterData?.displayName || "User"}
 							username={twitterData?.username || "username"}
-							eventTitle={eventData.eventName || "NFT Collection"}
+							eventTitle={eventData.eventName || "Event Title"}
 							eventDate={eventData.dateOfEvent || "2024-06-15"}
 							eventTime={`${eventData.startTime} - ${eventData.endTime}`}
 							floorPrice={eventData.floorPrice + " AVAX"}
-							currentBid="0.00 AVAX"
+							currentBid={eventData.floorPrice + " AVAX"}
+							endTime={undefined}
+							startTime={undefined}
+							status="new"
+							biddingDuration={(() => {
+								if (eventData.closingDate && eventData.closingTime) {
+									const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
+									const now = new Date();
+									const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
+									const durationInBlocks = Math.floor(durationInSeconds / 2);
+									const durationInMinutes = Math.floor(durationInBlocks / 30);
+									const durationInHours = Math.floor(durationInMinutes / 60);
+									
+									if (durationInHours > 0) {
+										return `${durationInHours}h ${durationInMinutes % 60}m`;
+									} else {
+										return `${durationInMinutes}m`;
+									}
+								}
+								return "24h";
+							})()}
 						/>
 
 						<div className="text-center space-y-2">
@@ -1208,29 +1030,6 @@ export default function EventPostingModal({
 							<p className="text-gray-300 text-sm md:text-base">{eventData.generatedLink}</p>
 						</div>
 
-						{/* Para Wallet Test Buttons */}
-						<div className="mb-4 space-y-3">
-							<FormButton
-								variant="outline"
-								onClick={handleTestMessageSigning}
-								className="w-full h-10 text-sm font-medium border-green-500 text-green-500 hover:bg-green-500 hover:text-black">
-								✍️ Test Message Signing (No Gas Required)
-							</FormButton>
-							
-							<FormButton
-								variant="outline"
-								onClick={handleTestAvaxTransfer}
-								className="w-full h-10 text-sm font-medium border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-black">
-								💰 Test AVAX Transfer (Real Transaction)
-							</FormButton>
-							
-							<FormButton
-								variant="outline"
-								onClick={handleTestParaWallet}
-								className="w-full h-10 text-sm font-medium border-yellow-500 text-yellow-500 hover:bg-yellow-500 hover:text-black">
-								🧪 Test All Contract Functions (8 Tests)
-							</FormButton>
-						</div>
 
 						<div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3">
 							<FormButton
@@ -1252,16 +1051,18 @@ export default function EventPostingModal({
 				return (
 					<div className="p-4 md:p-8 text-center space-y-4 md:space-y-6">
 						<div className="space-y-3 md:space-y-2">
-							<div className="flex justify-center">
+							<div className="flex justify-center relative">
 								{progressStage === "Complete" ? (
 									<motion.div
 										initial={{ scale: 0 }}
 										animate={{ scale: 1 }}
 										transition={{ duration: 0.5, ease: "easeOut" }}
-										className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center"
+										className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center shadow-2xl shadow-green-500/50 relative overflow-hidden"
 									>
+										{/* Glow effect */}
+										<div className="absolute inset-0 bg-green-500/30 rounded-full animate-ping"></div>
 										<svg
-											className="w-10 h-10 text-white"
+											className="w-10 h-10 text-white relative z-10"
 											fill="none"
 											stroke="currentColor"
 											viewBox="0 0 24 24"
@@ -1275,45 +1076,65 @@ export default function EventPostingModal({
 										</svg>
 									</motion.div>
 								) : (
-								<Image
-										src="/assets/loading_hour.gif"
-									alt="Loading"
-										width={170}
-									height={80}
-										className=" w-80px h-50px"
-										priority={true}
-								/>
+									<div className="relative">
+										{/* Enhanced loading animation with glow */}
+										<div className="absolute inset-0 bg-yellow-500/20 rounded-full blur-xl animate-pulse"></div>
+										<Image
+											src="/assets/loading_hour.gif"
+											alt="Loading"
+											width={170}
+											height={80}
+											className="w-80px h-50px relative z-10"
+											priority={true}
+										/>
+									</div>
 								)}
 							</div>
-							<h2 className="text-xl md:text-2xl font-semibold text-white animate-pulse">
-								{progressStage === "Complete" ? "Auction Created!" : "Creating Auction"}
-							</h2>
+							
+							{/* Enhanced title with glow */}
+							<div className="relative">
+								<h2 className="text-xl md:text-2xl font-semibold text-white animate-pulse relative z-10">
+									{progressStage === "Complete" ? "Auction Created!" : "Creating Auction"}
+								</h2>
+								{/* Subtle glow behind title */}
+								<div className="absolute inset-0 text-xl md:text-2xl font-semibold text-yellow-500/20 blur-sm animate-pulse -z-10">
+									{progressStage === "Complete" ? "Auction Created!" : "Creating Auction"}
+								</div>
+							</div>
+							
 							<p className="text-gray-400 text-sm md:text-base pb-3">{progressStage || "Broadcasting transaction to Avalanche"}</p>
 							<p className="text-xs md:text-sm text-gray-500 pt-0 ">
 								{progressDetails || "This may take a few moments..."}
 								{redirectCountdown > 0 && (
-									<span className="block mt-2 text-yellow-400 font-medium">
+									<span className="block mt-2 text-yellow-400 font-medium animate-pulse">
 										Redirecting to dashboard in {redirectCountdown} second{redirectCountdown !== 1 ? 's' : ''}...
 									</span>
 								)}
 							</p>
 							
-							{/* Dynamic Progress Bar */}
+							{/* Enhanced Dynamic Progress Bar */}
 							<div className="mt-4 space-y-3">
-								<div className="w-full bg-gray-700 rounded-full h-2">
+								<div className="w-full bg-gray-800/50 rounded-full h-3 backdrop-blur-sm border border-gray-600/30 relative overflow-hidden">
+									{/* Background glow */}
+									<div className="absolute inset-0 bg-gradient-to-r from-gray-600/20 to-gray-700/20 rounded-full"></div>
+									
 									<motion.div 
-										className="bg-gradient-to-r from-yellow-500 to-green-500 h-2 rounded-full shadow-lg"
+										className="bg-gradient-to-r from-yellow-500 to-green-500 h-3 rounded-full shadow-lg relative overflow-hidden"
 										initial={{ width: "0%" }}
 										animate={{ width: `${progressPercentage}%` }}
 										transition={{ duration: 0.5, ease: "easeOut" }}
-									/>
-								</div>
-								<div className="flex justify-between items-center text-xs text-gray-400">
-									<span className="font-medium">{progressStage || "Processing..."}</span>
-									<span className="font-bold text-yellow-400">{progressPercentage}%</span>
+									>
+										{/* Shine effect on progress bar */}
+										<div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-pulse"></div>
+									</motion.div>
 								</div>
 								
-								{/* Progress Stages Indicator */}
+								<div className="flex justify-between items-center text-xs text-gray-400">
+									<span className="font-medium">{progressStage || "Processing..."}</span>
+									<span className="font-bold text-yellow-400 animate-pulse">{progressPercentage}%</span>
+								</div>
+								
+								{/* Enhanced Progress Stages Indicator */}
 								<div className="flex justify-center space-x-2 mt-2">
 									{['Validation', 'Data Preparation', 'Transaction Preparation', 'Transaction Signing', 'Transaction Broadcasting', 'Backend Recording', 'Complete'].map((stage, index) => {
 										const stagePercentage = (index + 1) * 14.28; // 100/7 stages
@@ -1323,15 +1144,20 @@ export default function EventPostingModal({
 										return (
 											<div
 												key={stage}
-												className={`w-2 h-2 rounded-full transition-all duration-300 ${
+												className={`w-3 h-3 rounded-full transition-all duration-300 relative ${
 													isCurrent 
-														? 'bg-yellow-400 scale-125 shadow-lg' 
+														? 'bg-yellow-400 scale-125 shadow-lg shadow-yellow-400/50' 
 														: isActive 
-															? 'bg-green-400' 
-															: 'bg-gray-600'
+															? 'bg-green-400 shadow-lg shadow-green-400/30' 
+															: 'bg-gray-600/50 backdrop-blur-sm'
 												}`}
 												title={stage}
-											/>
+											>
+												{/* Glow effect for current stage */}
+												{isCurrent && (
+													<div className="absolute inset-0 bg-yellow-400/30 rounded-full animate-ping"></div>
+												)}
+											</div>
 										);
 									})}
 								</div>
@@ -1394,8 +1220,44 @@ export default function EventPostingModal({
 
 	return (
 		<div className="fixed inset-0 -z-10 flex items-center justify-center p-4 mt-14 md:mt-7">
-			<div className="font-sans bg-[var(--srf-l2,hsla(0,0%,11%,0.9))] border border-light w-full max-w-[600px] mx-auto rounded-3xl p-0 max-h-[80vh] md:max-h-[80vh] overflow-y-auto no-scrollbar">
-				{renderModalContent()}
+			{/* Backdrop */}
+			{/* Subtle animated background */}
+			<div className="absolute inset-0 overflow-hidden">
+				{/* Minimal geometric patterns */}
+				<div className="absolute top-0 left-0 w-full h-full opacity-5">
+					<div className="absolute top-10 left-10 w-32 h-32 bg-gradient-to-br from-blue-500/10 to-purple-600/10 rounded-full blur-3xl animate-pulse"></div>
+					<div className="absolute top-1/3 right-20 w-24 h-24 bg-gradient-to-br from-cyan-500/10 to-blue-600/10 rounded-full blur-2xl animate-pulse delay-1000"></div>
+					<div className="absolute bottom-20 left-1/4 w-40 h-40 bg-gradient-to-br from-purple-500/10 to-pink-600/10 rounded-full blur-3xl animate-pulse delay-2000"></div>
+				</div>
+				
+				{/* Subtle grid pattern */}
+				<div className="absolute inset-0 opacity-[0.02]" style={{
+					backgroundImage: `radial-gradient(circle at 1px 1px, rgba(255,255,255,0.3) 1px, transparent 0)`,
+					backgroundSize: '20px 20px'
+				}}></div>
+				
+				{/* Minimal floating dots */}
+				<div className="absolute inset-0">
+					<div className="absolute top-1/4 left-1/4 w-1 h-1 bg-white/20 rounded-full animate-ping opacity-20"></div>
+					<div className="absolute top-3/4 right-1/3 w-1 h-1 bg-blue-400/20 rounded-full animate-ping opacity-20 delay-1000"></div>
+					<div className="absolute top-1/2 left-1/3 w-1 h-1 bg-purple-400/20 rounded-full animate-ping opacity-20 delay-2000"></div>
+				</div>
+			</div>
+			
+			{/* Glass Effect Modal */}
+			<div className="relative font-sans w-full max-w-[600px] mx-auto rounded-3xl max-h-[80vh] md:max-h-[80vh] overflow-y-auto no-scrollbar
+				bg-black/20 backdrop-blur-xl border border-white/10 
+				shadow-2xl shadow-black/50
+				before:absolute before:inset-0 before:rounded-3xl before:bg-gradient-to-br before:from-white/5 before:to-transparent before:pointer-events-none
+				after:absolute after:inset-0 after:rounded-3xl after:bg-gradient-to-tl after:from-transparent after:to-white/5 after:pointer-events-none">
+				
+				{/* Shine effect overlay */}
+				<div className="absolute inset-0 rounded-3xl bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-1000 pointer-events-none"></div>
+				
+				{/* Content */}
+				<div className="relative z-10">
+					{renderModalContent()}
+				</div>
 			</div>
 		</div>
 	);

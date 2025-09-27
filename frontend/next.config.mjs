@@ -11,19 +11,49 @@ const nextConfig = {
   
   // Enable image optimization with proper configuration
   images: {
-    unoptimized: false, // Enable optimization for better performance
+    unoptimized: true, // Disable optimization to avoid SSL issues
     formats: ['image/webp', 'image/avif'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 60,
-    // Add domains for external images if needed
-    domains: [
-      'pbs.twimg.com', 
-      'abs.twimg.com', 
-      'example.com', // For test data
-      'via.placeholder.com', // For placeholder images
-      'images.unsplash.com', // For additional image sources
-      'cdn.pixabay.com' // For additional image sources
+    // Use remotePatterns instead of deprecated domains
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'pbs.twimg.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'abs.twimg.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'example.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'via.placeholder.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.pixabay.com',
+        port: '',
+        pathname: '/**',
+      }
     ],
     // Configure for Vercel deployment
     loader: 'default',
@@ -39,6 +69,11 @@ const nextConfig = {
     // Fix for Para SDK Stencil components
     config.externals = config.externals || [];
     config.externals.push('pino-pretty', 'lokijs', 'encoding');
+    
+    // Add SSL bypass for development to fix Twitter image certificate issues
+    if (process.env.NODE_ENV === 'development') {
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
     
     // Add fallbacks for browser (Para SDK requirements)
     if (!isServer) {
