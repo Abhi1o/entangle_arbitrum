@@ -35,6 +35,9 @@ const ProfileCard = ({
     ? "/assets/home-page/person.png" 
     : profileImage;
 
+  // Check if it's an external URL (Twitter, etc.) that needs special handling
+  const isExternalUrl = imageSrc.startsWith('http') && !imageSrc.startsWith('/');
+
   const handleFollow = () => {
     if (onFollow) {
       onFollow();
@@ -60,15 +63,25 @@ const ProfileCard = ({
         {/* Profile Image Section - 1:1 Square Ratio */}
         <div className="relative w-full aspect-square p-3">
           <div className="w-full h-full rounded-[30px] overflow-hidden">
-            <Image
-              width={400}
-              height={400}
-              src={imageSrc}
-              alt={`${name}'s profile`}
-              className="w-full h-full object-cover"
-              onError={() => setImageError(true)}
-              unoptimized={imageSrc.startsWith('/assets/')}
-            />
+            {isExternalUrl ? (
+              <img
+                src={imageSrc}
+                alt={`${name}'s profile`}
+                className="w-full h-full object-cover"
+                onError={() => setImageError(true)}
+                loading="lazy"
+              />
+            ) : (
+              <Image
+                width={400}
+                height={400}
+                src={imageSrc}
+                alt={`${name}'s profile`}
+                className="w-full h-full object-cover"
+                onError={() => setImageError(true)}
+                unoptimized={imageSrc.startsWith('/assets/')}
+              />
+            )}
           </div>
         </div>
 

@@ -224,7 +224,7 @@ export class TransactionService {
       // Create contract instance
       const contract = new ethers.Contract(
         networkConfig.contractAddress,
-        MEETING_AUCTION_ABI,
+        MEETING_AUCTION_ABI as any,
         paraEthersSigner
       );
       

@@ -113,6 +113,9 @@ const TrendingCard = ({
     ? "/assets/home-page/person.png" 
     : profileImage;
 
+  // Check if it's an external URL (Twitter, etc.) that needs special handling
+  const isExternalUrl = imageSrc.startsWith('http') && !imageSrc.startsWith('/');
+
   // Dynamic status calculation based on real-time data
   const getDynamicStatus = () => {
     if (isEnded) return "ended";
@@ -207,15 +210,25 @@ const TrendingCard = ({
             {/* Gradient overlay for depth */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/60 z-10" />
 
-          <Image
+          {isExternalUrl ? (
+            <img
+              src={imageSrc}
+              alt={`${name}'s profile`}
+              className="w-full h-full object-cover"
+              onError={() => setImageError(true)}
+              loading="lazy"
+            />
+          ) : (
+            <Image
               width={400}
               height={400}
-            src={imageSrc}
-            alt={`${name}'s profile`}
-            className="w-full h-full object-cover"
-            onError={() => setImageError(true)}
+              src={imageSrc}
+              alt={`${name}'s profile`}
+              className="w-full h-full object-cover"
+              onError={() => setImageError(true)}
               unoptimized={imageSrc.startsWith("/assets/")}
-          />
+            />
+          )}
 
             {/* Subtle inner glow effect */}
             <div className="absolute inset-0 rounded-[30px] shadow-inner shadow-white/5" />

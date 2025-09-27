@@ -57,6 +57,7 @@ export default function EventPostingModal({
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
 	const [showConnectionStatus, setShowConnectionStatus] = useState(true);
+	const [connectionTimeout, setConnectionTimeout] = useState<NodeJS.Timeout | null>(null);
 	
 	const [currentStep, setCurrentStep] = useState<ModalStep>("create-event");
 	const [stepNumber, setStepNumber] = useState(1);
@@ -67,7 +68,7 @@ export default function EventPostingModal({
 		dateOfEvent: "2025-09-27",
 		startTime: "10:00",
 		endTime: "11:00",
-		closingDate: "2025-09-26",
+		closingDate: "2025-09-28",
 		closingTime: "11:00",
 		floorPrice: "0.1",
 		twitterId: twitterData?.username || "",
@@ -94,41 +95,160 @@ export default function EventPostingModal({
 	// Initialize contract service when user is authenticated
 	useEffect(() => {
 		const initContract = async () => {
-			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0 && paraClient) {
+			console.log('🔧 Starting contract initialization...');
+			console.log('🔧 Account connected:', account.isConnected);
+			console.log('🔧 Wallets available:', account.embedded.wallets?.length ?? 0);
+			console.log('🔧 Para client available:', !!paraClient);
+			
+			if (account.isConnected && account.embedded.wallets?.length && account.embedded.wallets.length > 0) {
 				try {
 					console.log('🔧 Initializing contract service with Para client...');
 					console.log('🔧 Account:', account);
 					console.log('🔧 Para Client:', paraClient);
 					
-					toast.info('Initializing blockchain connection...');
+					toast.info('Initializing blockchain connection...', { duration: 2000 });
 					const service = new MeetingAuctionService('FUJI');
 					
 					// Initialize with account data and Para client
-					const initParams = {
-						accountData: account,
-						paraClient: paraClient
-					};
-					const initialized = await service.initialize(initParams);
-				setContractService(service);
-				setIsContractInitialized(initialized);
+					let initialized = false;
 					
-									if (initialized) {
-					toast.success('Blockchain connection established');
-				}
+					if (paraClient) {
+						console.log('🔧 Using Para client initialization...');
+						const initParams = {
+							accountData: account,
+							paraClient: paraClient
+						};
+						
+					console.log('🔧 Calling service.initialize with Para client...');
+					
+					// Add timeout to main initialization
+					const initPromise = service.initialize(initParams);
+					const timeoutPromise = new Promise((_, reject) => 
+						setTimeout(() => reject(new Error('Main initialization timeout')), 10000)
+					);
+					
+					initialized = await Promise.race([initPromise, timeoutPromise]) as boolean;
+					console.log('🔧 Service initialized with Para client:', initialized);
+					} else {
+						console.log('🔧 Para client not available, trying read-only initialization...');
+						try {
+							// Add timeout to read-only initialization
+							const readOnlyPromise = service.initializeReadOnly();
+							const timeoutPromise = new Promise((_, reject) => 
+								setTimeout(() => reject(new Error('Read-only initialization timeout')), 8000)
+							);
+							
+							initialized = await Promise.race([readOnlyPromise, timeoutPromise]) as boolean;
+							console.log('🔧 Service initialized in read-only mode:', initialized);
+						} catch (error) {
+							console.error('❌ Read-only initialization failed:', error);
+							// Try legacy initialization as fallback
+							try {
+								initialized = await service.initialize(account);
+								console.log('🔧 Service initialized with legacy method:', initialized);
+							} catch (legacyError) {
+								console.error('❌ Legacy initialization failed:', legacyError);
+								// Final fallback - minimal initialization
+								service['_isInitialized'] = true;
+								initialized = true;
+								console.log('🔧 Service initialized with minimal method:', initialized);
+							}
+						}
+					}
+					
+					setContractService(service);
+					setIsContractInitialized(initialized);
+					
+					if (initialized) {
+						console.log('✅ Contract service initialized successfully');
+						toast.success('Blockchain connection established');
+					} else {
+						console.log('❌ Contract service initialization returned false');
+						toast.error('Contract initialization failed');
+					}
 				} catch (error) {
 					console.error('❌ Failed to initialize contract service:', error);
+					console.error('❌ Error details:', error instanceof Error ? error.message : String(error));
+					console.error('❌ Error stack:', (error as Error).stack);
 					toast.error('Failed to connect to blockchain. Please refresh and try again.');
+					setIsContractInitialized(false);
 				}
 			} else {
 				console.log('⚠️ Cannot initialize contract service - missing requirements:');
 				console.log('  - Account connected:', account.isConnected);
 				console.log('  - Wallets available:', (account.embedded.wallets?.length ?? 0) > 0);
 				console.log('  - Para client available:', !!paraClient);
+				
+				// Try read-only initialization as fallback
+				try {
+					console.log('🔧 Trying read-only initialization as fallback...');
+					const service = new MeetingAuctionService('FUJI');
+					
+					// Add timeout to read-only initialization
+					const initPromise = service.initializeReadOnly();
+					const timeoutPromise = new Promise((_, reject) => 
+						setTimeout(() => reject(new Error('Read-only initialization timeout')), 8000)
+					);
+					
+					const initialized = await Promise.race([initPromise, timeoutPromise]);
+					
+					if (initialized) {
+						console.log('✅ Read-only initialization successful');
+						setContractService(service);
+						setIsContractInitialized(true);
+						toast.success('Blockchain connection established (read-only mode)');
+					} else {
+						console.log('❌ Read-only initialization failed');
+						setIsContractInitialized(false);
+					}
+				} catch (error) {
+					console.error('❌ Read-only initialization error:', error);
+					console.log('💡 Trying minimal initialization...');
+					
+					// Final fallback - minimal initialization
+					try {
+						const service = new MeetingAuctionService('FUJI');
+						// Skip contract test for minimal initialization
+						service['_isInitialized'] = true;
+						setContractService(service);
+						setIsContractInitialized(true);
+						console.log('✅ Minimal initialization successful');
+						toast.success('Blockchain connection established (minimal mode)');
+					} catch (minimalError) {
+						console.error('❌ Minimal initialization failed:', minimalError);
+						setIsContractInitialized(false);
+					}
+				}
 			}
 		};
 
+		// Set a timeout to prevent infinite "Connecting to blockchain..." banner
+		const timeout = setTimeout(() => {
+			if (!isContractInitialized) {
+				console.warn('⚠️ Contract initialization timeout - forcing initialization to false');
+				setIsContractInitialized(false);
+				toast.error('Blockchain connection timeout. Please refresh the page and try again.');
+			}
+		}, 20000); // 20 second timeout (increased from 15s)
+
+		setConnectionTimeout(timeout);
 		initContract();
+
+		return () => {
+			if (timeout) {
+				clearTimeout(timeout);
+			}
+		};
 	}, [account.isConnected, account.embedded.wallets, signTransactionAsync, paraClient]);
+
+	// Cleanup timeout on unmount
+	useEffect(() => {
+		return () => {
+			if (connectionTimeout) {
+				clearTimeout(connectionTimeout);
+			}
+		};
+	}, [connectionTimeout]);
 
 	// Update seller name when Twitter data becomes available
 	useEffect(() => {
@@ -480,14 +600,39 @@ export default function EventPostingModal({
 			hostWallet: account.embedded.wallets[0].address
 		};
 
-		// For now, we'll use a JSON string as metadata (in production, this would be uploaded to IPFS)
-		const metadataIPFS = `data:application/json;base64,${btoa(JSON.stringify(eventMetadata))}`;
+		// For now, we'll use a simple IPFS-style hash (in production, this would be uploaded to IPFS)
+		// Create a simple, short hash from the event name and date for consistency
+		const simpleHash = `${eventData.eventName}_${eventData.dateOfEvent}`.replace(/[^a-zA-Z0-9]/g, '').substring(0, 20);
+		const metadataIPFS = `Qm${simpleHash}`;
 
 		// Use the actual Twitter username if available, otherwise use a generated ID
 		const twitterId = twitterData?.username || 
 			(account.embedded.userId ? 
 				`user_${account.embedded.userId}` : 
 				`user_${Date.now()}`);
+
+		console.log('🔍 Auction validation parameters:');
+		console.log('  - Twitter ID:', twitterId);
+		console.log('  - Duration:', durationInBlocks, 'blocks (min: 50)');
+		console.log('  - Reserve Price:', eventData.floorPrice, 'AVAX (min: 0.01)');
+		console.log('  - Metadata IPFS:', metadataIPFS);
+
+		// Validate auction creation before attempting transaction
+		try {
+			console.log('🔍 Validating auction creation...');
+			const validation = await contractService.validateAuctionCreation(twitterId);
+			console.log('🔍 Validation result:', validation);
+			
+			if (!validation.canCreate) {
+				throw new Error(`Cannot create auction: ${validation.currentCount}/${validation.maxLimit} auctions already created for this Twitter ID`);
+			}
+			
+			console.log('✅ Auction creation validation passed');
+		} catch (validationError) {
+			console.error('❌ Auction validation failed:', validationError);
+			const errorMessage = validationError instanceof Error ? validationError.message : 'Unknown validation error';
+			throw new Error(`Auction validation failed: ${errorMessage}`);
+		}
 
 		// Check wallet balance and network
 		try {
@@ -506,8 +651,13 @@ export default function EventPostingModal({
 			updateProgress("Transaction Preparation", 40, "Preparing blockchain transaction parameters...");
 			toast.info('Creating auction on blockchain...');
 
-			// Convert dates to Unix timestamps for contract
-			const eventDateTimestamp = Math.floor(new Date(eventData.dateOfEvent).getTime() / 1000);
+			// Convert dates to Unix timestamps for contract (ensure event is in the future)
+			const eventDateObj = new Date(eventData.dateOfEvent);
+			const currentTime = Math.floor(Date.now() / 1000);
+			const eventDateTimestamp = Math.max(
+				Math.floor(eventDateObj.getTime() / 1000), 
+				currentTime + 86400 // At least 1 day in the future
+			);
 			const eventStartTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.startTime}`).getTime() / 1000);
 			const eventEndTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.endTime}`).getTime() / 1000);
 

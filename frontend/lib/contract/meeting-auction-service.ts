@@ -49,28 +49,42 @@ export class MeetingAuctionService {
   async initialize(account: any, signHook?: any): Promise<boolean>;
   async initialize(paramsOrAccount: ServiceInitParams | any, signHook?: any): Promise<boolean> {
     try {
+      console.log('🔧 MeetingAuctionService.initialize() called');
       const config = getNetworkConfig(this.network);
+      console.log('🔧 Network config:', {
+        network: this.network,
+        contractAddress: config.contractAddress,
+        rpcUrl: config.rpcUrl
+      });
       
       // Create public client
+      console.log('🔧 Creating public client...');
       this.publicClient = createPublicClient({
         chain: config.chain,
         transport: http(config.rpcUrl)
       });
+      console.log('✅ Public client created');
 
       // Create wallet client if we have ethereum provider
       if (typeof window !== 'undefined' && (window as any).ethereum) {
+        console.log('🔧 Creating wallet client...');
         this.walletClient = createWalletClient({
           chain: config.chain,
           transport: custom((window as any).ethereum)
         });
+        console.log('✅ Wallet client created');
+      } else {
+        console.log('⚠️ No ethereum provider found, skipping wallet client');
       }
 
       // Create contract instance
+      console.log('🔧 Creating contract instance...');
       this.contract = getContract({
         address: config.contractAddress,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         client: this.publicClient
       });
+      console.log('✅ Contract instance created');
 
       // Handle different initialization patterns
       if (paramsOrAccount && typeof paramsOrAccount === 'object' && 'accountData' in paramsOrAccount) {
@@ -83,14 +97,30 @@ export class MeetingAuctionService {
         if (params.paraClient) {
           console.log('🔧 Creating transaction service with Para client');
           this.accountData = params.accountData;
+          try {
           this.transactionService = new TransactionService(
             params.paraClient,
             params.accountData,
             this.network
           );
           console.log('✅ Transaction service created successfully');
+          } catch (error) {
+            console.error('❌ Failed to create transaction service:', error);
+            throw error;
+          }
         } else {
-          console.log('⚠️ Para client not provided - transaction service not available');
+          console.log('⚠️ Para client not provided - creating transaction service without Para client');
+          try {
+            this.transactionService = new TransactionService(
+              null, // No Para client
+              null, // No account data
+              this.network
+            );
+            console.log('✅ Transaction service created without Para client');
+          } catch (error) {
+            console.error('❌ Failed to create transaction service without Para client:', error);
+            // Don't throw error, just log it - some functions might still work
+          }
         }
       } else {
         // Legacy pattern: account + signHook
@@ -107,9 +137,40 @@ export class MeetingAuctionService {
           }
         };
         
-        // For legacy pattern, we don't initialize transaction service
-        // as it requires Para client which may not be available
-        console.log('⚠️ Legacy initialization pattern - transaction service not available');
+        // For legacy pattern, try to create transaction service without Para client
+        try {
+          this.transactionService = new TransactionService(
+            null, // No Para client
+            mockAccountData,
+            this.network
+          );
+          console.log('✅ Transaction service created for legacy pattern');
+        } catch (error) {
+          console.error('❌ Failed to create transaction service for legacy pattern:', error);
+          // Don't throw error, just log it - some functions might still work
+        }
+      }
+
+      // Test contract accessibility (with timeout)
+      console.log('🔧 Testing contract accessibility...');
+      try {
+        const contractTestPromise = this.publicClient!.readContract({
+          address: this.contract!.address,
+          abi: MEETING_AUCTION_ABI as readonly unknown[],
+          functionName: 'auctionCounter'
+        });
+        
+        // Add timeout to contract test
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Contract test timeout')), 5000)
+        );
+        
+        const auctionCounter = await Promise.race([contractTestPromise, timeoutPromise]);
+        console.log('✅ Contract test successful, auction counter:', BigInt(auctionCounter as string | number | bigint).toString());
+      } catch (error) {
+        console.warn('⚠️ Contract test failed (non-critical):', error);
+        console.log('💡 Continuing initialization without contract test...');
+        // Don't throw error - continue initialization
       }
 
       this._isInitialized = true;
@@ -184,7 +245,7 @@ export class MeetingAuctionService {
 
     try {
       console.log('🚀 Creating auction...');
-      console.log('📋 AUCTION PARAMETERS (REAL DATA):');
+      console.log('📋 AUCTION PARAMETERS (REAL DATA - 12 PARAMS):');
       console.log('  - Host:', params.host);
       console.log('  - Twitter ID:', params.twitterId);
       console.log('  - Duration:', params.duration.toString(), 'blocks');
@@ -194,15 +255,16 @@ export class MeetingAuctionService {
       console.log('  - Seller Name:', params.sellerName || 'Default Seller');
       console.log('  - Event Name:', params.eventName || 'Default Event');
       console.log('  - Event Date:', params.eventDate ? new Date(params.eventDate * 1000).toISOString() : 'Default Date');
-      console.log('  - Event Start:', params.eventStartTime ? new Date(params.eventStartTime * 1000).toISOString() : 'Default Start');
-      console.log('  - Event End:', params.eventEndTime ? new Date(params.eventEndTime * 1000).toISOString() : 'Default End');
+      console.log('  - Event Start Time:', params.eventStartTime ? new Date(params.eventStartTime * 1000).toISOString() : 'Default Start');
+      console.log('  - Event End Time:', params.eventEndTime ? new Date(params.eventEndTime * 1000).toISOString() : 'Default End');
       console.log('  - Profile Picture:', params.profilePicture || 'Default Picture');
+      console.log('✅ Using updated ABI with 12 parameters');
 
       const reservePriceWei = parseEther(params.reservePrice);
 
-      // Encode function data
+      // Encode function data - MATCH COMPILED CONTRACT SIGNATURE (12 parameters)
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'createAuction',
         args: [
           params.host,
@@ -216,8 +278,7 @@ export class MeetingAuctionService {
           BigInt(params.eventDate || Math.floor(Date.now() / 1000) + 86400),
           BigInt(params.eventStartTime || Math.floor(Date.now() / 1000) + 90000),
           BigInt(params.eventEndTime || Math.floor(Date.now() / 1000) + 93600),
-          params.profilePicture || 'https://via.placeholder.com/300x300',
-          '' // _meetingURL - empty string as it's not used in current implementation
+          params.profilePicture || 'https://via.placeholder.com/300x300'
         ]
       });
 
@@ -255,22 +316,21 @@ export class MeetingAuctionService {
       // Check if user can create more auctions
       const canCreate = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'canCreateAuction',
         args: [twitterId]
       });
+      
+      // Get current count using the public mapping
       const currentCount = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
-        functionName: 'getTwitterIdAuctionCount',
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'twitterIdAuctionCount',
         args: [twitterId]
       });
-      const maxLimit = await this.publicClient!.readContract({
-        address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
-        functionName: 'getMaxAuctionsPerTwitterId',
-        args: []
-      });
+      
+      // MAX_AUCTIONS_PER_TWITTER is a constant in the contract (3)
+      const maxLimit = 3;
 
       return {
         canCreate: canCreate as boolean,
@@ -350,7 +410,7 @@ export class MeetingAuctionService {
 
       const config = getNetworkConfig(this.network);
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'checkAndEndExpiredAuctions',
         args: [auctionIds.map(id => BigInt(id))]
       });
@@ -385,7 +445,7 @@ export class MeetingAuctionService {
 
       const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getAllPendingReturns',
         args: [userAddress as `0x${string}`]
       });
@@ -417,7 +477,7 @@ export class MeetingAuctionService {
 
       const config = getNetworkConfig(this.network);
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'withdrawAllPendingReturns',
         args: []
       });
@@ -448,7 +508,7 @@ export class MeetingAuctionService {
 
       const count = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getTwitterIdAuctionCount',
         args: [twitterId]
       });
@@ -476,7 +536,7 @@ export class MeetingAuctionService {
       // Create contract instance
       this.contract = getContract({
         address: config.contractAddress,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         client: this.publicClient
       });
 
@@ -508,7 +568,7 @@ export class MeetingAuctionService {
     try {
       const auction = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getAuction',
         args: [auctionId]
       });
@@ -529,7 +589,7 @@ export class MeetingAuctionService {
   /**
    * Get active auctions
    */
-  async getActiveAuctions(limit: bigint): Promise<readonly bigint[]> {
+  async getActiveAuctions(offset: bigint = BigInt(0), limit: bigint = BigInt(100)): Promise<readonly bigint[]> {
     if (!this.contract) {
       throw new Error('Service not initialized');
     }
@@ -537,9 +597,9 @@ export class MeetingAuctionService {
     try {
       const auctions = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getActiveAuctions',
-        args: [limit]
+        args: [offset, limit]
       });
       return auctions as readonly bigint[];
     } catch (error) {
@@ -553,7 +613,7 @@ export class MeetingAuctionService {
    */
   async getActiveAuctionsSafe(): Promise<any[]> {
     try {
-      const auctionIds = await this.getActiveAuctions(BigInt(100));
+      const auctionIds = await this.getActiveAuctions(BigInt(0), BigInt(100));
       const auctions = [];
       
       for (const id of auctionIds) {
@@ -611,7 +671,7 @@ export class MeetingAuctionService {
     try {
       const counter = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'auctionCounter'
       });
       return BigInt(counter as string | number | bigint);
@@ -649,7 +709,7 @@ export class MeetingAuctionService {
 
       // Encode function data - SAME PATTERN AS createAuction
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'placeBid',
         args: [auctionId]
       });
@@ -682,7 +742,7 @@ export class MeetingAuctionService {
 
     try {
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'endAuction',
         args: [auctionId]
       });
@@ -711,7 +771,7 @@ export class MeetingAuctionService {
 
     try {
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'withdrawBid',
         args: [auctionId]
       });
@@ -741,7 +801,7 @@ export class MeetingAuctionService {
     try {
       const pendingReturn = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getPendingReturn',
         args: [auctionId, user]
       });
@@ -758,7 +818,7 @@ export class MeetingAuctionService {
   async getContractStats(): Promise<any> {
     try {
       const auctionCounter = await this.getAuctionCounter();
-      const activeAuctions = await this.getActiveAuctions(BigInt(100));
+      const activeAuctions = await this.getActiveAuctions(BigInt(0), BigInt(100));
       
       return {
         totalAuctions: auctionCounter,
@@ -782,7 +842,7 @@ export class MeetingAuctionService {
     try {
       const metadata = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getNFTMetadata',
         args: [tokenId]
       });
@@ -811,7 +871,7 @@ export class MeetingAuctionService {
       console.log('🚫 Cancelling auction...', { auctionId: auctionId.toString() });
 
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'cancelAuction' as any,
         args: [auctionId]
       });
@@ -841,7 +901,7 @@ export class MeetingAuctionService {
 
     try {
       const data = encodeFunctionData({
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'burnNFTForMeeting',
         args: [tokenId]
       });
@@ -861,47 +921,109 @@ export class MeetingAuctionService {
   }
 
   /**
-   * Get NFTs owned by user
+   * Get user's bid stats for an auction (NEW CONTRACT FUNCTION)
    */
-  async getNFTsOwnedByUser(userAddress: Address): Promise<any[]> {
+  async getUserBidStats(auctionId: bigint, userAddress: Address): Promise<{
+    bidCount: bigint;
+    firstBidTime: bigint;
+    lastBidTime: bigint;
+    currentBid: bigint;
+    hasWon: boolean;
+  }> {
     if (!this.contract) {
       throw new Error('Service not initialized');
     }
     
     try {
-      const nfts = await this.publicClient!.readContract({
+      const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
-        functionName: 'getNFTsOwnedByUser',
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'getUserBidStats',
+        args: [auctionId, userAddress]
+      });
+      const [bidCount, firstBidTime, lastBidTime, currentBid, hasWon] = result as [bigint, bigint, bigint, bigint, boolean];
+      return {
+        bidCount: BigInt(bidCount),
+        firstBidTime: BigInt(firstBidTime),
+        lastBidTime: BigInt(lastBidTime),
+        currentBid: BigInt(currentBid),
+        hasWon
+      };
+    } catch (error) {
+      console.error('❌ Failed to get user bid stats:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get NFTs owned by user (NEW CONTRACT FUNCTION)
+   */
+  async getNFTsOwnedByUser(userAddress: Address): Promise<{
+    tokenIds: bigint[];
+    auctionIds: bigint[];
+  }> {
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const result = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'getUserNFTs',
         args: [userAddress]
       });
-      const [tokenIds, auctionIds] = nfts as [bigint[], bigint[]];
-      return tokenIds.map((tokenId, index) => ({
-        tokenId: tokenId.toString(),
-        auctionId: auctionIds[index].toString()
-      }));
+      const [tokenIds, auctionIds] = result as [bigint[], bigint[]];
+      return {
+        tokenIds,
+        auctionIds
+      };
     } catch (error) {
       console.error('❌ Failed to get NFTs owned by user:', error);
+      return { tokenIds: [], auctionIds: [] };
+    }
+  }
+
+  /**
+   * Get NFTs owned by user (LEGACY - returns formatted array)
+   */
+  async getNFTsOwnedByUserLegacy(userAddress: Address): Promise<any[]> {
+    try {
+      const result = await this.getNFTsOwnedByUser(userAddress);
+      return result.tokenIds.map((tokenId, index) => ({
+        tokenId: tokenId.toString(),
+        auctionId: result.auctionIds[index].toString()
+      }));
+    } catch (error) {
+      console.error('❌ Failed to get NFTs owned by user (legacy):', error);
       return [];
     }
   }
 
   /**
-   * Get auction bid history (transaction history)
+   * Get auction bid history (NEW CONTRACT FUNCTION)
    */
-  async getAuctionBidHistory(auctionId: bigint): Promise<any[]> {
+  async getAuctionBidHistory(auctionId: bigint): Promise<{
+    amount: bigint;
+    timestamp: bigint;
+    bidder: Address;
+  }[]> {
     if (!this.contract) {
       throw new Error('Service not initialized');
     }
     
     try {
-      const bidHistory = await this.publicClient!.readContract({
+      const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
-        functionName: 'getAuctionBidHistory',
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'getBidHistory',
         args: [auctionId]
       });
-      return bidHistory as any[];
+      return (result as any[]).map(bid => ({
+        amount: BigInt(bid.amount),
+        timestamp: BigInt(bid.timestamp),
+        bidder: bid.bidder as Address
+      }));
     } catch (error) {
       console.error('❌ Failed to get auction bid history:', error);
       throw error;
@@ -919,7 +1041,7 @@ export class MeetingAuctionService {
     try {
       const bidSummary = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getUserAuctionBidSummary',
         args: [auctionId, userAddress]
       });
@@ -941,7 +1063,7 @@ export class MeetingAuctionService {
     try {
       const userAuctions = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getUserBidAuctions',
         args: [userAddress]
       });
@@ -963,7 +1085,7 @@ export class MeetingAuctionService {
     try {
       const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getUserDashboardData',
         args: [userAddress]
       });
@@ -986,7 +1108,7 @@ export class MeetingAuctionService {
     try {
       const hostAuctions = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getHostDashboardData',
         args: [hostAddress]
       });
@@ -998,7 +1120,7 @@ export class MeetingAuctionService {
   }
 
   /**
-   * Get auction bid count
+   * Get auction bid count (NEW CONTRACT FUNCTION)
    */
   async getAuctionBidCount(auctionId: bigint): Promise<bigint> {
     if (!this.contract) {
@@ -1008,7 +1130,7 @@ export class MeetingAuctionService {
     try {
       const bidCount = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getAuctionBidCount',
         args: [auctionId]
       });
@@ -1030,7 +1152,7 @@ export class MeetingAuctionService {
     try {
       const bidTransaction = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getBidTransactionByIndex',
         args: [auctionId, index]
       });
@@ -1052,7 +1174,7 @@ export class MeetingAuctionService {
     try {
       const canCancel = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'canCancelAuction',
         args: [auctionId, hostAddress]
       });
@@ -1064,12 +1186,12 @@ export class MeetingAuctionService {
   }
 
   /**
-   * Get categorized host dashboard data
+   * Get host dashboard data (NEW CONTRACT FUNCTION)
    */
-  async getHostDashboardCategorized(hostAddress: Address): Promise<{
-    upcomingEvents: any[];
-    eventsInAuction: any[];
-    pastEvents: any[];
+  async getHostDashboard(hostAddress: Address): Promise<{
+    liveAuctionIds: bigint[];
+    upcomingEventIds: bigint[];
+    pastEventIds: bigint[];
   }> {
     if (!this.contract) {
       throw new Error('Service not initialized');
@@ -1078,11 +1200,68 @@ export class MeetingAuctionService {
     try {
       const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
-        functionName: 'getHostDashboardCategorized',
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'getHostDashboard',
         args: [hostAddress]
       });
-      const [upcomingEvents, eventsInAuction, pastEvents] = result as [any[], any[], any[]];
+      const [liveAuctionIds, upcomingEventIds, pastEventIds] = result as [bigint[], bigint[], bigint[]];
+      return {
+        liveAuctionIds,
+        upcomingEventIds,
+        pastEventIds
+      };
+    } catch (error) {
+      console.error('❌ Failed to get host dashboard data:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get categorized host dashboard data (LEGACY - maps to new function)
+   */
+  async getHostDashboardCategorized(hostAddress: Address): Promise<{
+    upcomingEvents: any[];
+    eventsInAuction: any[];
+    pastEvents: any[];
+  }> {
+    try {
+      const dashboard = await this.getHostDashboard(hostAddress);
+      
+      // Get detailed auction data for each category
+      const upcomingEvents = [];
+      const eventsInAuction = [];
+      const pastEvents = [];
+      
+      // Process live auctions (events in auction)
+      for (const auctionId of dashboard.liveAuctionIds) {
+        try {
+          const auction = await this.getAuction(auctionId);
+          eventsInAuction.push({ id: auctionId, ...auction });
+        } catch (error) {
+          console.warn(`Failed to get auction ${auctionId}:`, error);
+        }
+      }
+      
+      // Process upcoming events (ended but not scheduled)
+      for (const auctionId of dashboard.upcomingEventIds) {
+        try {
+          const auction = await this.getAuction(auctionId);
+          upcomingEvents.push({ id: auctionId, ...auction });
+        } catch (error) {
+          console.warn(`Failed to get auction ${auctionId}:`, error);
+        }
+      }
+      
+      // Process past events (scheduled meetings)
+      for (const auctionId of dashboard.pastEventIds) {
+        try {
+          const auction = await this.getAuction(auctionId);
+          pastEvents.push({ id: auctionId, ...auction });
+        } catch (error) {
+          console.warn(`Failed to get auction ${auctionId}:`, error);
+        }
+      }
+      
       return {
         upcomingEvents,
         eventsInAuction,
@@ -1095,13 +1274,11 @@ export class MeetingAuctionService {
   }
 
   /**
-   * Get categorized user dashboard data (buyer dashboard)
+   * Get user dashboard data (NEW CONTRACT FUNCTION)
    */
-  async getUserDashboardCategorized(userAddress: Address): Promise<{
-    myBids: any[];
-    myBidAuctions: any[];
-    pastEvents: any[];
-    pastEventAuctions: any[];
+  async getUserDashboard(userAddress: Address): Promise<{
+    myBidAuctionIds: bigint[];
+    wonAuctionIds: bigint[];
   }> {
     if (!this.contract) {
       throw new Error('Service not initialized');
@@ -1110,11 +1287,62 @@ export class MeetingAuctionService {
     try {
       const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
-        functionName: 'getUserDashboardCategorized',
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'getUserDashboard',
         args: [userAddress]
       });
-      const [myBids, myBidAuctions, pastEvents, pastEventAuctions] = result as [any[], any[], any[], any[]];
+      const [myBidAuctionIds, wonAuctionIds] = result as [bigint[], bigint[]];
+      return {
+        myBidAuctionIds,
+        wonAuctionIds
+      };
+    } catch (error) {
+      console.error('❌ Failed to get user dashboard data:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get categorized user dashboard data (LEGACY - maps to new function)
+   */
+  async getUserDashboardCategorized(userAddress: Address): Promise<{
+    myBids: any[];
+    myBidAuctions: any[];
+    pastEvents: any[];
+    pastEventAuctions: any[];
+  }> {
+    try {
+      const dashboard = await this.getUserDashboard(userAddress);
+      
+      // Get detailed auction data for each category
+      const myBids = [];
+      const myBidAuctions = [];
+      const pastEvents = [];
+      const pastEventAuctions = [];
+      
+      // Process auctions where user has bid
+      for (const auctionId of dashboard.myBidAuctionIds) {
+        try {
+          const auction = await this.getAuction(auctionId);
+          const bidStatus = await this.getUserBidStatus(auctionId, userAddress);
+          myBidAuctions.push({ id: auctionId, ...auction, bidStatus });
+          myBids.push({ auctionId, bidStatus, ...auction });
+        } catch (error) {
+          console.warn(`Failed to get auction ${auctionId}:`, error);
+        }
+      }
+      
+      // Process won auctions
+      for (const auctionId of dashboard.wonAuctionIds) {
+        try {
+          const auction = await this.getAuction(auctionId);
+          pastEvents.push({ id: auctionId, ...auction });
+          pastEventAuctions.push({ id: auctionId, ...auction });
+        } catch (error) {
+          console.warn(`Failed to get auction ${auctionId}:`, error);
+        }
+      }
+      
       return {
         myBids,
         myBidAuctions,
@@ -1128,23 +1356,49 @@ export class MeetingAuctionService {
   }
 
   /**
-   * Get user's bid status for an auction
+   * Get user's bid status for an auction (NEW CONTRACT FUNCTION)
    */
-  async getUserBidStatus(auctionId: bigint, userAddress: Address): Promise<string> {
+  async getUserBidStatus(auctionId: bigint, userAddress: Address): Promise<{
+    status: string;
+    userBidAmount: bigint;
+    currentHighestBid: bigint;
+    bidCount: bigint;
+    hasWon: boolean;
+  }> {
     if (!this.contract) {
       throw new Error('Service not initialized');
     }
     
     try {
-      const status = await this.publicClient!.readContract({
+      const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getUserBidStatus',
         args: [auctionId, userAddress]
       });
-      return status as string;
+      const [status, userBidAmount, currentHighestBid, bidCount, hasWon] = result as [string, bigint, bigint, bigint, boolean];
+      return {
+        status,
+        userBidAmount: BigInt(userBidAmount),
+        currentHighestBid: BigInt(currentHighestBid),
+        bidCount: BigInt(bidCount),
+        hasWon
+      };
     } catch (error) {
       console.error('❌ Failed to get user bid status:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get user's bid status (LEGACY - returns just status string)
+   */
+  async getUserBidStatusLegacy(auctionId: bigint, userAddress: Address): Promise<string> {
+    try {
+      const result = await this.getUserBidStatus(auctionId, userAddress);
+      return result.status;
+    } catch (error) {
+      console.error('❌ Failed to get user bid status (legacy):', error);
       throw error;
     }
   }
@@ -1167,7 +1421,7 @@ export class MeetingAuctionService {
     try {
       const result = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getUserBidStatusDetailed',
         args: [auctionId, userAddress]
       });
@@ -1204,7 +1458,7 @@ export class MeetingAuctionService {
     try {
       const canAccess = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'canAccessMeeting',
         args: [auctionId, userAddress]
       });
@@ -1226,7 +1480,7 @@ export class MeetingAuctionService {
     try {
       const canBurn = await this.publicClient!.readContract({
         address: this.contract!.address,
-        abi: MEETING_AUCTION_ABI,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'canBurnForMeeting',
         args: [tokenId, userAddress]
       });

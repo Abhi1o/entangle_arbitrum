@@ -104,7 +104,7 @@ const MarketPlace = () => {
       console.log('📊 Auction counter from blockchain:', auctionCounter?.toString() || '0');
 
       // Get only active auctions (not ended and not expired)
-      const activeAuctionIds = await service.getActiveAuctions(BigInt(50)); // Limit to 50 active auctions
+      const activeAuctionIds = await service.getActiveAuctions(BigInt(0), BigInt(50)); // Limit to 50 active auctions
       console.log('📋 Active auction IDs fetched from blockchain:', activeAuctionIds.length);
       
       if (activeAuctionIds.length === 0) {

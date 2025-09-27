@@ -99,7 +99,7 @@ const Trending = () => {
       console.log('📊 Auction counter from blockchain:', auctionCounter?.toString() || '0');
 
       // Get only active auctions (not ended and not expired) - limit to 8 for trending
-      const activeAuctionIds = await service.getActiveAuctions(BigInt(8));
+      const activeAuctionIds = await service.getActiveAuctions(BigInt(0), BigInt(8));
       console.log('📋 Active auction IDs fetched from blockchain:', activeAuctionIds.length);
       
       if (activeAuctionIds.length === 0) {

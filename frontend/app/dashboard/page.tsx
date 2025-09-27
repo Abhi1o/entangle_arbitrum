@@ -3,16 +3,26 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Copy, Plus, Calendar, Clock, Users, Trophy, TrendingUp, ArrowRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMeetingApi } from "@/lib/api-service";
 import { useAuth } from "@/hooks/use-auth";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
+import CancelAuctionModal from "@/components/ui/cancel-auction-modal";
+import { toast } from "sonner";
 
 export default function Dashboard() {
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [myMeetings, setMyMeetings] = useState<any[]>([]);
 	const [meetingsLoading, setMeetingsLoading] = useState(false);
+	
+	// Cancel auction modal state
+	const [cancelModalOpen, setCancelModalOpen] = useState(false);
+	const [cancelAuctionId, setCancelAuctionId] = useState<bigint | null>(null);
+	const [cancelLoading, setCancelLoading] = useState(false);
+	const [auctionModalData, setAuctionModalData] = useState<any>(null);
+	
+	// Active tab state
+	const [activeTab, setActiveTab] = useState("host");
 	const [myNFTs, setMyNFTs] = useState<any[]>([]);
 	const [nftsLoading, setNftsLoading] = useState(false);
 	
@@ -100,19 +110,139 @@ export default function Dashboard() {
 	}, [contractService, account?.embedded?.wallets?.[0]?.address, dataLoaded, dashboardLoading, loadDashboardData]);
 
 	const handleCancelAuction = async (auctionId: bigint) => {
-		if (!contractService) return;
+		setCancelAuctionId(auctionId);
+		setCancelModalOpen(true);
 		
+		// Load auction data for the modal
 		try {
-			const confirmed = window.confirm('Are you sure you want to cancel this auction? This action cannot be undone.');
-			if (!confirmed) return;
-			
-			await contractService.cancelAuction(auctionId);
+			const auctionData = await getAuctionDataAsync(auctionId);
+			setAuctionModalData(auctionData);
+		} catch (error) {
+			console.error('Error loading auction data:', error);
+			setAuctionModalData(null);
+		}
+	};
+
+	// Get auction data for the modal (async version)
+	const getAuctionDataAsync = async (auctionId: bigint) => {
+		// Find the auction in the eventsInAuction array
+		const auction = hostDashboardData.eventsInAuction.find(event => event.id === auctionId);
+		if (!auction) return undefined;
+
+		// Calculate time left using endBlock
+		let timeLeftText = "Unknown";
+		
+		// Check if auction has ended
+		if (auction.ended) {
+			timeLeftText = "Expired";
+		} else {
+			try {
+				// Get current block number to calculate accurate time remaining
+				if (contractService) {
+					const currentBlock = await contractService.getCurrentBlockNumber();
+					const endBlock = Number(auction.endBlock);
+					const blocksRemaining = endBlock - Number(currentBlock);
+					
+					if (blocksRemaining > 0) {
+						// Assuming ~2 seconds per block on Avalanche
+						const timeLeftMs = blocksRemaining * 2000;
+						const days = Math.floor(timeLeftMs / (1000 * 60 * 60 * 24));
+						const hours = Math.floor((timeLeftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+						const minutes = Math.floor((timeLeftMs % (1000 * 60 * 60)) / (1000 * 60));
+						
+						if (days > 0) {
+							timeLeftText = `${days} day${days > 1 ? 's' : ''}`;
+						} else if (hours > 0) {
+							timeLeftText = `${hours} hour${hours > 1 ? 's' : ''}`;
+						} else if (minutes > 0) {
+							timeLeftText = `${minutes} minute${minutes > 1 ? 's' : ''}`;
+						} else {
+							timeLeftText = "Less than 1 minute";
+						}
+					} else {
+						timeLeftText = "Expired";
+					}
+				} else {
+					// Fallback to using event date if no contract service
+					const eventDate = Number(auction.eventDate) * 1000;
+					const now = Date.now();
+					
+					if (eventDate > now) {
+						const timeUntilEvent = eventDate - now;
+						const days = Math.floor(timeUntilEvent / (1000 * 60 * 60 * 24));
+						const hours = Math.floor((timeUntilEvent % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+						const minutes = Math.floor((timeUntilEvent % (1000 * 60 * 60)) / (1000 * 60));
+						
+						if (days > 0) {
+							timeLeftText = `${days} day${days > 1 ? 's' : ''}`;
+						} else if (hours > 0) {
+							timeLeftText = `${hours} hour${hours > 1 ? 's' : ''}`;
+						} else if (minutes > 0) {
+							timeLeftText = `${minutes} minute${minutes > 1 ? 's' : ''}`;
+						} else {
+							timeLeftText = "Less than 1 minute";
+						}
+					} else {
+						timeLeftText = "Expired";
+					}
+				}
+			} catch (error) {
+				console.error('Error calculating time left:', error);
+				// Fallback to using event date
+				const eventDate = Number(auction.eventDate) * 1000;
+				const now = Date.now();
+				
+				if (eventDate > now) {
+					const timeUntilEvent = eventDate - now;
+					const days = Math.floor(timeUntilEvent / (1000 * 60 * 60 * 24));
+					const hours = Math.floor((timeUntilEvent % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+					const minutes = Math.floor((timeUntilEvent % (1000 * 60 * 60)) / (1000 * 60));
+					
+					if (days > 0) {
+						timeLeftText = `${days} day${days > 1 ? 's' : ''}`;
+					} else if (hours > 0) {
+						timeLeftText = `${hours} hour${hours > 1 ? 's' : ''}`;
+					} else if (minutes > 0) {
+						timeLeftText = `${minutes} minute${minutes > 1 ? 's' : ''}`;
+					} else {
+						timeLeftText = "Less than 1 minute";
+					}
+				} else {
+					timeLeftText = "Expired";
+				}
+			}
+		}
+
+		// Format current bid
+		const currentBid = auction.highestBid ? `${Number(auction.highestBid) / 1e18} AVAX` : `${Number(auction.reservePrice) / 1e18} AVAX`;
+
+		return {
+			id: auction.id.toString(),
+			title: auction.eventName || auction.sellerName || `Auction #${auction.id}`,
+			currentBid: currentBid,
+			bidCount: auction.bidCount || 0,
+			timeLeft: timeLeftText
+		};
+	};
+
+	const handleConfirmCancel = async () => {
+		if (!contractService || !cancelAuctionId) return;
+		
+		setCancelLoading(true);
+		try {
+			await contractService.cancelAuction(cancelAuctionId);
 			setDataLoaded(false);
 			await loadDashboardData();
 			
+			toast.success('Auction cancelled successfully');
 			console.log('Auction cancelled successfully');
 		} catch (error) {
 			console.error('Failed to cancel auction:', error);
+			toast.error('Failed to cancel auction');
+		} finally {
+			setCancelLoading(false);
+			setCancelModalOpen(false);
+			setCancelAuctionId(null);
 		}
 	};
 
@@ -351,54 +481,98 @@ export default function Dashboard() {
 	);
 
 	return (
-		<div className="min-h-screen dashboard-bg">
+		<>
+		<div className="min-h-screen ">
 			<div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 dashboard-scroll">
 				{/* Header */}
-				<div className="mb-12">
+				<div className="mb-8">
 					<h1 className="text-4xl font-bold text-white mb-4">Dashboard</h1>
 					<p className="text-white/60 text-lg">Manage your events and track your bids</p>
 				</div>
 
-				{/* Tabs */}
-				<Tabs defaultValue="host" className="space-y-8">
-					<TabsList className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-2">
-					<TabsTrigger
-						value="host"
-							className="flex-1 py-3 px-6 rounded-xl text-white/80 data-[state=active]:bg-white/10 data-[state=active]:text-white transition-all duration-200"
-						>
-							Host Dashboard
-					</TabsTrigger>
-					<TabsTrigger
-						value="attendee"
-							className="flex-1 py-3 px-6 rounded-xl text-white/80 data-[state=active]:bg-white/10 data-[state=active]:text-white transition-all duration-200"
-						>
-							Attendee Dashboard
-					</TabsTrigger>
-				</TabsList>
-
-					{/* Host Dashboard */}
-					<TabsContent value="host" className="space-y-12">
-						{/* Quick Actions */}
-						<div className="flex items-center justify-between">
-							<div className="flex items-center space-x-4">
-								<Button
-									onClick={() => window.location.href = "/create-event"}
-									className="bg-white text-black hover:bg-white/90 px-6 py-3 rounded-xl font-medium transition-all duration-200 hover:scale-105"
+				{/* Tabs and Quick Actions Row */}
+				<div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-8">
+					{/* Tabs - Left Side */}
+					<div className="flex-shrink-0">
+						<div className="bg-white/5 backdrop-blur-sm border-2 border-[#FEDE9D] rounded-[30px] p-1 w-full lg:w-auto">
+							<div className="flex gap-2">
+								<button
+									onClick={() => setActiveTab("host")}
+									className={`flex-1 lg:flex-none py-1.5 px-6 rounded-[20px] transition-all duration-200 ${
+										activeTab === "host" 
+											? "bg-[#FEDE9D] text-black rounded-[20px] font-semibold" 
+											: "hover:bg-white/10"
+									}`}
 								>
-									<Plus className="w-5 h-5 mr-2" />
-									Create Event
-								</Button>
+									Host Dashboard
+								</button>
+								<button
+									onClick={() => setActiveTab("attendee")}
+									className={`flex-1 lg:flex-none py-1.5 px-6 rounded-[20px] transition-all duration-200 ${
+										activeTab === "attendee" 
+											? "bg-[#FEDE9D] text-black rounded-[20px] font-semibold" 
+											: "hover:bg-white/10"
+									}`}
+								>
+									Attendee Dashboard
+								</button>
+							</div>
+						</div>
+					</div>
+
+					{/* Quick Actions - Right Side */}
+					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 lg:flex-shrink-0">
+						{/* Host Actions */}
+						{activeTab === "host" && (
+							<div className="flex  flex-row gap-3 justify-between">
 								<Button
 									variant="outline"
 									onClick={refreshDashboardData}
 									disabled={dashboardLoading}
-									className="border-white/20 text-white hover:bg-white/10 px-6 py-3 rounded-xl transition-all duration-200"
+									className="border-[#FEDE9D] text-white hover:bg-white/10 px-6 py-3 rounded-[20px] transition-all duration-200 whitespace-nowrap"
 								>
 									<RefreshCw className={`w-5 h-5 mr-2 ${dashboardLoading ? 'animate-spin' : ''}`} />
 									Refresh
 								</Button>
+								<Button
+									onClick={() => window.location.href = "/create-event"}
+									className="bg-[#FEDE9D] text-black hover:bg-white/90 px-6 py-3 rounded-[20px] font-medium transition-all duration-200 hover:scale-105 whitespace-nowrap"
+								>
+									<Plus className="w-5 h-5 mr-2" />
+									Create Event
+								</Button>
 							</div>
-						</div>
+						)}
+
+						{/* Attendee Actions */}
+						{activeTab === "attendee" && (
+							<div className="flex flex-row gap-3">
+								<Button
+									variant="outline"
+									onClick={refreshDashboardData}
+									disabled={dashboardLoading}
+									className="border-[#FEDE9D] text-white hover:bg-white/10 px-6 py-3 rounded-[20px] transition-all duration-200 whitespace-nowrap"
+								>
+									<RefreshCw className={`w-5 h-5 mr-2 ${dashboardLoading ? 'animate-spin' : ''}`} />
+									Refresh
+								</Button>
+								<Button
+									onClick={() => window.location.href = "/market-place"}
+									className="bg-[#FEDE9D] text-black hover:bg-white/90 px-6 py-3 rounded-[20px] font-medium transition-all duration-200 hover:scale-105 whitespace-nowrap"
+								>
+									<Users className="w-5 h-5 mr-2" />
+									Browse Events
+								</Button>
+							</div>
+						)}
+					</div>
+				</div>
+
+				{/* Tab Content */}
+				<div className="space-y-8">
+					{/* Host Dashboard */}
+					{activeTab === "host" && (
+						<div className="space-y-12">
 
 						{/* Events In Auction */}
 						<section>
@@ -511,31 +685,12 @@ export default function Dashboard() {
 								/>
 							)}
 						</section>
-				</TabsContent>
+						</div>
+					)}
 
 					{/* Attendee Dashboard */}
-					<TabsContent value="attendee" className="space-y-12">
-						{/* Quick Actions */}
-						<div className="flex items-center justify-between">
-							<div className="flex items-center space-x-4">
-								<Button
-									onClick={() => window.location.href = "/market-place"}
-									className="bg-white text-black hover:bg-white/90 px-6 py-3 rounded-xl font-medium transition-all duration-200 hover:scale-105"
-								>
-									<Users className="w-5 h-5 mr-2" />
-									Browse Events
-								</Button>
-							<Button
-								variant="outline"
-									onClick={refreshDashboardData}
-									disabled={dashboardLoading}
-									className="border-white/20 text-white hover:bg-white/10 px-6 py-3 rounded-xl transition-all duration-200"
-								>
-									<RefreshCw className={`w-5 h-5 mr-2 ${dashboardLoading ? 'animate-spin' : ''}`} />
-									Refresh
-							</Button>
-							</div>
-						</div>
+					{activeTab === "attendee" && (
+						<div className="space-y-12">
 
 						{/* My Bids */}
 						<section>
@@ -665,9 +820,24 @@ export default function Dashboard() {
 								</div>
 							</div>
 						</section>
-				</TabsContent>
-			</Tabs>
+						</div>
+					)}
+				</div>
 			</div>
 		</div>
+
+		{/* Cancel Auction Modal */}
+		<CancelAuctionModal
+			isOpen={cancelModalOpen}
+			onClose={() => {
+				setCancelModalOpen(false);
+				setCancelAuctionId(null);
+				setAuctionModalData(null);
+			}}
+			onConfirm={handleConfirmCancel}
+			auctionData={auctionModalData}
+			isLoading={cancelLoading}
+		/>
+		</>
 	);
 }

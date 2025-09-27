@@ -22,7 +22,7 @@ export const metadata = {
 
 const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
 	return (
-		<div className="min-h-screen bg-black text-gray-300 font-sans">
+		<div className="min-h-screen dashboard-bg text-gray-300 font-sans">
 			<main>
 				<DashHeader />
 				<Container>{children}</Container>

@@ -26,7 +26,7 @@ export const AuctionList: React.FC<AuctionListProps> = ({ service }) => {
     try {
       setLoading(true);
       // Pass limit parameter (0 means no limit, get all active auctions)
-      const activeAuctions = await service.getActiveAuctions(BigInt(0));
+      const activeAuctions = await service.getActiveAuctions(BigInt(0), BigInt(100));
       setAuctions((activeAuctions as bigint[]).map((id: bigint) => Number(id)));
     } catch (error) {
       console.error('Error loading auctions:', error);

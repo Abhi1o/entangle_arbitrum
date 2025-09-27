@@ -222,7 +222,7 @@ export const useApiIntegration = () => {
       // Fallback to blockchain
       if (contractService && contractInitialized) {
         console.log('🔄 Falling back to blockchain data');
-        const activeAuctions = await contractService.getActiveAuctions(BigInt(0));
+        const activeAuctions = await contractService.getActiveAuctions(BigInt(0), BigInt(100));
         const auctionDetails = await Promise.all(
           (activeAuctions as bigint[]).map(async (auctionId: bigint) => {
             return await contractService.getAuction(auctionId);

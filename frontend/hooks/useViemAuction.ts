@@ -254,7 +254,7 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
     }
 
     try {
-      const auctions = await service.getActiveAuctions(BigInt(limit));
+      const auctions = await service.getActiveAuctions(BigInt(0), BigInt(limit));
       return auctions as bigint[];
     } catch (err) {
       console.error('❌ Failed to get active auctions:', err);

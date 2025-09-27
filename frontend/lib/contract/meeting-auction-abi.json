@@ -1,2809 +1,1360 @@
-[
-  {
-    "inputs": [],
-    "stateMutability": "nonpayable",
-    "type": "constructor"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "approved",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "Approval",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "approved",
-        "type": "bool"
-      }
-    ],
-    "name": "ApprovalForAll",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "host",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "refundAmount",
-        "type": "uint256"
-      }
-    ],
-    "name": "AuctionCancelled",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "string",
-        "name": "twitterId",
-        "type": "string"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "newCount",
-        "type": "uint256"
-      }
-    ],
-    "name": "AuctionCountDecremented",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "host",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "string",
-        "name": "twitterId",
-        "type": "string"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "reservePrice",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "endBlock",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "string",
-        "name": "metadataIPFS",
-        "type": "string"
-      }
-    ],
-    "name": "AuctionCreated",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "winner",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "host",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "winningBid",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "nftTokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "AuctionEnded",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "outbidBidder",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "outbidAmount",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "newHighestBidder",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "newHighestBid",
-        "type": "uint256"
-      }
-    ],
-    "name": "BidOutbid",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "bidder",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "newEndBlock",
-        "type": "uint256"
-      }
-    ],
-    "name": "BidPlaced",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "recipient",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      }
-    ],
-    "name": "FundsWithdrawn",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "string",
-        "name": "meetingAccessHash",
-        "type": "string"
-      }
-    ],
-    "name": "MeetingScheduled",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "user",
-        "type": "address"
-      }
-    ],
-    "name": "NFTBurnedForMeeting",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "NFTTransferred",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "previousOwner",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
-    ],
-    "name": "OwnershipTransferred",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": false,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "Paused",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "bidder",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      }
-    ],
-    "name": "RefundFailed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "bidder",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      }
-    ],
-    "name": "RefundProcessed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "Transfer",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": false,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "Unpaused",
-    "type": "event"
-  },
-  {
-    "inputs": [],
-    "name": "ANTI_SNIPE_BLOCKS",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "EXTENSION_BLOCKS",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MAX_AUCTIONS_PER_TWITTER_ID",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MIN_BID_INCREMENT",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "approve",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "auctionBidCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "auctionBidHistory",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "bidder",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "timestamp",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "blockNumber",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "blockHash",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bool",
-        "name": "isOutbid",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "auctionCounter",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "auctions",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "host",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "startBlock",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "endBlock",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "reservePrice",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "highestBid",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "highestBidder",
-        "type": "address"
-      },
-      {
-        "internalType": "string",
-        "name": "meetingMetadataIPFS",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "hostTwitterId",
-        "type": "string"
-      },
-      {
-        "internalType": "bool",
-        "name": "ended",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "meetingScheduled",
-        "type": "bool"
-      },
-      {
-        "internalType": "uint256",
-        "name": "duration",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "nftTokenId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "sellerName",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "eventName",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "eventDate",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "eventStartTime",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "eventEndTime",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "profilePicture",
-        "type": "string"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
-      }
-    ],
-    "name": "balanceOf",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "name": "bidderStats",
-    "outputs": [
-      {
-        "internalType": "uint128",
-        "name": "totalBids",
-        "type": "uint128"
-      },
-      {
-        "internalType": "uint64",
-        "name": "bidCount",
-        "type": "uint64"
-      },
-      {
-        "internalType": "uint64",
-        "name": "lastBidBlock",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "burnNFTForMeeting",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "canAccessMeeting",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_tokenId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "canBurnForMeeting",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "_host",
-        "type": "address"
-      }
-    ],
-    "name": "canCancelAuction",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "string",
-        "name": "_twitterId",
-        "type": "string"
-      }
-    ],
-    "name": "canCreateAuction",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "cancelAuction",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256[]",
-        "name": "_auctionIds",
-        "type": "uint256[]"
-      }
-    ],
-    "name": "checkAndEndExpiredAuctions",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "_host",
-        "type": "address"
-      },
-      {
-        "internalType": "string",
-        "name": "_twitterId",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_duration",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_reservePrice",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "_metadataIPFS",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_meetingDuration",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "_sellerName",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "_eventName",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_eventDate",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_eventStartTime",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_eventEndTime",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "_profilePicture",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
-    ],
-    "name": "createAuction",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "emergencyWithdraw",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "endAuction",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_limit",
-        "type": "uint256"
-      }
-    ],
-    "name": "getActiveAuctions",
-    "outputs": [
-      {
-        "internalType": "uint256[]",
-        "name": "",
-        "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "getAllPendingReturns",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "totalAmount",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256[]",
-        "name": "auctionIds",
-        "type": "uint256[]"
-      },
-      {
-        "internalType": "uint256[]",
-        "name": "amounts",
-        "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "getApproved",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "getAuction",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "host",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "startBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "endBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "reservePrice",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBid",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "highestBidder",
-            "type": "address"
-          },
-          {
-            "internalType": "string",
-            "name": "meetingMetadataIPFS",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "hostTwitterId",
-            "type": "string"
-          },
-          {
-            "internalType": "bool",
-            "name": "ended",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "meetingScheduled",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint256",
-            "name": "duration",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "nftTokenId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "sellerName",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "eventName",
-            "type": "string"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventDate",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventStartTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventEndTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "profilePicture",
-            "type": "string"
-          }
-        ],
-        "internalType": "struct MeetingAuction.Auction",
-        "name": "",
-        "type": "tuple"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "getAuctionBidCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "getAuctionBidHistory",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "address",
-            "name": "bidder",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "amount",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "timestamp",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "blockNumber",
-            "type": "uint256"
-          },
-          {
-            "internalType": "bytes32",
-            "name": "blockHash",
-            "type": "bytes32"
-          },
-          {
-            "internalType": "bool",
-            "name": "isOutbid",
-            "type": "bool"
-          }
-        ],
-        "internalType": "struct MeetingAuction.BidTransaction[]",
-        "name": "",
-        "type": "tuple[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_index",
-        "type": "uint256"
-      }
-    ],
-    "name": "getBidTransactionByIndex",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "address",
-            "name": "bidder",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "amount",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "timestamp",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "blockNumber",
-            "type": "uint256"
-          },
-          {
-            "internalType": "bytes32",
-            "name": "blockHash",
-            "type": "bytes32"
-          },
-          {
-            "internalType": "bool",
-            "name": "isOutbid",
-            "type": "bool"
-          }
-        ],
-        "internalType": "struct MeetingAuction.BidTransaction",
-        "name": "",
-        "type": "tuple"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "_bidder",
-        "type": "address"
-      }
-    ],
-    "name": "getBidderStats",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "uint128",
-            "name": "totalBids",
-            "type": "uint128"
-          },
-          {
-            "internalType": "uint64",
-            "name": "bidCount",
-            "type": "uint64"
-          },
-          {
-            "internalType": "uint64",
-            "name": "lastBidBlock",
-            "type": "uint64"
-          }
-        ],
-        "internalType": "struct MeetingAuction.BidderInfo",
-        "name": "",
-        "type": "tuple"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "getContractBalance",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "_host",
-        "type": "address"
-      }
-    ],
-    "name": "getHostDashboardCategorized",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "host",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "startBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "endBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "reservePrice",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBid",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "highestBidder",
-            "type": "address"
-          },
-          {
-            "internalType": "string",
-            "name": "meetingMetadataIPFS",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "hostTwitterId",
-            "type": "string"
-          },
-          {
-            "internalType": "bool",
-            "name": "ended",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "meetingScheduled",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint256",
-            "name": "duration",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "nftTokenId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "sellerName",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "eventName",
-            "type": "string"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventDate",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventStartTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventEndTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "profilePicture",
-            "type": "string"
-          }
-        ],
-        "internalType": "struct MeetingAuction.Auction[]",
-        "name": "upcomingEvents",
-        "type": "tuple[]"
-      },
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "host",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "startBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "endBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "reservePrice",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBid",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "highestBidder",
-            "type": "address"
-          },
-          {
-            "internalType": "string",
-            "name": "meetingMetadataIPFS",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "hostTwitterId",
-            "type": "string"
-          },
-          {
-            "internalType": "bool",
-            "name": "ended",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "meetingScheduled",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint256",
-            "name": "duration",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "nftTokenId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "sellerName",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "eventName",
-            "type": "string"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventDate",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventStartTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventEndTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "profilePicture",
-            "type": "string"
-          }
-        ],
-        "internalType": "struct MeetingAuction.Auction[]",
-        "name": "eventsInAuction",
-        "type": "tuple[]"
-      },
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "host",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "startBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "endBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "reservePrice",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBid",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "highestBidder",
-            "type": "address"
-          },
-          {
-            "internalType": "string",
-            "name": "meetingMetadataIPFS",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "hostTwitterId",
-            "type": "string"
-          },
-          {
-            "internalType": "bool",
-            "name": "ended",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "meetingScheduled",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint256",
-            "name": "duration",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "nftTokenId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "sellerName",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "eventName",
-            "type": "string"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventDate",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventStartTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventEndTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "profilePicture",
-            "type": "string"
-          }
-        ],
-        "internalType": "struct MeetingAuction.Auction[]",
-        "name": "pastEvents",
-        "type": "tuple[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "getMaxAuctionsPerTwitterId",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "getNFTMetadata",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "auctionId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "host",
-            "type": "address"
-          },
-          {
-            "internalType": "string",
-            "name": "hostTwitterId",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "meetingMetadataIPFS",
-            "type": "string"
-          },
-          {
-            "internalType": "uint256",
-            "name": "meetingDuration",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "mintTimestamp",
-            "type": "uint256"
-          }
-        ],
-        "internalType": "struct MeetingAuction.NFTMetadata",
-        "name": "",
-        "type": "tuple"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "getNFTsOwnedByUser",
-    "outputs": [
-      {
-        "internalType": "uint256[]",
-        "name": "tokenIds",
-        "type": "uint256[]"
-      },
-      {
-        "internalType": "uint256[]",
-        "name": "auctionIds",
-        "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "_bidder",
-        "type": "address"
-      }
-    ],
-    "name": "getPendingReturn",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "string",
-        "name": "_twitterId",
-        "type": "string"
-      }
-    ],
-    "name": "getTwitterIdAuctionCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "getUserAuctionBidSummary",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "auctionId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBidAmount",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "totalBidsPlaced",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "firstBidTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "lastBidTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "bool",
-            "name": "isWinning",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "hasWon",
-            "type": "bool"
-          }
-        ],
-        "internalType": "struct MeetingAuction.UserBidSummary",
-        "name": "",
-        "type": "tuple"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "getUserBidAuctions",
-    "outputs": [
-      {
-        "internalType": "uint256[]",
-        "name": "",
-        "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "getUserBidStatus",
-    "outputs": [
-      {
-        "internalType": "string",
-        "name": "status",
-        "type": "string"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "getUserBidStatusDetailed",
-    "outputs": [
-      {
-        "internalType": "string",
-        "name": "status",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "myBidAmount",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "currentBidAmount",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bool",
-        "name": "isWinning",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "hasWon",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "auctionEnded",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "_user",
-        "type": "address"
-      }
-    ],
-    "name": "getUserDashboardCategorized",
-    "outputs": [
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "auctionId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBidAmount",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "totalBidsPlaced",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "firstBidTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "lastBidTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "bool",
-            "name": "isWinning",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "hasWon",
-            "type": "bool"
-          }
-        ],
-        "internalType": "struct MeetingAuction.UserBidSummary[]",
-        "name": "myBids",
-        "type": "tuple[]"
-      },
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "host",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "startBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "endBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "reservePrice",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBid",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "highestBidder",
-            "type": "address"
-          },
-          {
-            "internalType": "string",
-            "name": "meetingMetadataIPFS",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "hostTwitterId",
-            "type": "string"
-          },
-          {
-            "internalType": "bool",
-            "name": "ended",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "meetingScheduled",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint256",
-            "name": "duration",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "nftTokenId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "sellerName",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "eventName",
-            "type": "string"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventDate",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventStartTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventEndTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "profilePicture",
-            "type": "string"
-          }
-        ],
-        "internalType": "struct MeetingAuction.Auction[]",
-        "name": "myBidAuctions",
-        "type": "tuple[]"
-      },
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "auctionId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBidAmount",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "totalBidsPlaced",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "firstBidTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "lastBidTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "bool",
-            "name": "isWinning",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "hasWon",
-            "type": "bool"
-          }
-        ],
-        "internalType": "struct MeetingAuction.UserBidSummary[]",
-        "name": "pastEvents",
-        "type": "tuple[]"
-      },
-      {
-        "components": [
-          {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "host",
-            "type": "address"
-          },
-          {
-            "internalType": "uint256",
-            "name": "startBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "endBlock",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "reservePrice",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "highestBid",
-            "type": "uint256"
-          },
-          {
-            "internalType": "address",
-            "name": "highestBidder",
-            "type": "address"
-          },
-          {
-            "internalType": "string",
-            "name": "meetingMetadataIPFS",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "hostTwitterId",
-            "type": "string"
-          },
-          {
-            "internalType": "bool",
-            "name": "ended",
-            "type": "bool"
-          },
-          {
-            "internalType": "bool",
-            "name": "meetingScheduled",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint256",
-            "name": "duration",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "nftTokenId",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "sellerName",
-            "type": "string"
-          },
-          {
-            "internalType": "string",
-            "name": "eventName",
-            "type": "string"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventDate",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventStartTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "eventEndTime",
-            "type": "uint256"
-          },
-          {
-            "internalType": "string",
-            "name": "profilePicture",
-            "type": "string"
-          }
-        ],
-        "internalType": "struct MeetingAuction.Auction[]",
-        "name": "pastEventAuctions",
-        "type": "tuple[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
-      },
-      {
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
-      }
-    ],
-    "name": "isApprovedForAll",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "name",
-    "outputs": [
-      {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "nftCounter",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "nftMetadata",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "host",
-        "type": "address"
-      },
-      {
-        "internalType": "string",
-        "name": "hostTwitterId",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "meetingMetadataIPFS",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "meetingDuration",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "mintTimestamp",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "nftUsedForMeeting",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "owner",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "ownerOf",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "pause",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "paused",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "name": "pendingReturns",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "placeBid",
-    "outputs": [],
-    "stateMutability": "payable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "platformFee",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "renounceOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "safeTransferFrom",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
-    ],
-    "name": "safeTransferFrom",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "_meetingAccessHash",
-        "type": "string"
-      }
-    ],
-    "name": "scheduleMeeting",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
-      },
-      {
-        "internalType": "bool",
-        "name": "approved",
-        "type": "bool"
-      }
-    ],
-    "name": "setApprovalForAll",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes4",
-        "name": "interfaceId",
-        "type": "bytes4"
-      }
-    ],
-    "name": "supportsInterface",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "symbol",
-    "outputs": [
-      {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "tokenURI",
-    "outputs": [
-      {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "tokenId",
-        "type": "uint256"
-      }
-    ],
-    "name": "transferFrom",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
-    ],
-    "name": "transferOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
-    ],
-    "name": "twitterIdAuctionCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "unpause",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_newFee",
-        "type": "uint256"
-      }
-    ],
-    "name": "updatePlatformFee",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "name": "userAuctionBids",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "auctionId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "highestBidAmount",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "totalBidsPlaced",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "firstBidTime",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "lastBidTime",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bool",
-        "name": "isWinning",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "hasWon",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "userBidAuctions",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "withdrawAllPendingReturns",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_auctionId",
-        "type": "uint256"
-      }
-    ],
-    "name": "withdrawBid",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  }
-]
+{
+  "_format": "hh-sol-artifact-1",
+  "contractName": "MeetingAuction",
+  "sourceName": "contracts/NewAuction.sol",
+  "abi": [
+    {
+      "inputs": [],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "owner",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "approved",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "Approval",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "owner",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "operator",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "approved",
+          "type": "bool"
+        }
+      ],
+      "name": "ApprovalForAll",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "auctionId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "host",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "twitterId",
+          "type": "string"
+        }
+      ],
+      "name": "AuctionCreated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "auctionId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "winner",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "name": "AuctionEnded",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "auctionId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "bidder",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "name": "BidPlaced",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "auctionId",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "accessHash",
+          "type": "string"
+        }
+      ],
+      "name": "MeetingScheduled",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "auctionId",
+          "type": "uint256"
+        }
+      ],
+      "name": "NFTBurned",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "previousOwner",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "newOwner",
+          "type": "address"
+        }
+      ],
+      "name": "OwnershipTransferred",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
+        }
+      ],
+      "name": "Paused",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "auctionId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "bidder",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "name": "RefundProcessed",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "from",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "to",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "Transfer",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
+        }
+      ],
+      "name": "Unpaused",
+      "type": "event"
+    },
+    {
+      "inputs": [],
+      "name": "ANTI_SNIPE_BLOCKS",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "EXTENSION_BLOCKS",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "MAX_AUCTIONS_PER_TWITTER",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "MIN_BID_INCREMENT",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "to",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "approve",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "auctionCounter",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "auctions",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "host",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "endBlock",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "reservePrice",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "highestBid",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "highestBidder",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "metadataIPFS",
+          "type": "string"
+        },
+        {
+          "internalType": "string",
+          "name": "hostTwitterId",
+          "type": "string"
+        },
+        {
+          "internalType": "bool",
+          "name": "ended",
+          "type": "bool"
+        },
+        {
+          "internalType": "bool",
+          "name": "meetingScheduled",
+          "type": "bool"
+        },
+        {
+          "internalType": "uint256",
+          "name": "duration",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "nftTokenId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "string",
+          "name": "eventName",
+          "type": "string"
+        },
+        {
+          "internalType": "uint256",
+          "name": "eventDate",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "owner",
+          "type": "address"
+        }
+      ],
+      "name": "balanceOf",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256[]",
+          "name": "_auctionIds",
+          "type": "uint256[]"
+        }
+      ],
+      "name": "batchEndAuctions",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "bidHistory",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "timestamp",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "bidder",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "burnNFTForMeeting",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "_twitterId",
+          "type": "string"
+        }
+      ],
+      "name": "canCreateAuction",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        }
+      ],
+      "name": "cancelAuction",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "_host",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "_twitterId",
+          "type": "string"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_duration",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_reservePrice",
+          "type": "uint256"
+        },
+        {
+          "internalType": "string",
+          "name": "_metadataIPFS",
+          "type": "string"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_meetingDuration",
+          "type": "uint256"
+        },
+        {
+          "internalType": "string",
+          "name": "_eventName",
+          "type": "string"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_eventDate",
+          "type": "uint256"
+        }
+      ],
+      "name": "createAuction",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "emergencyWithdraw",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        }
+      ],
+      "name": "endAuction",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "offset",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "limit",
+          "type": "uint256"
+        }
+      ],
+      "name": "getActiveAuctions",
+      "outputs": [
+        {
+          "internalType": "uint256[]",
+          "name": "",
+          "type": "uint256[]"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "getApproved",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        }
+      ],
+      "name": "getAuction",
+      "outputs": [
+        {
+          "components": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            },
+            {
+              "internalType": "address",
+              "name": "host",
+              "type": "address"
+            },
+            {
+              "internalType": "uint256",
+              "name": "endBlock",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "reservePrice",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "highestBid",
+              "type": "uint256"
+            },
+            {
+              "internalType": "address",
+              "name": "highestBidder",
+              "type": "address"
+            },
+            {
+              "internalType": "string",
+              "name": "metadataIPFS",
+              "type": "string"
+            },
+            {
+              "internalType": "string",
+              "name": "hostTwitterId",
+              "type": "string"
+            },
+            {
+              "internalType": "bool",
+              "name": "ended",
+              "type": "bool"
+            },
+            {
+              "internalType": "bool",
+              "name": "meetingScheduled",
+              "type": "bool"
+            },
+            {
+              "internalType": "uint256",
+              "name": "duration",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "nftTokenId",
+              "type": "uint256"
+            },
+            {
+              "internalType": "string",
+              "name": "eventName",
+              "type": "string"
+            },
+            {
+              "internalType": "uint256",
+              "name": "eventDate",
+              "type": "uint256"
+            }
+          ],
+          "internalType": "struct MeetingAuction.Auction",
+          "name": "",
+          "type": "tuple"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        }
+      ],
+      "name": "getBidHistory",
+      "outputs": [
+        {
+          "components": [
+            {
+              "internalType": "uint256",
+              "name": "amount",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "timestamp",
+              "type": "uint256"
+            },
+            {
+              "internalType": "address",
+              "name": "bidder",
+              "type": "address"
+            }
+          ],
+          "internalType": "struct MeetingAuction.BidInfo[]",
+          "name": "",
+          "type": "tuple[]"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "_user",
+          "type": "address"
+        }
+      ],
+      "name": "getUserAuctions",
+      "outputs": [
+        {
+          "internalType": "uint256[]",
+          "name": "",
+          "type": "uint256[]"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "_user",
+          "type": "address"
+        }
+      ],
+      "name": "getUserBid",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "_user",
+          "type": "address"
+        }
+      ],
+      "name": "getUserNFTs",
+      "outputs": [
+        {
+          "internalType": "uint256[]",
+          "name": "",
+          "type": "uint256[]"
+        },
+        {
+          "internalType": "uint256[]",
+          "name": "",
+          "type": "uint256[]"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "owner",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "operator",
+          "type": "address"
+        }
+      ],
+      "name": "isApprovedForAll",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "name",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "nftCounter",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "nftMetadata",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "auctionId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "host",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "hostTwitterId",
+          "type": "string"
+        },
+        {
+          "internalType": "string",
+          "name": "metadataIPFS",
+          "type": "string"
+        },
+        {
+          "internalType": "uint256",
+          "name": "duration",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "nftUsedForMeeting",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "owner",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "ownerOf",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "pause",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "paused",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "pendingReturns",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        }
+      ],
+      "name": "placeBid",
+      "outputs": [],
+      "stateMutability": "payable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "platformFee",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "renounceOwnership",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "from",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "to",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "safeTransferFrom",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "from",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "to",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "bytes",
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "name": "safeTransferFrom",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        },
+        {
+          "internalType": "string",
+          "name": "_accessHash",
+          "type": "string"
+        }
+      ],
+      "name": "scheduleMeeting",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "operator",
+          "type": "address"
+        },
+        {
+          "internalType": "bool",
+          "name": "approved",
+          "type": "bool"
+        }
+      ],
+      "name": "setApprovalForAll",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes4",
+          "name": "interfaceId",
+          "type": "bytes4"
+        }
+      ],
+      "name": "supportsInterface",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "symbol",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "tokenURI",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "from",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "to",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        }
+      ],
+      "name": "transferFrom",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "newOwner",
+          "type": "address"
+        }
+      ],
+      "name": "transferOwnership",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "name": "twitterIdAuctionCount",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "unpause",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_newFee",
+          "type": "uint256"
+        }
+      ],
+      "name": "updatePlatformFee",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "userAuctions",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "userCurrentBid",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_auctionId",
+          "type": "uint256"
+        }
+      ],
+      "name": "withdrawPendingReturns",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x60803462000377576040906001600160401b038183018181118382101762000361578352600b82526020906a4d656574696e675061737360a81b82840152835192848401848110838211176200036157855260048452631351515560e21b8385015260019060009482865582543360018060a01b0382167f8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e08980a36001600160a81b0319163360ff60a01b191617835581518481116200034d57600254928484811c9416801562000342575b878510146200032e578190601f94858111620002da575b5087908583116001146200027457899262000268575b5050600019600383901b1c191690841b176002555b8051938411620002545760039586548481811c9116801562000249575b878210146200023557838111620001ed575b5085928511600114620001875793945084929190836200017b575b50501b9160001990841b1c19161790555b60fa60125551613c9790816200037d8239f35b01519250388062000157565b86815285812093958591601f198316915b88838310620001d25750505010620001b9575b505050811b01905562000168565b015160001983861b60f8161c19169055388080620001ab565b85870151885590960195948501948793509081019062000198565b8782528682208480880160051c8201928989106200022b575b0160051c019085905b8281106200021f5750506200013c565b8381550185906200020f565b9250819262000206565b634e487b7160e01b82526022600452602482fd5b90607f16906200012a565b634e487b7160e01b86526041600452602486fd5b015190503880620000f8565b60028a52888a208794509190601f1984168b5b8b828210620002c35750508411620002a9575b505050811b016002556200010d565b015160001960f88460031b161c191690553880806200029a565b8385015186558a9790950194938401930162000287565b909150600289528789208580850160051c8201928a861062000324575b918891869594930160051c01915b82811062000315575050620000e2565b8b815585945088910162000305565b92508192620002f7565b634e487b7160e01b88526022600452602488fd5b93607f1693620000cb565b634e487b7160e01b87526041600452602487fd5b634e487b7160e01b600052604160045260246000fd5b600080fdfe608080604052600436101561001357600080fd5b60003560e01c90816301ffc9a714612cd95750806306fdde0314612c34578063081812fc14612c16578063095ea7b314612a9c5780630a1c3358146129a457806320eebbec1461298857806323b872dd1461296457806326232a2e146129465780633932229f1461265e5780633f4ba83a146125c257806342842e0e1461258f578063463898f41461249c5780634804baa414611d675780634954101514611cd957806352de4ee514611c8d57806356a5f53914611b1b578063571a26a014611a065780635c975abb146119e05780635d8f62d91461199757806361ab546e1461193c5780636352211e1461190c57806370a08231146118e1578063715018a61461189657806371943bce1461187457806375fbda751461181557806378bd7935146115e75780637c42e3ee1461041c5780638456cb59146115855780638da5cb5b1461155c5780638ddac1ef146115145780638eb58849146113f057806395d89b411461132257806396b5a755146111bc5780639979ef4514610ebb578063a22cb46514610de4578063a7e7664414610dc6578063a85b47bf14610daa578063aa0b598814610d4c578063b4fbe80a14610cf4578063b88d4fde14610c72578063b9a2de3a14610658578063c0738dce1461056e578063c87b56dd146104ee578063db2e21bc1461049e578063e574609e14610480578063e6aaca4414610464578063e879b4751461041c578063e985e9c5146103c6578063ece58b4814610395578063f2fde38b146102e45763ff3ad0b41461025057600080fd5b346102df576020806003193601126102df576001600160a01b03610272612d8c565b16600052600e8152604060002090604051808383829554938481520190600052836000209260005b858282106102c9575050506102b192500383612ea4565b6102c5604051928284938452830190612dce565b0390f35b855484526001958601958895509301920161029a565b600080fd5b346102df5760203660031901126102df576102fd612d8c565b610305613061565b6001600160a01b0390811690811561034157600180546001600160a01b03198116841790915516600080516020613c02833981519152600080a3005b60405162461bcd60e51b815260206004820152602660248201527f4f776e61626c653a206e6577206f776e657220697320746865207a65726f206160448201526564647265737360d01b6064820152608490fd5b346102df5760203660031901126102df57600435600052600c602052602060ff604060002054166040519015158152f35b346102df5760403660031901126102df576103df612d8c565b6103e7612da2565b9060018060a01b03809116600052600760205260406000209116600052602052602060ff604060002054166040519015158152f35b346102df5760403660031901126102df57610435612da2565b600435600052600f60205260406000209060018060a01b03166000526020526020604060002054604051908152f35b346102df5760003660031901126102df57602060405160328152f35b346102df5760003660031901126102df576020601154604051908152f35b346102df5760003660031901126102df576104b7613061565b600080808060018060a01b036001541647908282156104e5575bf1156104d957005b6040513d6000823e3d90fd5b506108fc6104d1565b346102df5760203660031901126102df5760043561051361050e82613463565b6139ef565b600052600b6020526102c561054c61055a600360406000200160405192839166697066733a2f2f60c81b60208401526027830190613797565b03601f198101835282612ea4565b604051918291602083526020830190612d67565b346102df576020806003193601126102df57600435600052600d8152604060002090815461059b81613a26565b906105a96040519283612ea4565b8082528282018094600052836000206000915b83831061061b5760408051878152865181890181905289928201908960005b8281106105e85784840385f35b85518051855280830151858401526040908101516001600160a01b031690850152948101946060909301926001016105db565b60038660019260405161062d81612e6e565b855481528486015483820152848060a01b0360028701541660408201528152019201920191906105bc565b346102df5760203660031901126102df57610671613705565b6004356000526008602052604060002061068d81541515613689565b60028101544310610c3e5760088101600181546106ad60ff82161561375b565b60ff1916179055600781016040516020816106c88185613797565b600a81520301902054610c15575b60058201546001600160a01b031661072a575b506106f5600435613990565b600460018060a01b03600583015416910154604051908152600080516020613c42833981519152602060043592a36001600055005b906004810154601254808202908282041482151715610bff576000808061075761271082950480966136f8565b6001549095906001600160a01b03165af1610770613480565b5015610bbf576000808080600186019460018060a01b038654165af1610794613480565b5015610b83576107a5601154613626565b8060115580600a84015560018060a01b03600584015416916040516107c981612e89565b600081528315610b3f5761084961084e916107ec6107e686613463565b15613827565b6107f86107e686613463565b8560005260056020526040600020600181540190558460005260046020528460406000209660018060a01b031997818982541617905581816000600080516020613c228339815191528180a46134b0565b61327b565b60018060a01b0390541660098401549161087f6040519661086e88612e37565b600435885260208801938452612f71565b926040870193845261089360068701612f71565b606088015260808701526000908152600b602052604090208551815590516001820180549094166001600160a01b0391909116179092555180519093906001600160401b038111610a68576108eb6002840154612f37565b601f8111610af8575b506020601f8211600114610a89578192939495600092610a7e575b50508160011b916000199060031b1c19161760028301555b60608101518051906001600160401b038211610a685761094a6003850154612f37565b601f8111610a21575b50602090601f83116001146109ac579180600494926080946000926109a1575b50508160011b916000199060031b1c19161760038501555b015191015561099b600435613882565b816106e9565b015190508780610973565b906003850160005260206000209160005b601f1985168110610a095750926004949260019260809583601f198116106109f0575b505050811b01600385015561098b565b015160001960f88460031b161c191690558780806109e0565b919260206001819286850151815501940192016109bd565b600385016000526020600020601f840160051c810160208510610a61575b601f830160051c82018110610a55575050610953565b60008155600101610a3f565b5080610a3f565b634e487b7160e01b600052604160045260246000fd5b01519050858061090f565b6002840160005260206000209060005b601f1984168110610ae0575060019394959683601f19811610610ac7575b505050811b016002830155610927565b015160001960f88460031b161c19169055858080610ab7565b9091602060018192858b015181550193019101610a99565b600284016000526020600020601f830160051c810160208410610b38575b601f830160051c82018110610b2c5750506108f4565b60008155600101610b16565b5080610b16565b606460405162461bcd60e51b815260206004820152602060248201527f4552433732313a206d696e7420746f20746865207a65726f20616464726573736044820152fd5b60405162461bcd60e51b8152602060048201526014602482015273121bdcdd081d1c985b9cd9995c8819985a5b195960621b6044820152606490fd5b60405162461bcd60e51b8152602060048201526018602482015277141b185d199bdc9b481d1c985b9cd9995c8819985a5b195960421b6044820152606490fd5b634e487b7160e01b600052601160045260246000fd5b604051602081610c258185613797565b600a815203019020610c37815461381a565b90556106d6565b60405162461bcd60e51b815260206004820152600c60248201526b5374696c6c2061637469766560a01b6044820152606490fd5b346102df5760803660031901126102df57610c8b612d8c565b610c93612da2565b90606435906044356001600160401b0383116102df57366023840112156102df57610cf293610ccf610849943690602481600401359101612ee2565b92610ce2610cdd843361329f565b6131c6565b610ced838383613367565b6135ab565b005b346102df5760403660031901126102df57610d0d612d8c565b6001600160a01b03166000908152600e60205260409020805460243591908210156102df57602091610d3e91613049565b90546040519160031b1c8152f35b346102df5760203660031901126102df57600435610d68613061565b6103e88111610d7657601255005b60405162461bcd60e51b815260206004820152600c60248201526b08ccaca40e8dede40d0d2ced60a31b6044820152606490fd5b346102df5760003660031901126102df57602060405160038152f35b346102df5760003660031901126102df576020601054604051908152f35b346102df5760403660031901126102df57610dfd612d8c565b60243590811515908183036102df576001600160a01b031691338314610e7a57610e4c9033600052600760205260406000208460005260205260406000209060ff801983541691151516179055565b6040519081527f17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c3160203392a3005b60405162461bcd60e51b815260206004820152601960248201527822a9219b99189d1030b8383937bb32903a379031b0b63632b960391b6044820152606490fd5b6020806003193601126102df57600435610ed3613705565b610edb613642565b80600052600882526040600020610ef481541515613689565b60ff60088201541661118f5760018101546001600160a01b039390841633146111595760028201805494610f298643106136c2565b60048401805494851561114e57662386f26fc100008601808711610bff57975b87600052600f8652604060002033600052865260406000205494610f6d8634613635565b998a1061111b5790899392916032610f8543846136f8565b106110ff575b50506005019583875416801515806110f5575b6110c9575b50505560018060a01b031993338582541617905584600052600f835260406000203360005283528560406000205584600052600d835260406000209360405191610fec83612e6e565b878352848301924284526040810193338552875497600160401b9889811015610a685761101e91600182018155613017565b9190916110b357600292518255516001820155019251169082541617905515611063575b600080516020613bc283398151915291506040519384523393a36001600055005b33600052600e81526040600020805492831015610a685782611099916001600080516020613bc283398151915295018155613049565b81549060031b9085821b91600019901b1916179055611042565b634e487b7160e01b600052600060045260246000fd5b886000526009875260406000209060005286526110ec6040600020918254613635565b90558880610fa3565b5033811415610f9e565b9190935060198401809411610bff57899360059255908a610f8b565b60405162461bcd60e51b815260048101889052600b60248201526a42696420746f6f206c6f7760a81b6044820152606490fd5b600381015497610f49565b6064906040519062461bcd60e51b82526004820152600f60248201526e121bdcdd0818d85b9b9bdd08189a59608a1b6044820152fd5b60405162461bcd60e51b8152600481018490526005602482015264115b99195960da1b6044820152606490fd5b346102df576020806003193601126102df576004356111d9613705565b806000526008825260406000206111f281541515613689565b60018101546001600160a01b0390811633036112f25792816000946008600080516020613c4283398151915294016001815461123160ff82161561375b565b611240600286015443106136c2565b60ff19161790556007820183604051818161125b8186613797565b600a815203019020546112c7575b50506005820154169081611291575b505061128383613990565b604051848152a36001600055005b6004015490848652600983526040862090865282526112b560408620918254613635565b90556112c083613882565b8480611278565b6112d79160405192838092613797565b600a8152030190206112e9815461381a565b90558683611269565b60405162461bcd60e51b8152600481018590526008602482015267139bdd081a1bdcdd60c21b6044820152606490fd5b346102df5760003660031901126102df5760405160009060035461134581612f37565b8083526001918083169081156113c8575060011461136e575b6102c58361055a81870382612ea4565b6003600090815260209450917fc2575a0e9e593c00f959f8c92f12db2869c3395a3b0502d05e2516446f71f85b5b8284106113b55750505081019091019061055a8161135e565b805485850187015292850192810161139c565b6102c5955061055a93506020915091849260ff191682840152151560051b820101935061135e565b346102df576020806003193601126102df57600435906001600160401b038083116102df57366023840112156102df5782600401358181116102df57602493848101908536918460051b0101116102df5760005b82811061144d57005b611458818484613872565b3560005260088086526040600020805415159182611505575b50816114f6575b5061148c575b61148790613626565b611444565b611497818484613872565b3590303b156102df5760405191635cd16f1d60e11b83526004830152600082888183305af180156104d9576114ce575b905061147e565b8482116114e157611487916040526114c7565b86634e487b7160e01b60005260416004526000fd5b60029150015443101587611478565b81015460ff1615915088611471565b346102df5760403660031901126102df5761152d612da2565b600435600052600960205260406000209060018060a01b03166000526020526020604060002054604051908152f35b346102df5760003660031901126102df576001546040516001600160a01b039091168152602090f35b346102df5760003660031901126102df5761159e613061565b6115a6613642565b6001805460ff60a01b1916600160a01b1790556040513381527f62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a25890602090a1005b346102df5760203660031901126102df5760006101a060405161160981612e52565b8281528260208201528260408201528260608201528260808201528260a0820152606060c0820152606060e0820152826101008201528261012082015282610140820152826101608201526060610180820152015260043560005260086020526040600020600c6040519161167d83612e52565b8054835260018101546001600160a01b03908116602085015260028201546040850152600382015460608501526004820154608085015260058201541660a08401526116cb60068201612f71565b60c08401526116dc60078201612f71565b60e084015260ff6008820154818116151561010086015260081c1615156101208401526009810154610140840152600a810154610160840152611721600b8201612f71565b61018084015201546101a08201526040518091602082528051602083015260018060a01b0360208201511660408301526040810151606083015260608101516080830152608081015160a083015260018060a01b0360a08201511660c083015260c08101516101a061180a6117a46101c0938460e08801526101e0870190612d67565b6117c160e086015191601f199283898303016101008a0152612d67565b9061010086015115156101208801526101208601511515610140880152610140860151610160880152610160860151610180880152610180860151908783030184880152612d67565b920151908301520390f35b346102df5760203660031901126102df576004356001600160401b0381116102df576003611860602061184d81943690600401612f19565b8160405193828580945193849201612d44565b8101600a8152030190205410604051908152f35b346102df5760003660031901126102df576020604051662386f26fc100008152f35b346102df5760003660031901126102df576118af613061565b600180546001600160a01b031981169091556000906001600160a01b0316600080516020613c028339815191528280a3005b346102df5760203660031901126102df5760206119046118ff612d8c565b6130b9565b604051908152f35b346102df5760203660031901126102df57602061192a600435613177565b6040516001600160a01b039091168152f35b346102df5761194a36612db8565b90600052600d602052604060002080548210156102df5760609161196d91613017565b50805490600181015490600260018060a01b03910154169060405192835260208301526040820152f35b346102df5760203660031901126102df576004356001600160401b0381116102df576119cd602061184d81933690600401612f19565b8101600a81520301902054604051908152f35b346102df5760003660031901126102df57602060ff60015460a01c166040519015158152f35b346102df5760203660031901126102df57600435600052600860205260406000208054600160a01b60019003806001840154169260028101549160038201546004830154916005840154169160068401611a5f90612f71565b611a6b60078601612f71565b90600886015494600987015493600a88015495600b8901611a8b90612f71565b98600c0154996040519c8d9c8d5260208d015260408c015260608b015260808a015260a08901526101c08060c08a01528801611ac691612d67565b87810360e0890152611ad791612d67565b9260ff8116151561010088015260081c60ff161515610120870152610140860152610160850152838103610180850152611b1091612d67565b906101a08301520390f35b346102df5760403660031901126102df576004356024356001600160401b0381116102df57611b4e903690600401612f19565b9080600052602091600883526040600020926008840180549460ff861615611c5c5760010154336001600160a01b0391821614908115611c4e575b5015611c1a5760ff8560081c16611be1576101007fc2f204e3945444949451bd10beedc0e47846a96cd3beb2e2bd7da6a19e04a6d3949561ff001916179055611bdc604051928284938452830190612d67565b0390a2005b60405162461bcd60e51b8152600481018390526011602482015270105b1c9958591e481cd8da19591d5b1959607a1b6044820152606490fd5b60405162461bcd60e51b815260048101839052600c60248201526b155b985d5d1a1bdc9a5e995960a21b6044820152606490fd5b905060015416331486611b89565b60405162461bcd60e51b8152600481018490526009602482015268139bdd08195b99195960ba1b6044820152606490fd5b346102df5760203660031901126102df57611ccb6102c5611cb4611caf612d8c565b613a83565b604092919251938493604085526040850190612dce565b908382036020850152612dce565b346102df5760203660031901126102df576004356000908152600b60205260409020805460018201546001600160a01b031691611d5d611d1b60028301612f71565b91611d4f6004611d2d60038401612f71565b920154936040519687968752602087015260a0604087015260a0860190612d67565b908482036060860152612d67565b9060808301520390f35b346102df576101003660031901126102df57611d81612d8c565b6024356001600160401b0381116102df57611da0903690600401612f19565b6084356001600160401b0381116102df57611dbf903690600401612f19565b9060c4356001600160401b0381116102df57611ddf903690600401612f19565b91611de8613642565b6001600160a01b03841615612468578151156124335760036040516020818551611e158183858a01612d44565b8101600a8152030190205410156123fe57603260443511156123c857662386f26fc100006064351061239557611e4c601054613626565b9283601055611e5d60443543613635565b9160405192611e6b84612e52565b8584526001600160a01b038781166020808701918252604080880194855260643560608901908152600060808a0181815260a08b0182815260c08c01998a5260e08c018d90526101008c018390526101208c0183905260a4356101408d01526101608c018390526101808c019a909a5260e4356101a08c01528c82526008909452919091208851815592516001840180546001600160a01b03199081169287169290921790559451600284015551600383015551600482015593516005850180549093169116179055518051919291906001600160401b038211610a68578190611f586006860154612f37565b601f8111612342575b50602090601f83116001146122d0576000926122c5575b50508160011b916000199060031b1c19161760068301555b60e08101518051906001600160401b038211610a68578190611fb56007860154612f37565b601f8111612272575b50602090601f8311600114612200576000926121f5575b50508160011b916000199060031b1c19161760078301555b6008820161200e6101008301511515829060ff801983541691151516179055565b610120820151815461ff00191690151560081b61ff00161790556101408101516009830155610160810151600a8301556101808101518051906001600160401b038211610a6857612062600b850154612f37565b601f81116121ae575b5091859391602097938890601f831160011461212357600080516020613be283398151915295938361210d9694600c946101a094600092612118575b50508160011b916000199060031b1c191617600b8501555b0151910155604051878187516120d88183858c01612d44565b8101600a8152030190206120ec8154613626565b90556040518781526001600160a01b03909116949091829188830190612d67565b0390a3604051908152f35b015190508d806120a7565b90600b8501600052896000209160005b601f1985168110612194575093600184600c946101a094600080516020613be28339815191529a9861210d9a98601f1981161061217b575b505050811b01600b8501556120bf565b015160001960f88460031b161c191690558d808061216b565b8183015184558a9850600190930192918b01918b01612133565b600b85016000526020600020601f840160051c8101602085106121ee575b601f830160051c820181106121e257505061206b565b600081556001016121cc565b50806121cc565b015190508780611fd5565b9250600785016000526020600020906000935b601f1984168510612257576001945083601f1981161061223e575b505050811b016007830155611fed565b015160001960f88460031b161c1916905587808061222e565b81810151835560209485019460019093019290910190612213565b909150600785016000526020600020601f840160051c8101602085106122be575b90849392915b601f830160051c820181106122af575050611fbe565b60008155859450600101612299565b5080612293565b015190508780611f78565b9250600685016000526020600020906000935b601f1984168510612327576001945083601f1981161061230e575b505050811b016006830155611f90565b015160001960f88460031b161c191690558780806122fe565b818101518355602094850194600190930192909101906122e3565b909150600685016000526020600020601f840160051c81016020851061238e575b90849392915b601f830160051c8201811061237f575050611f61565b60008155859450600101612369565b5080612363565b60405162461bcd60e51b815260206004820152600b60248201526a52657365727665206c6f7760a81b6044820152606490fd5b60405162461bcd60e51b815260206004820152600e60248201526d111d5c985d1a5bdb881cda1bdc9d60921b6044820152606490fd5b60405162461bcd60e51b815260206004820152600d60248201526c131a5b5a5d081c995858da1959609a1b6044820152606490fd5b60405162461bcd60e51b815260206004820152600d60248201526c139bc8151dda5d1d195c881251609a1b6044820152606490fd5b60405162461bcd60e51b815260206004820152600c60248201526b125b9d985b1a59081a1bdcdd60a21b6044820152606490fd5b346102df576020806003193601126102df576004356124b9613705565b80600052600982526040600020336000528252604060002054918215612560578160005260098152604060002033600052815260006040812055600080808086335af1612504613480565b501561252a57600080516020613ba2833981519152906040519384523393a36001600055005b6064906040519062461bcd60e51b82526004820152600f60248201526e151c985b9cd9995c8819985a5b1959608a1b6044820152fd5b6064906040519062461bcd60e51b8252600482015260086024820152674e6f2066756e647360c01b6044820152fd5b346102df57610cf26108496125a336612e02565b90604051926125b184612e89565b60008452610ce2610cdd843361329f565b346102df5760003660031901126102df576125db613061565b60015460ff8160a01c16156126225760ff60a01b19166001556040513381527f5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa90602090a1005b60405162461bcd60e51b815260206004820152601460248201527314185d5cd8589b194e881b9bdd081c185d5cd95960621b6044820152606490fd5b346102df576020806003193601126102df5760043561267b613705565b61268761050e82613463565b61269081613177565b6001600160a01b03919033908316036129155780600052600c835260ff604060002054166128e15780600052600b835260406000206004604051916126d483612e37565b8054835284600182015416868401526126ef60028201612f71565b604084015261270060038201612f71565b6060840152015460808201525190816000526008845260406000206040519061272882612e52565b8054825284600182015416868301526002810154604083015260038101546060830152600481015460808301528460058201541660a083015261276d60068201612f71565b60c083015261277e60078201612f71565b60e08301526008810154916101a0600c61010083019360ff86161515855260ff61012085019660081c16151586526009810154610140850152600a8101546101608501526127ce600b8201612f71565b610180850152015491015251151590816128d6575b50156128a557808291600052600c85526040600020600160ff1982541617905561280c81613177565b5061281681613177565b93816000526006865260406000209460018060a01b03199586815416905516938460005260058652604060002060001981540190558160005260048652604060002090815416905580600060405195600080516020613c228339815191528280a47f401ca505317eed77a11d86cfdf8adc682b4c9cb9855ab9b951515e1b371c67ef600080a360016000558152f35b60405162461bcd60e51b81526004810185905260096024820152684e6f7420726561647960b81b6044820152606490fd5b9050511515856127e3565b60405162461bcd60e51b815260048101849052600c60248201526b105b1c9958591e481d5cd95960a21b6044820152606490fd5b60405162461bcd60e51b81526004810184905260096024820152682737ba1037bbb732b960b91b6044820152606490fd5b346102df5760003660031901126102df576020601254604051908152f35b346102df57610cf261297536612e02565b91612983610cdd843361329f565b613367565b346102df5760003660031901126102df57602060405160198152f35b346102df576129b236612db8565b906129bc82613a3d565b91600090600192838101809111610bff5760105490845b612a2b575b50505090506129e681613a3d565b9160005b828110612a0757604051602080825281906102c590820187612dce565b80612a15612a269284613a6f565b51612a208287613a6f565b52613626565b6129ea565b8181111580612a93575b15612a8e5780612a669160005260088060205260ff60406000209182015416159081612a80575b50612a6c57613626565b846129d3565b80612a20612a7987613626565b9689613a6f565b600291500154431088612a5c565b6129d8565b50828410612a35565b346102df5760403660031901126102df57612ab5612d8c565b602435906001600160a01b038080612acc85613177565b16921691808314612bc757803314908115612ba2575b5015612b3757600083815260066020526040902080546001600160a01b03191683179055612b0f83613177565b167f8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925600080a4005b60405162461bcd60e51b815260206004820152603d60248201527f4552433732313a20617070726f76652063616c6c6572206973206e6f7420746f60448201527f6b656e206f776e6572206f7220617070726f76656420666f7220616c6c0000006064820152608490fd5b9050600052600760205260406000203360005260205260ff6040600020541684612ae2565b60405162461bcd60e51b815260206004820152602160248201527f4552433732313a20617070726f76616c20746f2063757272656e74206f776e656044820152603960f91b6064820152608490fd5b346102df5760203660031901126102df57602061192a60043561319a565b346102df5760003660031901126102df57604051600090600254612c5781612f37565b8083526001918083169081156113c85750600114612c7f576102c58361055a81870382612ea4565b6002600090815260209450917f405787fa12a823e0f2b7631cc41b3ba8828b3321ca811111fa75cd3aa3bb5ace5b828410612cc65750505081019091019061055a8161135e565b8054858501870152928501928101612cad565b346102df5760203660031901126102df576004359063ffffffff60e01b82168092036102df576020916380ac58cd60e01b8114908115612d33575b8115612d22575b5015158152f35b6301ffc9a760e01b14905083612d1b565b635b5e139f60e01b81149150612d14565b60005b838110612d575750506000910152565b8181015183820152602001612d47565b90602091612d8081518092818552858086019101612d44565b601f01601f1916010190565b600435906001600160a01b03821682036102df57565b602435906001600160a01b03821682036102df57565b60409060031901126102df576004359060243590565b90815180825260208080930193019160005b828110612dee575050505090565b835185529381019392810192600101612de0565b60609060031901126102df576001600160a01b039060043582811681036102df579160243590811681036102df579060443590565b60a081019081106001600160401b03821117610a6857604052565b6101c081019081106001600160401b03821117610a6857604052565b606081019081106001600160401b03821117610a6857604052565b602081019081106001600160401b03821117610a6857604052565b601f909101601f19168101906001600160401b03821190821017610a6857604052565b6001600160401b038111610a6857601f01601f191660200190565b929192612eee82612ec7565b91612efc6040519384612ea4565b8294818452818301116102df578281602093846000960137010152565b9080601f830112156102df57816020612f3493359101612ee2565b90565b90600182811c92168015612f67575b6020831014612f5157565b634e487b7160e01b600052602260045260246000fd5b91607f1691612f46565b9060405191826000825492612f8584612f37565b908184526001948581169081600014612ff45750600114612fb1575b5050612faf92500383612ea4565b565b9093915060005260209081600020936000915b818310612fdc575050612faf93508201013880612fa1565b85548884018501529485019487945091830191612fc4565b915050612faf94506020925060ff191682840152151560051b8201013880612fa1565b8054821015613033576000526003602060002091020190600090565b634e487b7160e01b600052603260045260246000fd5b80548210156130335760005260206000200190600090565b6001546001600160a01b0316330361307557565b606460405162461bcd60e51b815260206004820152602060248201527f4f776e61626c653a2063616c6c6572206973206e6f7420746865206f776e65726044820152fd5b6001600160a01b031680156130d957600052600560205260406000205490565b60405162461bcd60e51b815260206004820152602960248201527f4552433732313a2061646472657373207a65726f206973206e6f7420612076616044820152683634b21037bbb732b960b91b6064820152608490fd5b1561313757565b60405162461bcd60e51b8152602060048201526018602482015277115490cdcc8c4e881a5b9d985b1a59081d1bdad95b88125160421b6044820152606490fd5b6000908152600460205260409020546001600160a01b0316612f34811515613130565b6131ab6131a682613463565b613130565b6000908152600660205260409020546001600160a01b031690565b156131cd57565b60405162461bcd60e51b815260206004820152602d60248201527f4552433732313a2063616c6c6572206973206e6f7420746f6b656e206f776e6560448201526c1c881bdc88185c1c1c9bdd9959609a1b6064820152608490fd5b60809060208152603260208201527f4552433732313a207472616e7366657220746f206e6f6e20455243373231526560408201527131b2b4bb32b91034b6b83632b6b2b73a32b960711b60608201520190565b1561328257565b60405162461bcd60e51b81528061329b60048201613228565b0390fd5b906001600160a01b0380806132b384613177565b169316918383149384156132e6575b5083156132d0575b50505090565b6132dc9192935061319a565b16143880806132ca565b909350600052600760205260406000208260005260205260ff6040600020541692386132c2565b1561331457565b60405162461bcd60e51b815260206004820152602560248201527f4552433732313a207472616e736665722066726f6d20696e636f72726563742060448201526437bbb732b960d91b6064820152608490fd5b9061338f9161337584613177565b6001600160a01b039391841692849290918316841461330d565b1691821561341257816133ac916133a586613177565b161461330d565b600080516020613c22833981519152600084815260066020526040812060018060a01b03199081815416905583825260056020526040822060001981540190558482526040822060018154019055858252600460205284604083209182541617905580a4565b60405162461bcd60e51b8152602060048201526024808201527f4552433732313a207472616e7366657220746f20746865207a65726f206164646044820152637265737360e01b6064820152608490fd5b6000908152600460205260409020546001600160a01b0316151590565b3d156134ab573d9061349182612ec7565b9161349f6040519384612ea4565b82523d6000602084013e565b606090565b9091600091803b156135a2576134fb6020918493604051948580948193630a85bd0160e11b9a8b84523360048501528460248501526044840152608060648401526084830190612d67565b03926001600160a01b03165af190829082613553575b50506135455761351f613480565b805190816135405760405162461bcd60e51b81528061329b60048201613228565b602001fd5b6001600160e01b0319161490565b909192506020813d821161359a575b8161356f60209383612ea4565b810103126135965751906001600160e01b0319821682036135935750903880613511565b80fd5b5080fd5b3d9150613562565b50505050600190565b91926000929190813b1561361c576020916136019185604051958680958194630a85bd0160e11b9b8c845233600485015260018060a01b0380951660248501526044840152608060648401526084830190612d67565b0393165af1908290826135535750506135455761351f613480565b5050505050600190565b6000198114610bff5760010190565b91908201809211610bff57565b60ff60015460a01c1661365157565b60405162461bcd60e51b815260206004820152601060248201526f14185d5cd8589b194e881c185d5cd95960821b6044820152606490fd5b1561369057565b60405162461bcd60e51b815260206004820152600a60248201526927379030bab1ba34b7b760b11b6044820152606490fd5b156136c957565b60405162461bcd60e51b8152602060048201526007602482015266115e1c1a5c995960ca1b6044820152606490fd5b91908203918211610bff57565b600260005414613716576002600055565b60405162461bcd60e51b815260206004820152601f60248201527f5265656e7472616e637947756172643a207265656e7472616e742063616c6c006044820152606490fd5b1561376257565b60405162461bcd60e51b815260206004820152600d60248201526c105b1c9958591e48195b991959609a1b6044820152606490fd5b6000929181546137a681612f37565b926001918083169081156137ff57506001146137c3575b50505050565b90919293945060005260209081600020906000915b8583106137ee57505050500190388080806137bd565b8054858401529183019181016137d8565b60ff19168452505050811515909102019150388080806137bd565b8015610bff576000190190565b1561382e57565b60405162461bcd60e51b815260206004820152601c60248201527b115490cdcc8c4e881d1bdad95b88185b1c9958591e481b5a5b9d195960221b6044820152606490fd5b91908110156130335760051b0190565b90600091808352602092600d84526040938482209482805b8754811080613986575b1561397c5760026138b5828a613017565b50015486835260088552838320600501546001600160a01b03918216911681036138e9575b506138e490613626565b61389a565b6009908186528484208185528652848420549182613909575b50506138da565b916138e4939791613954938a8752808952878720828852895286888120558a898880808088885af1613939613480565b5061395d575087528852868620908652875285852055613626565b94903880613902565b909293600080516020613ba283398151915292508951908152a3613626565b5050505050509050565b50601485106138a4565b60008181526020600d815260409081832090835b82548110156139e7576139e290868652600f83528486206139c58286613017565b50600201546001600160a01b031687528352848620869055613626565b6139a4565b505050505050565b156139f657565b60405162461bcd60e51b81526020600482015260086024820152672737903a37b5b2b760c11b6044820152606490fd5b6001600160401b038111610a685760051b60200190565b90613a4782613a26565b613a546040519182612ea4565b8281528092613a65601f1991613a26565b0190602036910137565b80518210156130335760209160051b010190565b90613a8d826130b9565b8015613b7457613a9c81613a3d565b90613aa681613a3d565b936000906001928380601154915b613ac3575b5050505050509190565b8181111580613b6b575b15613b6657613adb81613463565b80613b49575b80613b30575b613afb575b613af590613626565b85613ab4565b93613b288186613b0e613af5948b613a6f565b5286600052600b602052604060002054612a20828d613a6f565b949050613aec565b5080600052600c60205260ff6040600020541615613ae7565b50613b5381613177565b6001600160a01b03858116911614613ae1565b613ab9565b50828510613acd565b506040519150613b8382612e89565b6000825260405191613b9483612e89565b600083526000368137919056fe79ff6a60b3e21b3630b207e2a7b0b50b69b197d3d7ca776108ed2afb8fbac8dc0e54eff26401bf69b81b26f60bd85ef47f5d85275c1d268d84f68d6897431c47b928fabb4287b33fb3d59644b08cfd2e726532740f8ba9d42f17ece23fbff37f8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3efd2aa34a4fdbbc6dff6a3e56f46e0f3ae2a31d7785ff3487aa5c95c642acea501a26469706673582212209b266458b9f52afda8031a32f4aae3d51559773c1ec6c01b328b062d39ee024764736f6c63430008130033",
+  "deployedBytecode": "0x608080604052600436101561001357600080fd5b60003560e01c90816301ffc9a714612cd95750806306fdde0314612c34578063081812fc14612c16578063095ea7b314612a9c5780630a1c3358146129a457806320eebbec1461298857806323b872dd1461296457806326232a2e146129465780633932229f1461265e5780633f4ba83a146125c257806342842e0e1461258f578063463898f41461249c5780634804baa414611d675780634954101514611cd957806352de4ee514611c8d57806356a5f53914611b1b578063571a26a014611a065780635c975abb146119e05780635d8f62d91461199757806361ab546e1461193c5780636352211e1461190c57806370a08231146118e1578063715018a61461189657806371943bce1461187457806375fbda751461181557806378bd7935146115e75780637c42e3ee1461041c5780638456cb59146115855780638da5cb5b1461155c5780638ddac1ef146115145780638eb58849146113f057806395d89b411461132257806396b5a755146111bc5780639979ef4514610ebb578063a22cb46514610de4578063a7e7664414610dc6578063a85b47bf14610daa578063aa0b598814610d4c578063b4fbe80a14610cf4578063b88d4fde14610c72578063b9a2de3a14610658578063c0738dce1461056e578063c87b56dd146104ee578063db2e21bc1461049e578063e574609e14610480578063e6aaca4414610464578063e879b4751461041c578063e985e9c5146103c6578063ece58b4814610395578063f2fde38b146102e45763ff3ad0b41461025057600080fd5b346102df576020806003193601126102df576001600160a01b03610272612d8c565b16600052600e8152604060002090604051808383829554938481520190600052836000209260005b858282106102c9575050506102b192500383612ea4565b6102c5604051928284938452830190612dce565b0390f35b855484526001958601958895509301920161029a565b600080fd5b346102df5760203660031901126102df576102fd612d8c565b610305613061565b6001600160a01b0390811690811561034157600180546001600160a01b03198116841790915516600080516020613c02833981519152600080a3005b60405162461bcd60e51b815260206004820152602660248201527f4f776e61626c653a206e6577206f776e657220697320746865207a65726f206160448201526564647265737360d01b6064820152608490fd5b346102df5760203660031901126102df57600435600052600c602052602060ff604060002054166040519015158152f35b346102df5760403660031901126102df576103df612d8c565b6103e7612da2565b9060018060a01b03809116600052600760205260406000209116600052602052602060ff604060002054166040519015158152f35b346102df5760403660031901126102df57610435612da2565b600435600052600f60205260406000209060018060a01b03166000526020526020604060002054604051908152f35b346102df5760003660031901126102df57602060405160328152f35b346102df5760003660031901126102df576020601154604051908152f35b346102df5760003660031901126102df576104b7613061565b600080808060018060a01b036001541647908282156104e5575bf1156104d957005b6040513d6000823e3d90fd5b506108fc6104d1565b346102df5760203660031901126102df5760043561051361050e82613463565b6139ef565b600052600b6020526102c561054c61055a600360406000200160405192839166697066733a2f2f60c81b60208401526027830190613797565b03601f198101835282612ea4565b604051918291602083526020830190612d67565b346102df576020806003193601126102df57600435600052600d8152604060002090815461059b81613a26565b906105a96040519283612ea4565b8082528282018094600052836000206000915b83831061061b5760408051878152865181890181905289928201908960005b8281106105e85784840385f35b85518051855280830151858401526040908101516001600160a01b031690850152948101946060909301926001016105db565b60038660019260405161062d81612e6e565b855481528486015483820152848060a01b0360028701541660408201528152019201920191906105bc565b346102df5760203660031901126102df57610671613705565b6004356000526008602052604060002061068d81541515613689565b60028101544310610c3e5760088101600181546106ad60ff82161561375b565b60ff1916179055600781016040516020816106c88185613797565b600a81520301902054610c15575b60058201546001600160a01b031661072a575b506106f5600435613990565b600460018060a01b03600583015416910154604051908152600080516020613c42833981519152602060043592a36001600055005b906004810154601254808202908282041482151715610bff576000808061075761271082950480966136f8565b6001549095906001600160a01b03165af1610770613480565b5015610bbf576000808080600186019460018060a01b038654165af1610794613480565b5015610b83576107a5601154613626565b8060115580600a84015560018060a01b03600584015416916040516107c981612e89565b600081528315610b3f5761084961084e916107ec6107e686613463565b15613827565b6107f86107e686613463565b8560005260056020526040600020600181540190558460005260046020528460406000209660018060a01b031997818982541617905581816000600080516020613c228339815191528180a46134b0565b61327b565b60018060a01b0390541660098401549161087f6040519661086e88612e37565b600435885260208801938452612f71565b926040870193845261089360068701612f71565b606088015260808701526000908152600b602052604090208551815590516001820180549094166001600160a01b0391909116179092555180519093906001600160401b038111610a68576108eb6002840154612f37565b601f8111610af8575b506020601f8211600114610a89578192939495600092610a7e575b50508160011b916000199060031b1c19161760028301555b60608101518051906001600160401b038211610a685761094a6003850154612f37565b601f8111610a21575b50602090601f83116001146109ac579180600494926080946000926109a1575b50508160011b916000199060031b1c19161760038501555b015191015561099b600435613882565b816106e9565b015190508780610973565b906003850160005260206000209160005b601f1985168110610a095750926004949260019260809583601f198116106109f0575b505050811b01600385015561098b565b015160001960f88460031b161c191690558780806109e0565b919260206001819286850151815501940192016109bd565b600385016000526020600020601f840160051c810160208510610a61575b601f830160051c82018110610a55575050610953565b60008155600101610a3f565b5080610a3f565b634e487b7160e01b600052604160045260246000fd5b01519050858061090f565b6002840160005260206000209060005b601f1984168110610ae0575060019394959683601f19811610610ac7575b505050811b016002830155610927565b015160001960f88460031b161c19169055858080610ab7565b9091602060018192858b015181550193019101610a99565b600284016000526020600020601f830160051c810160208410610b38575b601f830160051c82018110610b2c5750506108f4565b60008155600101610b16565b5080610b16565b606460405162461bcd60e51b815260206004820152602060248201527f4552433732313a206d696e7420746f20746865207a65726f20616464726573736044820152fd5b60405162461bcd60e51b8152602060048201526014602482015273121bdcdd081d1c985b9cd9995c8819985a5b195960621b6044820152606490fd5b60405162461bcd60e51b8152602060048201526018602482015277141b185d199bdc9b481d1c985b9cd9995c8819985a5b195960421b6044820152606490fd5b634e487b7160e01b600052601160045260246000fd5b604051602081610c258185613797565b600a815203019020610c37815461381a565b90556106d6565b60405162461bcd60e51b815260206004820152600c60248201526b5374696c6c2061637469766560a01b6044820152606490fd5b346102df5760803660031901126102df57610c8b612d8c565b610c93612da2565b90606435906044356001600160401b0383116102df57366023840112156102df57610cf293610ccf610849943690602481600401359101612ee2565b92610ce2610cdd843361329f565b6131c6565b610ced838383613367565b6135ab565b005b346102df5760403660031901126102df57610d0d612d8c565b6001600160a01b03166000908152600e60205260409020805460243591908210156102df57602091610d3e91613049565b90546040519160031b1c8152f35b346102df5760203660031901126102df57600435610d68613061565b6103e88111610d7657601255005b60405162461bcd60e51b815260206004820152600c60248201526b08ccaca40e8dede40d0d2ced60a31b6044820152606490fd5b346102df5760003660031901126102df57602060405160038152f35b346102df5760003660031901126102df576020601054604051908152f35b346102df5760403660031901126102df57610dfd612d8c565b60243590811515908183036102df576001600160a01b031691338314610e7a57610e4c9033600052600760205260406000208460005260205260406000209060ff801983541691151516179055565b6040519081527f17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c3160203392a3005b60405162461bcd60e51b815260206004820152601960248201527822a9219b99189d1030b8383937bb32903a379031b0b63632b960391b6044820152606490fd5b6020806003193601126102df57600435610ed3613705565b610edb613642565b80600052600882526040600020610ef481541515613689565b60ff60088201541661118f5760018101546001600160a01b039390841633146111595760028201805494610f298643106136c2565b60048401805494851561114e57662386f26fc100008601808711610bff57975b87600052600f8652604060002033600052865260406000205494610f6d8634613635565b998a1061111b5790899392916032610f8543846136f8565b106110ff575b50506005019583875416801515806110f5575b6110c9575b50505560018060a01b031993338582541617905584600052600f835260406000203360005283528560406000205584600052600d835260406000209360405191610fec83612e6e565b878352848301924284526040810193338552875497600160401b9889811015610a685761101e91600182018155613017565b9190916110b357600292518255516001820155019251169082541617905515611063575b600080516020613bc283398151915291506040519384523393a36001600055005b33600052600e81526040600020805492831015610a685782611099916001600080516020613bc283398151915295018155613049565b81549060031b9085821b91600019901b1916179055611042565b634e487b7160e01b600052600060045260246000fd5b886000526009875260406000209060005286526110ec6040600020918254613635565b90558880610fa3565b5033811415610f9e565b9190935060198401809411610bff57899360059255908a610f8b565b60405162461bcd60e51b815260048101889052600b60248201526a42696420746f6f206c6f7760a81b6044820152606490fd5b600381015497610f49565b6064906040519062461bcd60e51b82526004820152600f60248201526e121bdcdd0818d85b9b9bdd08189a59608a1b6044820152fd5b60405162461bcd60e51b8152600481018490526005602482015264115b99195960da1b6044820152606490fd5b346102df576020806003193601126102df576004356111d9613705565b806000526008825260406000206111f281541515613689565b60018101546001600160a01b0390811633036112f25792816000946008600080516020613c4283398151915294016001815461123160ff82161561375b565b611240600286015443106136c2565b60ff19161790556007820183604051818161125b8186613797565b600a815203019020546112c7575b50506005820154169081611291575b505061128383613990565b604051848152a36001600055005b6004015490848652600983526040862090865282526112b560408620918254613635565b90556112c083613882565b8480611278565b6112d79160405192838092613797565b600a8152030190206112e9815461381a565b90558683611269565b60405162461bcd60e51b8152600481018590526008602482015267139bdd081a1bdcdd60c21b6044820152606490fd5b346102df5760003660031901126102df5760405160009060035461134581612f37565b8083526001918083169081156113c8575060011461136e575b6102c58361055a81870382612ea4565b6003600090815260209450917fc2575a0e9e593c00f959f8c92f12db2869c3395a3b0502d05e2516446f71f85b5b8284106113b55750505081019091019061055a8161135e565b805485850187015292850192810161139c565b6102c5955061055a93506020915091849260ff191682840152151560051b820101935061135e565b346102df576020806003193601126102df57600435906001600160401b038083116102df57366023840112156102df5782600401358181116102df57602493848101908536918460051b0101116102df5760005b82811061144d57005b611458818484613872565b3560005260088086526040600020805415159182611505575b50816114f6575b5061148c575b61148790613626565b611444565b611497818484613872565b3590303b156102df5760405191635cd16f1d60e11b83526004830152600082888183305af180156104d9576114ce575b905061147e565b8482116114e157611487916040526114c7565b86634e487b7160e01b60005260416004526000fd5b60029150015443101587611478565b81015460ff1615915088611471565b346102df5760403660031901126102df5761152d612da2565b600435600052600960205260406000209060018060a01b03166000526020526020604060002054604051908152f35b346102df5760003660031901126102df576001546040516001600160a01b039091168152602090f35b346102df5760003660031901126102df5761159e613061565b6115a6613642565b6001805460ff60a01b1916600160a01b1790556040513381527f62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a25890602090a1005b346102df5760203660031901126102df5760006101a060405161160981612e52565b8281528260208201528260408201528260608201528260808201528260a0820152606060c0820152606060e0820152826101008201528261012082015282610140820152826101608201526060610180820152015260043560005260086020526040600020600c6040519161167d83612e52565b8054835260018101546001600160a01b03908116602085015260028201546040850152600382015460608501526004820154608085015260058201541660a08401526116cb60068201612f71565b60c08401526116dc60078201612f71565b60e084015260ff6008820154818116151561010086015260081c1615156101208401526009810154610140840152600a810154610160840152611721600b8201612f71565b61018084015201546101a08201526040518091602082528051602083015260018060a01b0360208201511660408301526040810151606083015260608101516080830152608081015160a083015260018060a01b0360a08201511660c083015260c08101516101a061180a6117a46101c0938460e08801526101e0870190612d67565b6117c160e086015191601f199283898303016101008a0152612d67565b9061010086015115156101208801526101208601511515610140880152610140860151610160880152610160860151610180880152610180860151908783030184880152612d67565b920151908301520390f35b346102df5760203660031901126102df576004356001600160401b0381116102df576003611860602061184d81943690600401612f19565b8160405193828580945193849201612d44565b8101600a8152030190205410604051908152f35b346102df5760003660031901126102df576020604051662386f26fc100008152f35b346102df5760003660031901126102df576118af613061565b600180546001600160a01b031981169091556000906001600160a01b0316600080516020613c028339815191528280a3005b346102df5760203660031901126102df5760206119046118ff612d8c565b6130b9565b604051908152f35b346102df5760203660031901126102df57602061192a600435613177565b6040516001600160a01b039091168152f35b346102df5761194a36612db8565b90600052600d602052604060002080548210156102df5760609161196d91613017565b50805490600181015490600260018060a01b03910154169060405192835260208301526040820152f35b346102df5760203660031901126102df576004356001600160401b0381116102df576119cd602061184d81933690600401612f19565b8101600a81520301902054604051908152f35b346102df5760003660031901126102df57602060ff60015460a01c166040519015158152f35b346102df5760203660031901126102df57600435600052600860205260406000208054600160a01b60019003806001840154169260028101549160038201546004830154916005840154169160068401611a5f90612f71565b611a6b60078601612f71565b90600886015494600987015493600a88015495600b8901611a8b90612f71565b98600c0154996040519c8d9c8d5260208d015260408c015260608b015260808a015260a08901526101c08060c08a01528801611ac691612d67565b87810360e0890152611ad791612d67565b9260ff8116151561010088015260081c60ff161515610120870152610140860152610160850152838103610180850152611b1091612d67565b906101a08301520390f35b346102df5760403660031901126102df576004356024356001600160401b0381116102df57611b4e903690600401612f19565b9080600052602091600883526040600020926008840180549460ff861615611c5c5760010154336001600160a01b0391821614908115611c4e575b5015611c1a5760ff8560081c16611be1576101007fc2f204e3945444949451bd10beedc0e47846a96cd3beb2e2bd7da6a19e04a6d3949561ff001916179055611bdc604051928284938452830190612d67565b0390a2005b60405162461bcd60e51b8152600481018390526011602482015270105b1c9958591e481cd8da19591d5b1959607a1b6044820152606490fd5b60405162461bcd60e51b815260048101839052600c60248201526b155b985d5d1a1bdc9a5e995960a21b6044820152606490fd5b905060015416331486611b89565b60405162461bcd60e51b8152600481018490526009602482015268139bdd08195b99195960ba1b6044820152606490fd5b346102df5760203660031901126102df57611ccb6102c5611cb4611caf612d8c565b613a83565b604092919251938493604085526040850190612dce565b908382036020850152612dce565b346102df5760203660031901126102df576004356000908152600b60205260409020805460018201546001600160a01b031691611d5d611d1b60028301612f71565b91611d4f6004611d2d60038401612f71565b920154936040519687968752602087015260a0604087015260a0860190612d67565b908482036060860152612d67565b9060808301520390f35b346102df576101003660031901126102df57611d81612d8c565b6024356001600160401b0381116102df57611da0903690600401612f19565b6084356001600160401b0381116102df57611dbf903690600401612f19565b9060c4356001600160401b0381116102df57611ddf903690600401612f19565b91611de8613642565b6001600160a01b03841615612468578151156124335760036040516020818551611e158183858a01612d44565b8101600a8152030190205410156123fe57603260443511156123c857662386f26fc100006064351061239557611e4c601054613626565b9283601055611e5d60443543613635565b9160405192611e6b84612e52565b8584526001600160a01b038781166020808701918252604080880194855260643560608901908152600060808a0181815260a08b0182815260c08c01998a5260e08c018d90526101008c018390526101208c0183905260a4356101408d01526101608c018390526101808c019a909a5260e4356101a08c01528c82526008909452919091208851815592516001840180546001600160a01b03199081169287169290921790559451600284015551600383015551600482015593516005850180549093169116179055518051919291906001600160401b038211610a68578190611f586006860154612f37565b601f8111612342575b50602090601f83116001146122d0576000926122c5575b50508160011b916000199060031b1c19161760068301555b60e08101518051906001600160401b038211610a68578190611fb56007860154612f37565b601f8111612272575b50602090601f8311600114612200576000926121f5575b50508160011b916000199060031b1c19161760078301555b6008820161200e6101008301511515829060ff801983541691151516179055565b610120820151815461ff00191690151560081b61ff00161790556101408101516009830155610160810151600a8301556101808101518051906001600160401b038211610a6857612062600b850154612f37565b601f81116121ae575b5091859391602097938890601f831160011461212357600080516020613be283398151915295938361210d9694600c946101a094600092612118575b50508160011b916000199060031b1c191617600b8501555b0151910155604051878187516120d88183858c01612d44565b8101600a8152030190206120ec8154613626565b90556040518781526001600160a01b03909116949091829188830190612d67565b0390a3604051908152f35b015190508d806120a7565b90600b8501600052896000209160005b601f1985168110612194575093600184600c946101a094600080516020613be28339815191529a9861210d9a98601f1981161061217b575b505050811b01600b8501556120bf565b015160001960f88460031b161c191690558d808061216b565b8183015184558a9850600190930192918b01918b01612133565b600b85016000526020600020601f840160051c8101602085106121ee575b601f830160051c820181106121e257505061206b565b600081556001016121cc565b50806121cc565b015190508780611fd5565b9250600785016000526020600020906000935b601f1984168510612257576001945083601f1981161061223e575b505050811b016007830155611fed565b015160001960f88460031b161c1916905587808061222e565b81810151835560209485019460019093019290910190612213565b909150600785016000526020600020601f840160051c8101602085106122be575b90849392915b601f830160051c820181106122af575050611fbe565b60008155859450600101612299565b5080612293565b015190508780611f78565b9250600685016000526020600020906000935b601f1984168510612327576001945083601f1981161061230e575b505050811b016006830155611f90565b015160001960f88460031b161c191690558780806122fe565b818101518355602094850194600190930192909101906122e3565b909150600685016000526020600020601f840160051c81016020851061238e575b90849392915b601f830160051c8201811061237f575050611f61565b60008155859450600101612369565b5080612363565b60405162461bcd60e51b815260206004820152600b60248201526a52657365727665206c6f7760a81b6044820152606490fd5b60405162461bcd60e51b815260206004820152600e60248201526d111d5c985d1a5bdb881cda1bdc9d60921b6044820152606490fd5b60405162461bcd60e51b815260206004820152600d60248201526c131a5b5a5d081c995858da1959609a1b6044820152606490fd5b60405162461bcd60e51b815260206004820152600d60248201526c139bc8151dda5d1d195c881251609a1b6044820152606490fd5b60405162461bcd60e51b815260206004820152600c60248201526b125b9d985b1a59081a1bdcdd60a21b6044820152606490fd5b346102df576020806003193601126102df576004356124b9613705565b80600052600982526040600020336000528252604060002054918215612560578160005260098152604060002033600052815260006040812055600080808086335af1612504613480565b501561252a57600080516020613ba2833981519152906040519384523393a36001600055005b6064906040519062461bcd60e51b82526004820152600f60248201526e151c985b9cd9995c8819985a5b1959608a1b6044820152fd5b6064906040519062461bcd60e51b8252600482015260086024820152674e6f2066756e647360c01b6044820152fd5b346102df57610cf26108496125a336612e02565b90604051926125b184612e89565b60008452610ce2610cdd843361329f565b346102df5760003660031901126102df576125db613061565b60015460ff8160a01c16156126225760ff60a01b19166001556040513381527f5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa90602090a1005b60405162461bcd60e51b815260206004820152601460248201527314185d5cd8589b194e881b9bdd081c185d5cd95960621b6044820152606490fd5b346102df576020806003193601126102df5760043561267b613705565b61268761050e82613463565b61269081613177565b6001600160a01b03919033908316036129155780600052600c835260ff604060002054166128e15780600052600b835260406000206004604051916126d483612e37565b8054835284600182015416868401526126ef60028201612f71565b604084015261270060038201612f71565b6060840152015460808201525190816000526008845260406000206040519061272882612e52565b8054825284600182015416868301526002810154604083015260038101546060830152600481015460808301528460058201541660a083015261276d60068201612f71565b60c083015261277e60078201612f71565b60e08301526008810154916101a0600c61010083019360ff86161515855260ff61012085019660081c16151586526009810154610140850152600a8101546101608501526127ce600b8201612f71565b610180850152015491015251151590816128d6575b50156128a557808291600052600c85526040600020600160ff1982541617905561280c81613177565b5061281681613177565b93816000526006865260406000209460018060a01b03199586815416905516938460005260058652604060002060001981540190558160005260048652604060002090815416905580600060405195600080516020613c228339815191528280a47f401ca505317eed77a11d86cfdf8adc682b4c9cb9855ab9b951515e1b371c67ef600080a360016000558152f35b60405162461bcd60e51b81526004810185905260096024820152684e6f7420726561647960b81b6044820152606490fd5b9050511515856127e3565b60405162461bcd60e51b815260048101849052600c60248201526b105b1c9958591e481d5cd95960a21b6044820152606490fd5b60405162461bcd60e51b81526004810184905260096024820152682737ba1037bbb732b960b91b6044820152606490fd5b346102df5760003660031901126102df576020601254604051908152f35b346102df57610cf261297536612e02565b91612983610cdd843361329f565b613367565b346102df5760003660031901126102df57602060405160198152f35b346102df576129b236612db8565b906129bc82613a3d565b91600090600192838101809111610bff5760105490845b612a2b575b50505090506129e681613a3d565b9160005b828110612a0757604051602080825281906102c590820187612dce565b80612a15612a269284613a6f565b51612a208287613a6f565b52613626565b6129ea565b8181111580612a93575b15612a8e5780612a669160005260088060205260ff60406000209182015416159081612a80575b50612a6c57613626565b846129d3565b80612a20612a7987613626565b9689613a6f565b600291500154431088612a5c565b6129d8565b50828410612a35565b346102df5760403660031901126102df57612ab5612d8c565b602435906001600160a01b038080612acc85613177565b16921691808314612bc757803314908115612ba2575b5015612b3757600083815260066020526040902080546001600160a01b03191683179055612b0f83613177565b167f8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925600080a4005b60405162461bcd60e51b815260206004820152603d60248201527f4552433732313a20617070726f76652063616c6c6572206973206e6f7420746f60448201527f6b656e206f776e6572206f7220617070726f76656420666f7220616c6c0000006064820152608490fd5b9050600052600760205260406000203360005260205260ff6040600020541684612ae2565b60405162461bcd60e51b815260206004820152602160248201527f4552433732313a20617070726f76616c20746f2063757272656e74206f776e656044820152603960f91b6064820152608490fd5b346102df5760203660031901126102df57602061192a60043561319a565b346102df5760003660031901126102df57604051600090600254612c5781612f37565b8083526001918083169081156113c85750600114612c7f576102c58361055a81870382612ea4565b6002600090815260209450917f405787fa12a823e0f2b7631cc41b3ba8828b3321ca811111fa75cd3aa3bb5ace5b828410612cc65750505081019091019061055a8161135e565b8054858501870152928501928101612cad565b346102df5760203660031901126102df576004359063ffffffff60e01b82168092036102df576020916380ac58cd60e01b8114908115612d33575b8115612d22575b5015158152f35b6301ffc9a760e01b14905083612d1b565b635b5e139f60e01b81149150612d14565b60005b838110612d575750506000910152565b8181015183820152602001612d47565b90602091612d8081518092818552858086019101612d44565b601f01601f1916010190565b600435906001600160a01b03821682036102df57565b602435906001600160a01b03821682036102df57565b60409060031901126102df576004359060243590565b90815180825260208080930193019160005b828110612dee575050505090565b835185529381019392810192600101612de0565b60609060031901126102df576001600160a01b039060043582811681036102df579160243590811681036102df579060443590565b60a081019081106001600160401b03821117610a6857604052565b6101c081019081106001600160401b03821117610a6857604052565b606081019081106001600160401b03821117610a6857604052565b602081019081106001600160401b03821117610a6857604052565b601f909101601f19168101906001600160401b03821190821017610a6857604052565b6001600160401b038111610a6857601f01601f191660200190565b929192612eee82612ec7565b91612efc6040519384612ea4565b8294818452818301116102df578281602093846000960137010152565b9080601f830112156102df57816020612f3493359101612ee2565b90565b90600182811c92168015612f67575b6020831014612f5157565b634e487b7160e01b600052602260045260246000fd5b91607f1691612f46565b9060405191826000825492612f8584612f37565b908184526001948581169081600014612ff45750600114612fb1575b5050612faf92500383612ea4565b565b9093915060005260209081600020936000915b818310612fdc575050612faf93508201013880612fa1565b85548884018501529485019487945091830191612fc4565b915050612faf94506020925060ff191682840152151560051b8201013880612fa1565b8054821015613033576000526003602060002091020190600090565b634e487b7160e01b600052603260045260246000fd5b80548210156130335760005260206000200190600090565b6001546001600160a01b0316330361307557565b606460405162461bcd60e51b815260206004820152602060248201527f4f776e61626c653a2063616c6c6572206973206e6f7420746865206f776e65726044820152fd5b6001600160a01b031680156130d957600052600560205260406000205490565b60405162461bcd60e51b815260206004820152602960248201527f4552433732313a2061646472657373207a65726f206973206e6f7420612076616044820152683634b21037bbb732b960b91b6064820152608490fd5b1561313757565b60405162461bcd60e51b8152602060048201526018602482015277115490cdcc8c4e881a5b9d985b1a59081d1bdad95b88125160421b6044820152606490fd5b6000908152600460205260409020546001600160a01b0316612f34811515613130565b6131ab6131a682613463565b613130565b6000908152600660205260409020546001600160a01b031690565b156131cd57565b60405162461bcd60e51b815260206004820152602d60248201527f4552433732313a2063616c6c6572206973206e6f7420746f6b656e206f776e6560448201526c1c881bdc88185c1c1c9bdd9959609a1b6064820152608490fd5b60809060208152603260208201527f4552433732313a207472616e7366657220746f206e6f6e20455243373231526560408201527131b2b4bb32b91034b6b83632b6b2b73a32b960711b60608201520190565b1561328257565b60405162461bcd60e51b81528061329b60048201613228565b0390fd5b906001600160a01b0380806132b384613177565b169316918383149384156132e6575b5083156132d0575b50505090565b6132dc9192935061319a565b16143880806132ca565b909350600052600760205260406000208260005260205260ff6040600020541692386132c2565b1561331457565b60405162461bcd60e51b815260206004820152602560248201527f4552433732313a207472616e736665722066726f6d20696e636f72726563742060448201526437bbb732b960d91b6064820152608490fd5b9061338f9161337584613177565b6001600160a01b039391841692849290918316841461330d565b1691821561341257816133ac916133a586613177565b161461330d565b600080516020613c22833981519152600084815260066020526040812060018060a01b03199081815416905583825260056020526040822060001981540190558482526040822060018154019055858252600460205284604083209182541617905580a4565b60405162461bcd60e51b8152602060048201526024808201527f4552433732313a207472616e7366657220746f20746865207a65726f206164646044820152637265737360e01b6064820152608490fd5b6000908152600460205260409020546001600160a01b0316151590565b3d156134ab573d9061349182612ec7565b9161349f6040519384612ea4565b82523d6000602084013e565b606090565b9091600091803b156135a2576134fb6020918493604051948580948193630a85bd0160e11b9a8b84523360048501528460248501526044840152608060648401526084830190612d67565b03926001600160a01b03165af190829082613553575b50506135455761351f613480565b805190816135405760405162461bcd60e51b81528061329b60048201613228565b602001fd5b6001600160e01b0319161490565b909192506020813d821161359a575b8161356f60209383612ea4565b810103126135965751906001600160e01b0319821682036135935750903880613511565b80fd5b5080fd5b3d9150613562565b50505050600190565b91926000929190813b1561361c576020916136019185604051958680958194630a85bd0160e11b9b8c845233600485015260018060a01b0380951660248501526044840152608060648401526084830190612d67565b0393165af1908290826135535750506135455761351f613480565b5050505050600190565b6000198114610bff5760010190565b91908201809211610bff57565b60ff60015460a01c1661365157565b60405162461bcd60e51b815260206004820152601060248201526f14185d5cd8589b194e881c185d5cd95960821b6044820152606490fd5b1561369057565b60405162461bcd60e51b815260206004820152600a60248201526927379030bab1ba34b7b760b11b6044820152606490fd5b156136c957565b60405162461bcd60e51b8152602060048201526007602482015266115e1c1a5c995960ca1b6044820152606490fd5b91908203918211610bff57565b600260005414613716576002600055565b60405162461bcd60e51b815260206004820152601f60248201527f5265656e7472616e637947756172643a207265656e7472616e742063616c6c006044820152606490fd5b1561376257565b60405162461bcd60e51b815260206004820152600d60248201526c105b1c9958591e48195b991959609a1b6044820152606490fd5b6000929181546137a681612f37565b926001918083169081156137ff57506001146137c3575b50505050565b90919293945060005260209081600020906000915b8583106137ee57505050500190388080806137bd565b8054858401529183019181016137d8565b60ff19168452505050811515909102019150388080806137bd565b8015610bff576000190190565b1561382e57565b60405162461bcd60e51b815260206004820152601c60248201527b115490cdcc8c4e881d1bdad95b88185b1c9958591e481b5a5b9d195960221b6044820152606490fd5b91908110156130335760051b0190565b90600091808352602092600d84526040938482209482805b8754811080613986575b1561397c5760026138b5828a613017565b50015486835260088552838320600501546001600160a01b03918216911681036138e9575b506138e490613626565b61389a565b6009908186528484208185528652848420549182613909575b50506138da565b916138e4939791613954938a8752808952878720828852895286888120558a898880808088885af1613939613480565b5061395d575087528852868620908652875285852055613626565b94903880613902565b909293600080516020613ba283398151915292508951908152a3613626565b5050505050509050565b50601485106138a4565b60008181526020600d815260409081832090835b82548110156139e7576139e290868652600f83528486206139c58286613017565b50600201546001600160a01b031687528352848620869055613626565b6139a4565b505050505050565b156139f657565b60405162461bcd60e51b81526020600482015260086024820152672737903a37b5b2b760c11b6044820152606490fd5b6001600160401b038111610a685760051b60200190565b90613a4782613a26565b613a546040519182612ea4565b8281528092613a65601f1991613a26565b0190602036910137565b80518210156130335760209160051b010190565b90613a8d826130b9565b8015613b7457613a9c81613a3d565b90613aa681613a3d565b936000906001928380601154915b613ac3575b5050505050509190565b8181111580613b6b575b15613b6657613adb81613463565b80613b49575b80613b30575b613afb575b613af590613626565b85613ab4565b93613b288186613b0e613af5948b613a6f565b5286600052600b602052604060002054612a20828d613a6f565b949050613aec565b5080600052600c60205260ff6040600020541615613ae7565b50613b5381613177565b6001600160a01b03858116911614613ae1565b613ab9565b50828510613acd565b506040519150613b8382612e89565b6000825260405191613b9483612e89565b600083526000368137919056fe79ff6a60b3e21b3630b207e2a7b0b50b69b197d3d7ca776108ed2afb8fbac8dc0e54eff26401bf69b81b26f60bd85ef47f5d85275c1d268d84f68d6897431c47b928fabb4287b33fb3d59644b08cfd2e726532740f8ba9d42f17ece23fbff37f8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3efd2aa34a4fdbbc6dff6a3e56f46e0f3ae2a31d7785ff3487aa5c95c642acea501a26469706673582212209b266458b9f52afda8031a32f4aae3d51559773c1ec6c01b328b062d39ee024764736f6c63430008130033",
+  "linkReferences": {},
+  "deployedLinkReferences": {}
+}

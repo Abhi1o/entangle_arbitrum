@@ -32,20 +32,33 @@ const EventCard = ({
     ? "/assets/home-page/person.png" 
     : profileImage;
 
+  // Check if it's an external URL (Twitter, etc.) that needs special handling
+  const isExternalUrl = imageSrc.startsWith('http') && !imageSrc.startsWith('/');
+
   return (
     <Link href={href || "#"}>
     <div className="font-sans py-12 px-6 bg-surface-level2 rounded-3xl max-w-sm transform transition-transform hover:scale-105 duration-300">
       <div className="flex items-center mb-4">
         <div className="rounded-full overflow-hidden w-12 h-12 mr-3 border-2 border-gray-700 hover:border-primary-500 transition-all duration-300">
-          <Image
-            width={48}
-            height={48}
-            src={imageSrc}
-            alt="Profile"
-            className="w-full h-full object-cover"
-            onError={() => setImageError(true)}
-            unoptimized={imageSrc.startsWith('/assets/')} // Don't optimize local assets
-          />
+          {isExternalUrl ? (
+            <img
+              src={imageSrc}
+              alt="Profile"
+              className="w-full h-full object-cover"
+              onError={() => setImageError(true)}
+              loading="lazy"
+            />
+          ) : (
+            <Image
+              width={48}
+              height={48}
+              src={imageSrc}
+              alt="Profile"
+              className="w-full h-full object-cover"
+              onError={() => setImageError(true)}
+              unoptimized={imageSrc.startsWith('/assets/')} // Don't optimize local assets
+            />
+          )}
         </div>
         <div className="font-[400] text-medium-emphasis">
           <p className="text-bodys">{name}</p>

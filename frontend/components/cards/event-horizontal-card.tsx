@@ -58,6 +58,9 @@ export default function EventHorizontalCard({
     ? "/assets/home-page/person.png" 
     : profileImage;
 
+  // Check if it's an external URL (Twitter, etc.) that needs special handling
+  const isExternalUrl = imageSrc.startsWith('http') && !imageSrc.startsWith('/');
+
   // Dynamic status calculation based on real-time data
   const getDynamicStatus = () => {
     if (isEnded) return "ended";
@@ -156,16 +159,26 @@ export default function EventHorizontalCard({
                 {/* Gradient overlay for depth */}
                 
 
-                <Image
-                  width={80}
-                  height={80}
-                  src={imageSrc}
-                  alt={`${name}'s profile`}
-                  className="w-full h-full object-cover"
-                  onError={() => setImageError(true)}
-                  unoptimized={true}
-                  priority={false}
-                />
+                {isExternalUrl ? (
+                  <img
+                    src={imageSrc}
+                    alt={`${name}'s profile`}
+                    className="w-full h-full object-cover"
+                    onError={() => setImageError(true)}
+                    loading="lazy"
+                  />
+                ) : (
+                  <Image
+                    width={80}
+                    height={80}
+                    src={imageSrc}
+                    alt={`${name}'s profile`}
+                    className="w-full h-full object-cover"
+                    onError={() => setImageError(true)}
+                    unoptimized={true}
+                    priority={false}
+                  />
+                )}
 
                 {/* Subtle inner glow effect */}
                 <div className="absolute inset-0 rounded-[12px] shadow-inner shadow-white/5" />

@@ -27,7 +27,7 @@ export type SupportedNetwork = 'FUJI' | 'MAINNET' | 'AVALANCHE';
 export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
   FUJI: {
     chain: avalancheFuji,
-    contractAddress: (process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '0x9Eb470Efcd646dd244caC8c47bCe2Dfe526DBdd9') as Address,
+    contractAddress: (process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '0x9171Cf8E1d3c7EBf7bf8866CcD2c8C58512A3Be8') as Address,
     rpcUrl: process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc',
     explorer: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL || 'https://testnet.snowtrace.io',
     nativeCurrency: {
