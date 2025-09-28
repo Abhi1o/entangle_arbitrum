@@ -17,14 +17,11 @@ interface TwitterUserData {
   followersCount?: number;
   followingCount?: number;
   tweetCount?: number;
-  listedCount?: number;
-  likeCount?: number;
-  mediaCount?: number;
-  description?: string;
+  bio?: string;
   verified?: boolean;
-  createdAt?: string;
   twitterId?: string;
-  cacheStatus?: string;
+  source?: string;
+  timestamp?: string;
   rawJson?: any; // Store the complete raw JSON response
 }
 

@@ -342,31 +342,33 @@ export const useAuth = () => {
             const cleanUsername = twitterUsername.replace('@', '');
             
             // Fetch Twitter user data
-            const response = await fetch(`https://twitter-api.justx.ai/api/twitter-user/${cleanUsername}`);
+            const response = await fetch(`https://entangle-twitter.vercel.app/api/twitter/user/${cleanUsername}`);
             
             if (response.ok) {
-              const twitterApiData = await response.json();
+              const apiResponse = await response.json();
               
-              // 🎯 Fix profile image URL: Replace _normal with 400x400 for better quality
-              const profileImageUrl = twitterApiData.profile_image_url?.replace('_normal', '_400x400') || twitterApiData.profile_image_url;
-              
-              twitterData = {
-                username: cleanUsername,
-                displayName: twitterApiData.name,
-                profileImageUrl: profileImageUrl,
-                followersCount: twitterApiData.public_metrics?.followers_count,
-                followingCount: twitterApiData.public_metrics?.following_count,
-                tweetCount: twitterApiData.public_metrics?.tweet_count,
-                listedCount: twitterApiData.public_metrics?.listed_count,
-                likeCount: twitterApiData.public_metrics?.like_count,
-                mediaCount: twitterApiData.public_metrics?.media_count,
-                description: twitterApiData.description,
-                verified: twitterApiData.verified,
-                createdAt: twitterApiData.created_at,
-                twitterId: twitterApiData.id,
-                cacheStatus: twitterApiData._cache,
-                rawJson: twitterApiData
-              };
+              // Check if the API response is successful and has user data
+              if (apiResponse.success && apiResponse.user) {
+                const twitterApiData = apiResponse.user;
+                
+                // 🎯 Fix profile image URL: Replace _normal with 400x400 for better quality
+                const profileImageUrl = twitterApiData.profileImageUrl?.replace('_normal', '_400x400') || twitterApiData.profileImageUrl;
+                
+                twitterData = {
+                  username: cleanUsername,
+                  displayName: twitterApiData.name,
+                  profileImageUrl: profileImageUrl,
+                  followersCount: twitterApiData.followersCount,
+                  followingCount: twitterApiData.followingCount,
+                  tweetCount: twitterApiData.tweetCount,
+                  bio: twitterApiData.bio,
+                  verified: twitterApiData.verified,
+                  twitterId: twitterApiData.id,
+                  source: twitterApiData.source,
+                  timestamp: apiResponse.timestamp,
+                  rawJson: apiResponse
+                };
+              }
             }
           } catch (error) {
             console.error('Error fetching Twitter data:', error);
