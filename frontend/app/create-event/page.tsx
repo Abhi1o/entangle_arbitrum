@@ -13,8 +13,8 @@ export default function CreateEventPage() {
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    // Redirect back to home page when modal is closed
-    window.location.href = "/";
+    // Redirect back to dashboard when modal is closed
+    window.location.href = "/dashboard";
   };
 
   return (

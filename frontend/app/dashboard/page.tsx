@@ -9,6 +9,7 @@ import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
 import CancelAuctionModal from "@/components/ui/cancel-auction-modal";
 import { toast } from "sonner";
+import Link from "next/link";
 
 export default function Dashboard() {
 	const [isModalOpen, setIsModalOpen] = useState(false);
@@ -427,10 +428,8 @@ export default function Dashboard() {
 
 	// Bid card component
 	const BidCard = ({ bid, auction }: { bid: any; auction: any }) => (
-		<div 
-			className="group relative glass-card hover-lift rounded-2xl p-6 cursor-pointer"
-			onClick={() => window.location.href = `/event/${bid.auctionId}`}
-		>
+		<Link href={`/event/${bid.auctionId}`}>
+			<div className="group relative glass-card hover-lift rounded-2xl p-6 cursor-pointer">
 			<div className="flex items-start justify-between mb-4">
 				<div className="flex-1">
 					<h3 className="text-lg font-semibold text-white mb-2 group-hover:text-white/90 transition-colors">
@@ -477,7 +476,8 @@ export default function Dashboard() {
 				</div>
 				<ArrowRight className="w-5 h-5 text-white/40 group-hover:text-white/60 group-hover:translate-x-1 transition-all duration-200" />
 			</div>
-		</div>
+			</div>
+		</Link>
 	);
 
 	return (

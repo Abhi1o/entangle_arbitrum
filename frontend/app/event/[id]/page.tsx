@@ -577,17 +577,22 @@ const HostEventDetails = () => {
       const auction = await service.getAuctionSafeWithoutBooleans(BigInt(parseInt(auctionId as string)));
       console.log('📊 Fetched auction data:', auction);
       
+      // If no auction data is returned, show error
+      if (!auction) {
+        console.log('❌ No auction data returned from contract');
+        setAuctionData(null);
+        return;
+      }
+      
       if (auction) {
-        // Check if auction data is valid (not default/empty values)
+        // Check if auction data is valid (more lenient validation)
         const isAuctionValid = (
           auction.id > BigInt(0) &&
           auction.host !== "0x0000000000000000000000000000000000000000" &&
           auction.host !== "" &&
           auction.endBlock > BigInt(0) &&
           auction.reservePrice > BigInt(0) &&
-          auction.duration > BigInt(0) &&
-          // Check if all critical fields are not empty/default
-          !(auction.eventName === "" && auction.sellerName === "" && auction.hostTwitterId === "")
+          auction.duration > BigInt(0)
         );
 
         if (!isAuctionValid) {
