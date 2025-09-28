@@ -89,9 +89,9 @@ const TrendingCard = ({
       } else if (hours > 0) {
         timeString = `${hours}h ${minutes}m`;
       } else if (minutes > 0) {
-        timeString = `${minutes}m ${seconds}s`;
+        timeString = `${minutes}m`;
       } else {
-        timeString = `${seconds}s`;
+        timeString = "Less than 1m";
       }
 
       setTimeLeft(timeString);
