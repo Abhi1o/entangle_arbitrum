@@ -9,6 +9,10 @@ const nextConfig = {
   // Ensure proper output for Vercel
   output: 'standalone',
   
+  // Ensure proper routing in production
+  trailingSlash: false,
+  skipTrailingSlashRedirect: true,
+  
   // Enable image optimization with proper configuration
   images: {
     unoptimized: true, // Disable optimization to avoid SSL issues

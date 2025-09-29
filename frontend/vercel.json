@@ -8,6 +8,12 @@
       "maxDuration": 30
     }
   },
+  "routes": [
+    {
+      "src": "/event/(.*)",
+      "dest": "/event/$1"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -43,12 +49,6 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/"
     }
   ]
 }
