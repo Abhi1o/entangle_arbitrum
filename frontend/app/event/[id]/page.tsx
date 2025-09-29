@@ -492,6 +492,17 @@ const HostEventDetails = () => {
 
   const auctionId = searchParams.get("auctionId") || params.id;
   
+  // Debug logging for production issues
+  useEffect(() => {
+    console.log('🔍 Event Page Debug Info:', {
+      auctionId,
+      searchParams: searchParams.toString(),
+      params: params,
+      pathname: window.location.pathname,
+      href: window.location.href
+    });
+  }, [auctionId, searchParams, params]);
+  
   // More robust host verification with address normalization
   const isHost = (() => {
     if (!auctionData?.host || !account.embedded?.wallets?.[0]?.address) {
@@ -567,6 +578,13 @@ const HostEventDetails = () => {
 
   const fetchAuctionData = async (service: MeetingAuctionService) => {
     try {
+      // Validate auction ID before proceeding
+      if (!auctionId || auctionId === 'undefined' || auctionId === 'null') {
+        console.error('❌ Invalid auction ID:', auctionId);
+        setAuctionData(null);
+        return;
+      }
+      
       // For read operations, we need to initialize with basic provider
       if (!service.isInitialized()) {
         // Initialize contract for read operations only
@@ -1109,6 +1127,11 @@ const HostEventDetails = () => {
                 transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
               >
                 The auction you are looking for does not exist or has been removed.
+                {auctionId && (
+                  <span className="block mt-2 text-sm text-white/40">
+                    Auction ID: {auctionId}
+                  </span>
+                )}
               </motion.p>
             </motion.div>
 
