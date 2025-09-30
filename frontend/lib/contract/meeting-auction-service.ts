@@ -661,6 +661,42 @@ export class MeetingAuctionService {
   }
 
   /**
+   * Get ended auctions only
+   */
+  async getEndedAuctionsSafe(): Promise<any[]> {
+    try {
+      const allAuctions = await this.getAllAuctionsSafe();
+      const endedAuctions = allAuctions.filter(auction => auction.ended === true);
+      
+      console.log(`✅ Found ${endedAuctions.length} ended auctions`);
+      return endedAuctions;
+    } catch (error) {
+      console.error('❌ Failed to get ended auctions:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get expired auctions (not ended but past endBlock)
+   */
+  async getExpiredAuctionsSafe(): Promise<any[]> {
+    try {
+      const allAuctions = await this.getAllAuctionsSafe();
+      const currentBlock = await this.getCurrentBlockNumber();
+      
+      const expiredAuctions = allAuctions.filter(auction => {
+        return !auction.ended && Number(auction.endBlock) <= Number(currentBlock);
+      });
+      
+      console.log(`✅ Found ${expiredAuctions.length} expired auctions`);
+      return expiredAuctions;
+    } catch (error) {
+      console.error('❌ Failed to get expired auctions:', error);
+      return [];
+    }
+  }
+
+  /**
    * Get auction counter
    */
   async getAuctionCounter(): Promise<bigint> {

@@ -12,6 +12,8 @@ import Container from "@/components/layout/container";
 import TextHeading from "@/components/shared/TextHeading";
 import TrendingCard from "@/components/cards/trending-card";
 import AuctionStateManager from "@/components/ui/auction-state-manager";
+import ExpiredAuctionsManager from "@/components/auction/ExpiredAuctionsManager";
+import NoActiveAuctions from "@/components/auction/NoActiveAuctions";
 
   // Interface for auction data from smart contract (matches the actual struct)
   interface ContractAuction {
@@ -97,37 +99,22 @@ const MarketPlace = () => {
         console.log('✅ MeetingAuctionService initialized in read-only mode.');
       }
       
-      console.log('🌐 Attempting to fetch active auctions from the blockchain...');
+      console.log('🌐 Attempting to fetch all auctions from the blockchain...');
 
       // First, let's check the auction counter
       const auctionCounter = await service.getAuctionCounter();
       console.log('📊 Auction counter from blockchain:', auctionCounter?.toString() || '0');
 
-      // Get only active auctions (not ended and not expired)
-      const activeAuctionIds = await service.getActiveAuctions(BigInt(0), BigInt(50)); // Limit to 50 active auctions
-      console.log('📋 Active auction IDs fetched from blockchain:', activeAuctionIds.length);
+      // Get all auctions (active and ended)
+      const allAuctions = await service.getAllAuctionsSafe();
+      console.log('📋 All auctions fetched from blockchain:', allAuctions.length);
       
-      if (activeAuctionIds.length === 0) {
-        setError('No active auctions found. All auctions may have ended or there are no auctions yet. Be the first to create one!');
-        console.log('ℹ️ No active auctions exist on the blockchain.');
+      if (allAuctions.length === 0) {
+        setError('No auctions found. Be the first to create one!');
+        console.log('ℹ️ No auctions exist on the blockchain.');
         setAuctions([]);
         return;
       }
-
-      // Fetch auction details for each active auction ID
-      const allAuctions = [];
-      for (const auctionId of activeAuctionIds) {
-        try {
-          const auction = await service.getAuction(auctionId);
-          if (auction && auction.id) {
-            allAuctions.push(auction);
-          }
-        } catch (error) {
-          console.warn(`⚠️ Failed to fetch auction ${auctionId}:`, error);
-        }
-      }
-      
-      console.log('📋 Active auctions fetched from blockchain:', allAuctions.length);
 
       console.log(`✅ Successfully fetched ${allAuctions.length} valid auctions from the blockchain.`);
       console.log(" all ac=uction ,", allAuctions);
@@ -371,20 +358,23 @@ const MarketPlace = () => {
   return (
     <AuctionStateManager fetchFunction={fetchAllAuctions}>
       {({ auctions, setLoading, setError, setAuctions, fetchAllAuctions: stateFetchAllAuctions }) => {
-  // Since we're now only fetching active auctions, all auctions are active
-  const activeAuctions = auctions; // All fetched auctions are active
+  // Categorize auctions into active and ended
+  const activeAuctions = auctions.filter(auction => !auction.isEnded);
+  const endedAuctions = auctions.filter(auction => auction.isEnded);
   
   // Get trending auctions (first 8 active auctions)
-  const trendingAuctions = auctions.slice(0, 8);
+  const trendingAuctions = activeAuctions.slice(0, 8);
   
-  // Get remaining auctions (after the first 8)
-  const remainingAuctions = auctions.slice(8);
+  // Get remaining active auctions (after the first 8)
+  const remainingActiveAuctions = activeAuctions.slice(8);
   
   // Debug logging
         console.log('🔍 Marketplace: Current auctions state:', {
-    totalActiveAuctions: auctions.length,
+    totalAuctions: auctions.length,
+    activeAuctions: activeAuctions.length,
+    endedAuctions: endedAuctions.length,
     trendingAuctions: trendingAuctions.length,
-          remainingAuctions: remainingAuctions.length,
+    remainingActiveAuctions: remainingActiveAuctions.length,
           auctionsData: auctions
         });
 
@@ -396,17 +386,18 @@ const MarketPlace = () => {
     <div className="w-full min-h-screen font-sans">
       <main>
         <Container>
-          <div className="w-full my-8">
+          {/* Active Auctions Section */}
+          <div className="w-full my-8 mb-5">
             <TextHeading title="Active Auctions" className="text-h1" />
 
             <div className="mt-6">
-                    <div className="flex overflow-x-auto p-5 sm:pb-0 sm:grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4 gap-8 sm:gap-10 md:gap-12 lg:gap-14 xl:gap-16 scrollbar-hide">
-                {trendingAuctions.length > 0 ? (
-                  trendingAuctions.map((auction) => {
-                          console.log('🔄 Marketplace: Rendering auction card:', auction.id);
+              {trendingAuctions.length > 0 ? (
+                <div className="flex overflow-x-auto p-5 sm:pb-0 sm:grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4 gap-8 sm:gap-10 md:gap-12 lg:gap-14 xl:gap-16 scrollbar-hide">
+                  {trendingAuctions.map((auction) => {
+                    console.log('🔄 Marketplace: Rendering auction card:', auction.id);
                     const cardData = formatAuctionForCard(auction);
                     return (
-                            <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={auction.id}>
+                      <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={auction.id}>
                         <TrendingCard
                           profileImage={cardData.profileImage}
                           name={cardData.name}
@@ -427,32 +418,56 @@ const MarketPlace = () => {
                         />
                       </div>
                     );
-                  })
-                ) : (
-                  // Show placeholder when no active auctions
-                  [...Array(8)].map((_, i) => (
-                          <div className="flex-shrink-0 w-[240px] sm:w-full" key={i}>
-                      <TrendingCard
-                        profileImage="/assets/home-page/person.png"
-                        name="No active auctions"
-                        username="create_new"
-                        eventTitle="Create your first auction"
-                        eventDate={new Date().toLocaleDateString()}
-                        eventTime="00:00 - 01:00"
-                        floorPrice="0 AVAX"
-                        currentBid="0 AVAX"
-                        timeRemaining="--"
-                        bidCount={0}
-                        status="active"
-                        category="Meeting"
-                        verified={false}
-                      />
-                    </div>
-                  ))
-                )}
-              </div>
+                  })}
+                </div>
+              ) : (
+                // Show proper empty state component
+                <NoActiveAuctions onRefresh={stateFetchAllAuctions} />
+              )}
             </div>
           </div>
+
+          {/* Expired Auctions Section (for ending) */}
+          <ExpiredAuctionsManager onAuctionsUpdated={stateFetchAllAuctions} />
+
+          {/* Ended Auctions Section */}
+          {endedAuctions.length > 0 && (
+            <div className="w-full my-8">
+              <TextHeading title="Ended Auctions" className="text-h1" />
+              <p className="text-gray-600 mt-2">View completed auctions and their results</p>
+
+              <div className="mt-6">
+                <div className="flex overflow-x-auto p-5 sm:pb-0 sm:grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4 gap-8 sm:gap-10 md:gap-12 lg:gap-14 xl:gap-16 scrollbar-hide">
+                  {endedAuctions.map((auction) => {
+                    console.log('🔄 Marketplace: Rendering ended auction card:', auction.id);
+                    const cardData = formatAuctionForCard(auction);
+                    return (
+                      <div className="flex-shrink-0 w-[380px] sm:w-full xl:w-auto" key={auction.id}>
+                        <TrendingCard
+                          profileImage={cardData.profileImage}
+                          name={cardData.name}
+                          username={cardData.username}
+                          eventTitle={cardData.eventTitle}
+                          eventDate={cardData.eventDate}
+                          eventTime={cardData.eventTime}
+                          floorPrice={cardData.floorPrice}
+                          currentBid={cardData.currentBid}
+                          timeRemaining="Ended"
+                          bidCount={cardData.bidCount}
+                          status="active"
+                          category={cardData.category}
+                          verified={cardData.verified}
+                          endTime={cardData.endTime}
+                          startTime={cardData.startTime}
+                          auctionId={auction.id}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </Container>
       </main>
     </div>
