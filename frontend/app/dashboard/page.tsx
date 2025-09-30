@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Copy, Plus, Calendar, Clock, Users, Trophy, TrendingUp, ArrowRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMeetingApi } from "@/lib/api-service";
@@ -12,11 +12,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 
 export default function Dashboard() {
-	const [isModalOpen, setIsModalOpen] = useState(false);
-	const [myMeetings, setMyMeetings] = useState<any[]>([]);
-	const [meetingsLoading, setMeetingsLoading] = useState(false);
-	
-	// Cancel auction modal state
+	// Modal states
 	const [cancelModalOpen, setCancelModalOpen] = useState(false);
 	const [cancelAuctionId, setCancelAuctionId] = useState<bigint | null>(null);
 	const [cancelLoading, setCancelLoading] = useState(false);
@@ -24,128 +20,181 @@ export default function Dashboard() {
 	
 	// Active tab state
 	const [activeTab, setActiveTab] = useState("host");
-	const [myNFTs, setMyNFTs] = useState<any[]>([]);
-	const [nftsLoading, setNftsLoading] = useState(false);
 	
-	// Contract service state
+	// Contract service state - use ref to prevent re-initialization
+	const contractServiceRef = useRef<MeetingAuctionService | null>(null);
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
-	const [hostDashboardData, setHostDashboardData] = useState<{
+	
+	// Dashboard data state - consolidated
+	const [dashboardData, setDashboardData] = useState<{
+		host: {
 		upcomingEvents: any[];
 		eventsInAuction: any[];
 		pastEvents: any[];
-	}>({
-		upcomingEvents: [],
-		eventsInAuction: [],
-		pastEvents: []
-	});
-	const [userDashboardData, setUserDashboardData] = useState<{
+		};
+		user: {
 		myBids: any[];
 		myBidAuctions: any[];
 		pastEvents: any[];
 		pastEventAuctions: any[];
+		};
+		myMeetings: any[];
+		myNFTs: any[];
 	}>({
+		host: {
+			upcomingEvents: [],
+			eventsInAuction: [],
+			pastEvents: []
+		},
+		user: {
 		myBids: [],
 		myBidAuctions: [],
 		pastEvents: [],
 		pastEventAuctions: []
+		},
+		myMeetings: [],
+		myNFTs: []
 	});
-	const [dashboardLoading, setDashboardLoading] = useState(false);
+	
+	// Loading states - consolidated
+	const [loading, setLoading] = useState<{
+		dashboard: boolean;
+		meetings: boolean;
+		nfts: boolean;
+	}>({
+		dashboard: false,
+		meetings: false,
+		nfts: false
+	});
+	
 	const [dataLoaded, setDataLoaded] = useState(false);
 	
 	const { getMyMeetings, getMyAuctionNFTs } = useMeetingApi();
 	const { isLoggedIn } = useAuth();
 	const account = useAccount();
 
-	// Initialize contract service
-	useEffect(() => {
-		const initContractService = async () => {
-			try {
-				const service = new MeetingAuctionService();
-				await service.initializeReadOnly();
-				setContractService(service);
-			} catch (error) {
-				console.error('Failed to initialize contract service:', error);
-			}
-		};
-		
-		initContractService();
-	}, []);
-
-	// Load user's meetings and NFTs when component mounts
-	useEffect(() => {
-		if (isLoggedIn) {
-			loadMyMeetings();
-			loadMyNFTs();
-		}
-	}, [isLoggedIn]);
-
-	const loadDashboardData = useCallback(async () => {
-		if (!contractService || !account?.embedded?.wallets?.[0]?.address || dataLoaded) return;
+	// Initialize contract service - memoized to prevent re-initialization
+	const initializeContractService = useCallback(async () => {
+		if (contractServiceRef.current) return contractServiceRef.current;
 		
 		try {
-			setDashboardLoading(true);
-			const userAddress = account.embedded.wallets[0].address as `0x${string}`;
+			const service = MeetingAuctionService.getInstance();
+				await service.initializeReadOnly();
+			contractServiceRef.current = service;
+				setContractService(service);
+			return service;
+			} catch (error) {
+				console.error('Failed to initialize contract service:', error);
+			return null;
+			}
+	}, []);
+
+	// Initialize contract service once
+	useEffect(() => {
+		initializeContractService();
+	}, [initializeContractService]);
+
+	// Memoize user address to prevent unnecessary re-renders
+	const userAddress = useMemo(() => {
+		return account?.embedded?.wallets?.[0]?.address as `0x${string}`;
+	}, [account?.embedded?.wallets?.[0]?.address]);
+
+	// Cache for preventing duplicate API calls
+	const dataCacheRef = useRef<{
+		lastLoadTime: number;
+		cacheKey: string;
+		data: any;
+	}>({
+		lastLoadTime: 0,
+		cacheKey: '',
+		data: null
+	});
+
+	// Load all data in one optimized function with caching
+	const loadAllData = useCallback(async (forceRefresh = false) => {
+		if (!contractService || !userAddress) return;
+		
+		const cacheKey = `${userAddress}-${dataLoaded}`;
+		const now = Date.now();
+		const CACHE_DURATION = 30000; // 30 seconds cache
+		
+		// Check cache first
+		if (!forceRefresh && 
+			dataCacheRef.current.cacheKey === cacheKey && 
+			now - dataCacheRef.current.lastLoadTime < CACHE_DURATION &&
+			dataLoaded) {
+			console.log('Using cached data');
+			return;
+		}
+		
+		try {
+			setLoading(prev => ({ ...prev, dashboard: true }));
 			
-			// Load host dashboard data
-			const hostData = await contractService.getHostDashboardCategorized(userAddress);
-			setHostDashboardData(hostData);
+			// Load all data in parallel
+			const [hostData, userData, meetingsResult, nftsResult] = await Promise.allSettled([
+				contractService.getHostDashboardCategorized(userAddress),
+				contractService.getUserDashboardCategorized(userAddress),
+				getMyMeetings(),
+				getMyAuctionNFTs()
+			]);
 			
-			// Load user dashboard data
-			const userData = await contractService.getUserDashboardCategorized(userAddress);
-			setUserDashboardData(userData);
+			// Update dashboard data with all results
+			const newData = {
+				host: hostData.status === 'fulfilled' ? hostData.value : dashboardData.host,
+				user: userData.status === 'fulfilled' ? userData.value : dashboardData.user,
+				myMeetings: meetingsResult.status === 'fulfilled' && meetingsResult.value?.success 
+					? meetingsResult.value.meetings.map((meeting: any) => [
+						meeting.title || meeting.eventName || 'Untitled Meeting',
+						meeting.eventDate ? new Date(meeting.eventDate).toLocaleDateString() : 'TBD',
+						meeting.eventStartTime ? new Date(meeting.eventStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD',
+						meeting.winnerName || 'Pending',
+						`$${meeting.winningBid || meeting.reservePrice || '0'}`
+					]) : dashboardData.myMeetings,
+				myNFTs: nftsResult.status === 'fulfilled' && nftsResult.value?.success 
+					? nftsResult.value.nfts : dashboardData.myNFTs
+			};
 			
-			console.log('Dashboard data loaded:', { hostData, userData });
+			setDashboardData(newData);
+			
+			// Update cache
+			dataCacheRef.current = {
+				lastLoadTime: now,
+				cacheKey,
+				data: newData
+			};
+			
 			setDataLoaded(true);
 		} catch (error) {
 			console.error('Failed to load dashboard data:', error);
 		} finally {
-			setDashboardLoading(false);
+			setLoading(prev => ({ ...prev, dashboard: false }));
 		}
-	}, [contractService, account?.embedded?.wallets?.[0]?.address, dataLoaded]);
+	}, [contractService, userAddress, dataLoaded, getMyMeetings, getMyAuctionNFTs, dashboardData]);
 
-	// Load dashboard data when contract service is ready
+	// Load data when contract service is ready - optimized dependencies
 	useEffect(() => {
-		if (contractService && account?.embedded?.wallets?.[0]?.address && !dataLoaded && !dashboardLoading) {
-			loadDashboardData();
+		if (contractService && userAddress && !dataLoaded) {
+			loadAllData();
 		}
-	}, [contractService, account?.embedded?.wallets?.[0]?.address, dataLoaded, dashboardLoading, loadDashboardData]);
+	}, [contractService, userAddress, dataLoaded, loadAllData]);
 
-	const handleCancelAuction = async (auctionId: bigint) => {
-		setCancelAuctionId(auctionId);
-		setCancelModalOpen(true);
-		
-		// Load auction data for the modal
-		try {
-			const auctionData = await getAuctionDataAsync(auctionId);
-			setAuctionModalData(auctionData);
-		} catch (error) {
-			console.error('Error loading auction data:', error);
-			setAuctionModalData(null);
-		}
-	};
-
-	// Get auction data for the modal (async version)
-	const getAuctionDataAsync = async (auctionId: bigint) => {
-		// Find the auction in the eventsInAuction array
-		const auction = hostDashboardData.eventsInAuction.find(event => event.id === auctionId);
+	// Memoized auction data getter
+	const getAuctionDataAsync = useCallback(async (auctionId: bigint) => {
+		const auction = dashboardData.host.eventsInAuction.find(event => event.id === auctionId);
 		if (!auction) return undefined;
 
-		// Calculate time left using endBlock
 		let timeLeftText = "Unknown";
 		
-		// Check if auction has ended
 		if (auction.ended) {
 			timeLeftText = "Expired";
 		} else {
 			try {
-				// Get current block number to calculate accurate time remaining
 				if (contractService) {
 					const currentBlock = await contractService.getCurrentBlockNumber();
 					const endBlock = Number(auction.endBlock);
 					const blocksRemaining = endBlock - Number(currentBlock);
 					
 					if (blocksRemaining > 0) {
-						// Assuming ~2 seconds per block on Avalanche
 						const timeLeftMs = blocksRemaining * 2000;
 						const days = Math.floor(timeLeftMs / (1000 * 60 * 60 * 24));
 						const hours = Math.floor((timeLeftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -164,7 +213,6 @@ export default function Dashboard() {
 						timeLeftText = "Expired";
 					}
 				} else {
-					// Fallback to using event date if no contract service
 					const eventDate = Number(auction.eventDate) * 1000;
 					const now = Date.now();
 					
@@ -189,32 +237,10 @@ export default function Dashboard() {
 				}
 			} catch (error) {
 				console.error('Error calculating time left:', error);
-				// Fallback to using event date
-				const eventDate = Number(auction.eventDate) * 1000;
-				const now = Date.now();
-				
-				if (eventDate > now) {
-					const timeUntilEvent = eventDate - now;
-					const days = Math.floor(timeUntilEvent / (1000 * 60 * 60 * 24));
-					const hours = Math.floor((timeUntilEvent % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-					const minutes = Math.floor((timeUntilEvent % (1000 * 60 * 60)) / (1000 * 60));
-					
-					if (days > 0) {
-						timeLeftText = `${days} day${days > 1 ? 's' : ''}`;
-					} else if (hours > 0) {
-						timeLeftText = `${hours} hour${hours > 1 ? 's' : ''}`;
-					} else if (minutes > 0) {
-						timeLeftText = `${minutes} minute${minutes > 1 ? 's' : ''}`;
-					} else {
-						timeLeftText = "Less than 1 minute";
-					}
-				} else {
-					timeLeftText = "Expired";
-				}
+				timeLeftText = "Unknown";
 			}
 		}
 
-		// Format current bid
 		const currentBid = auction.highestBid ? `${Number(auction.highestBid) / 1e18} AVAX` : `${Number(auction.reservePrice) / 1e18} AVAX`;
 
 		return {
@@ -224,19 +250,31 @@ export default function Dashboard() {
 			bidCount: auction.bidCount || 0,
 			timeLeft: timeLeftText
 		};
-	};
+	}, [dashboardData.host.eventsInAuction, contractService]);
 
-	const handleConfirmCancel = async () => {
+	const handleCancelAuction = useCallback(async (auctionId: bigint) => {
+		setCancelAuctionId(auctionId);
+		setCancelModalOpen(true);
+		
+		try {
+			const auctionData = await getAuctionDataAsync(auctionId);
+			setAuctionModalData(auctionData);
+		} catch (error) {
+			console.error('Error loading auction data:', error);
+			setAuctionModalData(null);
+		}
+	}, [getAuctionDataAsync]);
+
+	const handleConfirmCancel = useCallback(async () => {
 		if (!contractService || !cancelAuctionId) return;
 		
 		setCancelLoading(true);
 		try {
 			await contractService.cancelAuction(cancelAuctionId);
 			setDataLoaded(false);
-			await loadDashboardData();
+			await loadAllData();
 			
 			toast.success('Auction cancelled successfully');
-			console.log('Auction cancelled successfully');
 		} catch (error) {
 			console.error('Failed to cancel auction:', error);
 			toast.error('Failed to cancel auction');
@@ -245,82 +283,36 @@ export default function Dashboard() {
 			setCancelModalOpen(false);
 			setCancelAuctionId(null);
 		}
-	};
+	}, [contractService, cancelAuctionId, loadAllData]);
 
 	const refreshDashboardData = useCallback(async () => {
 		setDataLoaded(false);
-		await loadDashboardData();
-	}, [loadDashboardData]);
+		await loadAllData(true); // Force refresh
+	}, [loadAllData]);
 
-	const loadMyMeetings = async () => {
-		try {
-			setMeetingsLoading(true);
-			const result = await getMyMeetings();
-			
-			if (result?.success && result.meetings) {
-				const meetingsData = result.meetings.map((meeting: any) => [
-					meeting.title || meeting.eventName || 'Untitled Meeting',
-					meeting.eventDate ? new Date(meeting.eventDate).toLocaleDateString() : 'TBD',
-					meeting.eventStartTime ? new Date(meeting.eventStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD',
-					meeting.winnerName || 'Pending',
-					`$${meeting.winningBid || meeting.reservePrice || '0'}`
-				]);
-				setMyMeetings(meetingsData);
-			} else {
-				setMyMeetings([]);
-			}
-		} catch (error) {
-			console.error('Failed to load meetings:', error);
-			setMyMeetings([]);
-		} finally {
-			setMeetingsLoading(false);
-		}
-	};
-
-	const loadMyNFTs = async () => {
-		try {
-			setNftsLoading(true);
-			const result = await getMyAuctionNFTs();
-			
-			if (result?.success && result.nfts) {
-				setMyNFTs(result.nfts);
-			} else {
-				setMyNFTs([]);
-			}
-		} catch (error) {
-			console.error('Failed to load NFTs:', error);
-			setMyNFTs([]);
-		} finally {
-			setNftsLoading(false);
-		}
-	};
-
-	// Format date for display
-	const formatDate = (timestamp: bigint) => {
+	// Memoized utility functions
+	const formatDate = useCallback((timestamp: bigint) => {
 		return new Date(Number(timestamp) * 1000).toLocaleDateString('en-US', {
 			month: 'short',
 			day: 'numeric',
 			year: 'numeric'
 		});
-	};
+	}, []);
 
-	// Format time for display
-	const formatTime = (timestamp: bigint) => {
+	const formatTime = useCallback((timestamp: bigint) => {
 		return new Date(Number(timestamp) * 1000).toLocaleTimeString('en-US', {
 			hour: '2-digit',
 			minute: '2-digit'
 		});
-	};
+	}, []);
 
-	// Format price for display
-	const formatPrice = (price: bigint) => {
+	const formatPrice = useCallback((price: bigint) => {
 		return `$${(Number(price) / 1e18).toFixed(2)}`;
-	};
+	}, []);
 
-	// Format address for display
-	const formatAddress = (address: string) => {
+	const formatAddress = useCallback((address: string) => {
 		return `${address.slice(0, 6)}...${address.slice(-4)}`;
-	};
+	}, []);
 
 	// Loading component
 	const LoadingSpinner = () => (
@@ -528,10 +520,10 @@ export default function Dashboard() {
 								<Button
 									variant="outline"
 									onClick={refreshDashboardData}
-									disabled={dashboardLoading}
+									disabled={loading.dashboard}
 									className="border-[#FEDE9D] text-white hover:bg-white/10 px-6 py-3 rounded-[20px] transition-all duration-200 whitespace-nowrap"
 								>
-									<RefreshCw className={`w-5 h-5 mr-2 ${dashboardLoading ? 'animate-spin' : ''}`} />
+									<RefreshCw className={`w-5 h-5 mr-2 ${loading.dashboard ? 'animate-spin' : ''}`} />
 									Refresh
 								</Button>
 								<Button
@@ -550,10 +542,10 @@ export default function Dashboard() {
 								<Button
 									variant="outline"
 									onClick={refreshDashboardData}
-									disabled={dashboardLoading}
+									disabled={loading.dashboard}
 									className="border-[#FEDE9D] text-white hover:bg-white/10 px-6 py-3 rounded-[20px] transition-all duration-200 whitespace-nowrap"
 								>
-									<RefreshCw className={`w-5 h-5 mr-2 ${dashboardLoading ? 'animate-spin' : ''}`} />
+									<RefreshCw className={`w-5 h-5 mr-2 ${loading.dashboard ? 'animate-spin' : ''}`} />
 									Refresh
 								</Button>
 								<Button
@@ -587,15 +579,15 @@ export default function Dashboard() {
 									</div>
 								</div>
 								<div className="text-sm text-white/40">
-									{hostDashboardData.eventsInAuction.length} active
+									{dashboardData.host.eventsInAuction.length} active
 								</div>
 							</div>
 
-							{dashboardLoading ? (
+							{loading.dashboard ? (
 								<LoadingSpinner />
-							) : hostDashboardData.eventsInAuction.length > 0 ? (
+							) : dashboardData.host.eventsInAuction.length > 0 ? (
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
-									{hostDashboardData.eventsInAuction.map((event, index) => (
+									{dashboardData.host.eventsInAuction.map((event, index) => (
 										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
 											<EventCard 
 												event={event} 
@@ -627,15 +619,15 @@ export default function Dashboard() {
 									</div>
 								</div>
 								<div className="text-sm text-white/40">
-									{hostDashboardData.upcomingEvents.length} upcoming
+									{dashboardData.host.upcomingEvents.length} upcoming
 								</div>
 							</div>
 
-							{dashboardLoading ? (
+							{loading.dashboard ? (
 								<LoadingSpinner />
-							) : hostDashboardData.upcomingEvents.length > 0 ? (
+							) : dashboardData.host.upcomingEvents.length > 0 ? (
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
-									{hostDashboardData.upcomingEvents.map((event, index) => (
+									{dashboardData.host.upcomingEvents.map((event, index) => (
 										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
 											<EventCard event={event} type="upcoming" />
 										</div>
@@ -663,15 +655,15 @@ export default function Dashboard() {
 									</div>
 								</div>
 								<div className="text-sm text-white/40">
-									{hostDashboardData.pastEvents.length} completed
+									{dashboardData.host.pastEvents.length} completed
 								</div>
 							</div>
 
-							{dashboardLoading ? (
+							{loading.dashboard ? (
 								<LoadingSpinner />
-							) : hostDashboardData.pastEvents.length > 0 ? (
+							) : dashboardData.host.pastEvents.length > 0 ? (
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
-									{hostDashboardData.pastEvents.map((event, index) => (
+									{dashboardData.host.pastEvents.map((event, index) => (
 										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
 											<EventCard event={event} type="past" />
 										</div>
@@ -705,16 +697,16 @@ export default function Dashboard() {
 									</div>
 								</div>
 								<div className="text-sm text-white/40">
-									{userDashboardData.myBids.length} bids
+									{dashboardData.user.myBids.length} bids
 								</div>
 							</div>
 
-							{dashboardLoading ? (
+							{loading.dashboard ? (
 								<LoadingSpinner />
-							) : userDashboardData.myBids.length > 0 ? (
+							) : dashboardData.user.myBids.length > 0 ? (
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
-									{userDashboardData.myBids.map((bid, index) => {
-										const auction = userDashboardData.myBidAuctions.find(a => a.id === bid.auctionId);
+									{dashboardData.user.myBids.map((bid, index) => {
+										const auction = dashboardData.user.myBidAuctions.find(a => a.id === bid.auctionId);
 										return (
 											<div key={bid.auctionId} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
 												<BidCard bid={bid} auction={auction} />
@@ -744,15 +736,15 @@ export default function Dashboard() {
 									</div>
 								</div>
 								<div className="text-sm text-white/40">
-									{userDashboardData.pastEventAuctions.length} won
+									{dashboardData.user.pastEventAuctions.length} won
 								</div>
 							</div>
 
-							{dashboardLoading ? (
+							{loading.dashboard ? (
 								<LoadingSpinner />
-							) : userDashboardData.pastEventAuctions.length > 0 ? (
+							) : dashboardData.user.pastEventAuctions.length > 0 ? (
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
-									{userDashboardData.pastEventAuctions.map((event, index) => (
+									{dashboardData.user.pastEventAuctions.map((event, index) => (
 										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
 											<EventCard event={event} type="past" />
 										</div>

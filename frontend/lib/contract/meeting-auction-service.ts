@@ -28,8 +28,10 @@ import { ErrorFactory, ConfigurationError } from './errors';
 
 /**
  * Professional Meeting Auction Service with dependency injection
+ * Singleton pattern to prevent multiple initializations
  */
 export class MeetingAuctionService {
+  private static instance: MeetingAuctionService | null = null;
   private network: SupportedNetwork;
   private publicClient: PublicClient | null = null;
   private walletClient: WalletClient | null = null;
@@ -38,8 +40,25 @@ export class MeetingAuctionService {
   private _isInitialized: boolean = false;
   private accountData: any = null;
   
-  constructor(network: SupportedNetwork = getCurrentNetwork()) {
+  private constructor(network: SupportedNetwork = getCurrentNetwork()) {
     this.network = network;
+  }
+
+  /**
+   * Get singleton instance
+   */
+  public static getInstance(network: SupportedNetwork = getCurrentNetwork()): MeetingAuctionService {
+    if (!MeetingAuctionService.instance) {
+      MeetingAuctionService.instance = new MeetingAuctionService(network);
+    }
+    return MeetingAuctionService.instance;
+  }
+
+  /**
+   * Reset singleton instance (for testing)
+   */
+  public static resetInstance(): void {
+    MeetingAuctionService.instance = null;
   }
       
   /**

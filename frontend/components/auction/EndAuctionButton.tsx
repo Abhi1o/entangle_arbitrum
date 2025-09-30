@@ -48,7 +48,7 @@ export const EndAuctionButton: React.FC<EndAuctionButtonProps> = ({
       console.log(`🔄 Ending auction ${auctionId}...`);
       
       // Initialize service with wallet connection
-      const service = new MeetingAuctionService('FUJI');
+      const service = MeetingAuctionService.getInstance();
       await service.initialize(account.embedded?.wallets?.[0]?.address || '');
       
       // End the auction

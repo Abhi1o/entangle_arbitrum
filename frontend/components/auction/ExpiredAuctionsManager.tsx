@@ -46,7 +46,7 @@ export const ExpiredAuctionsManager: React.FC<ExpiredAuctionsManagerProps> = ({
       setIsLoading(true);
       console.log('🔍 Fetching expired auctions...');
       
-      const service = new MeetingAuctionService('FUJI');
+      const service = MeetingAuctionService.getInstance();
       await service.initializeReadOnly();
       
       const expired = await service.getExpiredAuctionsSafe();
@@ -138,8 +138,7 @@ export const ExpiredAuctionsManager: React.FC<ExpiredAuctionsManagerProps> = ({
     return (
       <Container>
         <div className="w-full my-8">
-          <TextHeading title="Expired Auctions" className="text-h1" />
-          <p className="text-gray-600 mt-2">Loading expired auctions...</p>
+          
         </div>
       </Container>
     );

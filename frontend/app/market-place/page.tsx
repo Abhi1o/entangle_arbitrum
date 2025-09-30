@@ -84,7 +84,7 @@ const MarketPlace = () => {
       setError(null);
       
       console.log('🌐 Initializing MeetingAuctionService for market-place...');
-      const service = new MeetingAuctionService('FUJI');
+      const service = MeetingAuctionService.getInstance('FUJI');
       
       // Try to initialize with Para wallet if available, otherwise use read-only mode
       if (account.isConnected && account.embedded?.wallets?.length && account.embedded.wallets.length > 0) {
