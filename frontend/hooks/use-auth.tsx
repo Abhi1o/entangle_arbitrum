@@ -65,10 +65,18 @@ export const useAuth = () => {
     if (!isApiAvailable) {
       return null;
     }
+    
+
+    // Get wallet address from the account
+    const currentWalletAddress = walletAddress;
+    if (!currentWalletAddress) {
+      console.error('No wallet address available for authentication');
+      return null;
+    }
 
     setIsSessionSyncing(true);
     try {
-      const result = await sessionManager.authenticateWithPara(para);
+      const result = await sessionManager.authenticateWithPara(para, currentWalletAddress);
       if (result?.success) {
         setBackendSession(result);
         setAuthStatus({
@@ -84,7 +92,7 @@ export const useAuth = () => {
     } finally {
       setIsSessionSyncing(false);
     }
-  }, [isLoggedIn, sessionManager, para, isApiAvailable]);
+  }, [isLoggedIn, sessionManager, para, isApiAvailable, walletAddress]);
 
   /**
    * Export session and sync with backend (legacy method)
@@ -137,9 +145,14 @@ export const useAuth = () => {
       return false;
     }
 
+    if (!walletAddress) {
+      console.error('No wallet address available for session validation');
+      return false;
+    }
+
     setIsSessionSyncing(true);
     try {
-      const result = await sessionManager.getVerificationTokenAndValidate(para);
+      const result = await sessionManager.getVerificationTokenAndValidate(para, walletAddress);
       if (result?.success) {
         setBackendSession(result);
         setAuthStatus({
@@ -154,7 +167,7 @@ export const useAuth = () => {
     } finally {
       setIsSessionSyncing(false);
     }
-  }, [isLoggedIn, sessionManager, para]);
+  }, [isLoggedIn, sessionManager, para, walletAddress]);
 
   /**
    * Verify current authentication status with throttling
@@ -199,9 +212,14 @@ export const useAuth = () => {
       return null;
     }
 
+    if (!walletAddress) {
+      console.error('No wallet address available for authentication refresh');
+      return null;
+    }
+
     setIsSessionSyncing(true);
     try {
-      const result = await sessionManager.refreshAuthentication(para);
+      const result = await sessionManager.refreshAuthentication(para, walletAddress);
       if (result?.success) {
         setBackendSession(result);
         setAuthStatus({
@@ -216,7 +234,7 @@ export const useAuth = () => {
     } finally {
       setIsSessionSyncing(false);
     }
-  }, [isLoggedIn, sessionManager, para]);
+  }, [isLoggedIn, sessionManager, para, walletAddress]);
 
   /**
    * Clear session data and reset all states

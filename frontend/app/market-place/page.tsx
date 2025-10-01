@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import Container from "@/components/layout/container";
 import TextHeading from "@/components/shared/TextHeading";
 import TrendingCard from "@/components/cards/trending-card";
+import TrendingCreatorCoins from "@/components/marketplace/TrendingCreatorCoins";
 import AuctionStateManager from "@/components/ui/auction-state-manager";
 import ExpiredAuctionsManager from "@/components/auction/ExpiredAuctionsManager";
 import NoActiveAuctions from "@/components/auction/NoActiveAuctions";
@@ -426,6 +427,11 @@ const MarketPlace = () => {
     <div className="w-full min-h-screen font-sans">
       <main>
         <Container>
+          {/* Trending Creator Coins Section */}
+          <div className="w-full my-8 mb-14">
+            <TrendingCreatorCoins />
+          </div>
+
           {/* Active Auctions Section */}
           <div className="w-full my-8 mb-14">
             <TextHeading title="Active Auctions" className="text-h1" />

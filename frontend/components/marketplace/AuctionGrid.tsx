@@ -7,6 +7,7 @@ import { useAuctionApi } from '@/lib/api-service';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RefreshCw, AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface AuctionGridProps {
   className?: string;
@@ -159,14 +160,7 @@ export const AuctionGrid: React.FC<AuctionGridProps> = ({
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {auctions.map((auction) => (
-          <AuctionCard
-            key={auction.id}
-            auction={auction}
-            onPlaceBid={handlePlaceBid}
-            onViewDetails={handleViewDetails}
-          />
-        ))}
+       
       </div>
     </div>
   );
