@@ -730,7 +730,7 @@ export default function EventPostingModal({
 				const auctionData = {
 					title: eventData.eventName,
 					description: `${eventData.eventName} - ${eventData.sellerName}`,
-					duration: durationInMinutes, // Send in minutes, not blocks
+					duration: 30, // Send in minutes, not blocks
 					reservePrice: parseFloat(eventData.floorPrice),
 					meetingDuration: meetingDurationMinutes,
 					host: account.embedded.wallets[0].address,
