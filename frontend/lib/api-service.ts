@@ -395,28 +395,22 @@ export class ApiService {
     transactionHash: string;
   }): Promise<{ success: boolean; auction?: AuctionData; error?: string }> {
     try {
-      return await this.request('/api/auctions/created', {
+      console.log('🔄 Attempting to record auction creation in backend...', auctionData);
+      
+      const result = await this.request('/api/auctions/created', {
         method: 'POST',
         body: JSON.stringify(auctionData)
       });
-    } catch (error) {
-      // Handle missing backend endpoint gracefully
-      console.log('ℹ️ Using fallback auction creation - backend endpoint not available');
       
+      console.log('✅ Auction creation recorded successfully in backend:', result);
+      return result as { success: boolean; auction?: AuctionData; error?: string };
+    } catch (error) {
+      console.error('❌ Failed to record auction creation in backend:', error);
+      
+      // Return error instead of fallback to make the issue visible
       return {
-        success: true,
-        auction: {
-          id: Date.now().toString(),
-          title: auctionData.title,
-          description: auctionData.description,
-          creatorWallet: auctionData.creatorWallet,
-          reservePrice: auctionData.reservePrice,
-          duration: auctionData.duration,
-          meetingDuration: auctionData.meetingDuration,
-          status: 'active',
-          createdAt: new Date().toISOString(),
-          transactionHash: auctionData.transactionHash
-        }
+        success: false,
+        error: `Backend endpoint not available: ${error instanceof Error ? error.message : 'Unknown error'}`
       };
     }
   }

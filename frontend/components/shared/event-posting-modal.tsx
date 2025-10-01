@@ -13,6 +13,7 @@ import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount, useSignTransaction, useClient } from "@getpara/react-sdk";
 import { useCachedUserMetadata } from "@/components/auth";
 import { useAuctionApi } from "@/lib/api-service";
+import { useApiIntegration } from "@/hooks/use-api-integration";
 import { toast } from "sonner";
 import { ethers } from "ethers";
 import { motion, AnimatePresence } from "framer-motion";
@@ -54,6 +55,7 @@ export default function EventPostingModal({
 	const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
 	const { twitterData } = useCachedUserMetadata();
 	const { recordAuctionCreation } = useAuctionApi();
+	const { createAuctionWithBackend } = useApiIntegration();
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
 	const [showConnectionStatus, setShowConnectionStatus] = useState(true);
@@ -703,7 +705,7 @@ export default function EventPostingModal({
 			// Stage 6: Backend Recording (90%)
 			updateProgress("Backend Recording", 90, "Recording auction in database...");
 
-			// Record auction creation in backend database
+			// Use the proper auction creation flow with backend integration
 			try {
 				toast.info('Recording auction in backend...');
 				
@@ -731,15 +733,16 @@ export default function EventPostingModal({
 					duration: durationInMinutes, // Send in minutes, not blocks
 					reservePrice: parseFloat(eventData.floorPrice),
 					meetingDuration: meetingDurationMinutes,
-					creatorWallet: account.embedded.wallets[0].address,
+					host: account.embedded.wallets[0].address,
 					transactionHash: actualTransactionHash
 				};
 
 				console.log('🔍 Auction data being sent:', auctionData);
 
-				const backendResult = await recordAuctionCreation(auctionData);
+				// Use the proper auction creation flow that handles both blockchain and backend
+				const result = await createAuctionWithBackend(auctionData);
 				
-				if (backendResult?.success) {
+				if (result?.success) {
 					// Stage 7: Complete (100%)
 					updateProgress("Complete", 100, "Auction created successfully! Redirecting to dashboard...");
 					toast.success('Auction created and recorded successfully!');
@@ -747,19 +750,19 @@ export default function EventPostingModal({
 					// Start countdown and redirect
 					startRedirectCountdown();
 				} else {
-					console.warn('⚠️ Auction created on blockchain but backend recording failed:', backendResult?.error);
+					console.warn('⚠️ Auction creation failed:', result?.error);
 					updateProgress("Complete", 100, "Auction created on blockchain! Redirecting to dashboard...");
-					toast.success('Auction created on blockchain! (Backend sync pending)');
+					toast.warning(`Auction created on blockchain but backend recording failed: ${result?.error || 'Unknown error'}`);
 					
-					// Start countdown and redirect even if backend sync is pending
+					// Start countdown and redirect even if backend sync failed
 					startRedirectCountdown();
 				}
 			} catch (backendError: any) {
-				console.error('❌ Backend recording failed:', backendError);
-				console.error('❌ Backend error message:', backendError.message);
-				console.error('❌ Backend error details:', backendError);
+				console.error('❌ Auction creation failed:', backendError);
+				console.error('❌ Error message:', backendError.message);
+				console.error('❌ Error details:', backendError);
 				updateProgress("Complete", 100, "Auction created on blockchain! Redirecting to dashboard...");
-				toast.error(`Backend recording failed: ${backendError.message || 'Unknown error'}`);
+				toast.error(`Auction creation failed: ${backendError.message || 'Unknown error'}`);
 				
 				// Still redirect to dashboard since auction was created on blockchain
 				startRedirectCountdown();

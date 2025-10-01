@@ -153,6 +153,37 @@ export const useApiIntegration = () => {
 
   // Enhanced auction creation with backend integration
   const createAuctionWithBackend = useCallback(async (auctionData: any) => {
+    // Check if this is a post-blockchain recording (transaction already completed)
+    if (auctionData.transactionHash && auctionData.transactionHash !== 'pending') {
+      console.log('🔄 Recording already completed blockchain transaction in backend...');
+      
+      // Only record in backend database since blockchain transaction is already done
+      const backendResult = await recordAuctionCreation({
+        title: auctionData.title,
+        description: auctionData.description,
+        duration: auctionData.duration,
+        reservePrice: auctionData.reservePrice,
+        meetingDuration: auctionData.meetingDuration,
+        creatorWallet: auctionData.host,
+        transactionHash: auctionData.transactionHash
+      });
+
+      if (backendResult?.success) {
+        console.log('✅ Auction recorded successfully in backend');
+        return {
+          success: true,
+          transactionHash: auctionData.transactionHash
+        };
+      } else {
+        console.error('❌ Failed to record auction in backend:', backendResult?.error);
+        return {
+          success: false,
+          error: backendResult?.error || 'Backend recording failed'
+        };
+      }
+    }
+
+    // Original flow for creating auction from scratch
     if (!contractService || !contractInitialized) {
       toast.error('Contract service not initialized');
       return { success: false, error: 'Contract service not initialized' };

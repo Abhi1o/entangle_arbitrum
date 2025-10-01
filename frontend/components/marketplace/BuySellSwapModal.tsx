@@ -1,7 +1,7 @@
 "use client"
 import React, { useState, useEffect, useCallback } from 'react';
 import { Dialog, DialogContent, DialogOverlay } from '@/components/ui/dialog';
-import { X, ArrowUpDown, Settings, TrendingUp, TrendingDown } from 'lucide-react';
+import { X, ArrowUpDown, Settings, TrendingUp, TrendingDown, ChevronDown } from 'lucide-react';
 import { usePara } from '@/components/providers/para-provider';
 import { useAuth } from '@/hooks/use-auth';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -44,6 +44,8 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
   const [priceData, setPriceData] = useState<PriceData[]>([]);
   const [currentPrice, setCurrentPrice] = useState(0);
   const [exchangeRate, setExchangeRate] = useState(0);
+  const [fromToken, setFromToken] = useState('AVAX');
+  const [toToken, setToToken] = useState('USDC');
 
   // Generate mock price data for the chart
   const generatePriceData = useCallback(() => {
@@ -149,37 +151,42 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogOverlay className="bg-black/80" />
-      <DialogContent className="max-w-2xl w-full bg-black border border-gray-800 rounded-3xl p-0 overflow-hidden">
+      <DialogOverlay className="bg-black/80 backdrop-blur-sm" />
+      <DialogContent className="max-w-lg w-full mx-4 bg-[var(--srf-l2,hsla(0,0%,11%,0.9))] border-light rounded-[24px] p-0 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-800">
+        <div className="flex items-center justify-between p-6 border-b border-light">
           <div className="flex items-center space-x-3">
-            <img 
-              src={creatorCoin.avatar} 
-              alt={creatorCoin.name}
-              className="w-10 h-10 rounded-full"
-            />
+            <div className="w-12 h-12 rounded-2xl bg-gray-800 border border-gray-700 flex items-center justify-center overflow-hidden">
+              <img 
+                src={creatorCoin.avatar} 
+                alt={creatorCoin.name}
+                className="w-full h-full object-cover rounded-2xl"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = "/assets/home-page/person.png";
+                }}
+              />
+            </div>
             <div>
               <h2 className="text-xl font-bold text-white">{creatorCoin.name}</h2>
-              <p className="text-gray-400">{creatorCoin.symbol}</p>
+              <p className="text-gray-400 text-sm">{creatorCoin.symbol}</p>
             </div>
           </div>
           <button 
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-gray-700 transition-colors"
+            className="w-8 h-8 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center hover:bg-gray-700 transition-colors"
           >
             <X className="w-4 h-4 text-white" />
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-4">
           {/* Buy/Sell Toggle */}
-          <div className="flex bg-gray-900 rounded-2xl p-1">
+          <div className="flex bg-gray-800 rounded-2xl p-1 border border-gray-700">
             <button
               onClick={() => setActiveTab('buy')}
-              className={`flex-1 py-3 px-4 rounded-xl font-medium transition-colors ${
+              className={`flex-1 py-2 px-4 rounded-xl font-medium text-sm transition-colors ${
                 activeTab === 'buy' 
-                  ? 'bg-white text-black' 
+                  ? 'bg-action-primary-default text-black' 
                   : 'text-gray-400 hover:text-white'
               }`}
             >
@@ -187,9 +194,9 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('sell')}
-              className={`flex-1 py-3 px-4 rounded-xl font-medium transition-colors ${
+              className={`flex-1 py-2 px-4 rounded-xl font-medium text-sm transition-colors ${
                 activeTab === 'sell' 
-                  ? 'bg-white text-black' 
+                  ? 'bg-action-primary-default text-black' 
                   : 'text-gray-400 hover:text-white'
               }`}
             >
@@ -197,9 +204,9 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
             </button>
           </div>
 
-          {/* Price Chart */}
-          <div className="bg-gray-900 rounded-2xl p-4 h-64">
-            <div className="flex items-center justify-between mb-4">
+          {/* Price Chart - Smaller */}
+          <div className="bg-gray-800 rounded-2xl p-4 border border-gray-700 h-48">
+            <div className="flex items-center justify-between mb-3">
               <div className="flex items-center space-x-2">
                 <span className="text-white font-semibold text-lg">
                   ${formatPrice(currentPrice)}
@@ -209,20 +216,22 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
                   <span className="text-sm">{creatorCoin.changePercent}</span>
                 </div>
               </div>
-              <div className="text-gray-400 text-sm">24h</div>
+              <div className="text-gray-400 text-xs">24h</div>
             </div>
             
-            <ResponsiveContainer width="100%" height={180}>
+            <ResponsiveContainer width="100%" height={140}>
               <LineChart data={priceData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                 <XAxis 
                   dataKey="timestamp" 
                   tickFormatter={(value) => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   stroke="#6B7280"
+                  fontSize={10}
                 />
                 <YAxis 
                   tickFormatter={(value) => `$${formatPrice(value)}`}
                   stroke="#6B7280"
+                  fontSize={10}
                 />
                 <Tooltip 
                   formatter={(value: number) => [`$${formatPrice(value)}`, 'Price']}
@@ -231,13 +240,14 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
                     backgroundColor: '#1F2937', 
                     border: '1px solid #374151',
                     borderRadius: '8px',
-                    color: 'white'
+                    color: 'white',
+                    fontSize: '12px'
                   }}
                 />
                 <Line 
                   type="monotone" 
                   dataKey="price" 
-                  stroke="#10B981" 
+                  stroke="#FFD700" 
                   strokeWidth={2}
                   dot={false}
                 />
@@ -246,18 +256,18 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
           </div>
 
           {/* Swap Interface */}
-          <div className="bg-gray-900 rounded-2xl p-6">
+          <div className="bg-gray-800 rounded-2xl p-4 border border-gray-700">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-semibold">Swap</h3>
-              <button className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-gray-700 transition-colors">
+              <h3 className="text-white font-semibold text-lg">Swap</h3>
+              <button className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center hover:bg-gray-600 transition-colors">
                 <Settings className="w-4 h-4 text-gray-400" />
               </button>
             </div>
 
             {/* From Input */}
-            <div className="space-y-2 mb-4">
+            <div className="space-y-2 mb-3">
               <label className="text-gray-400 text-sm">From</label>
-              <div className="flex items-center space-x-3 bg-gray-800 rounded-xl p-4">
+              <div className="flex items-center space-x-3 bg-gray-700 rounded-xl p-3 border border-gray-600">
                 <input
                   type="number"
                   value={fromAmount}
@@ -266,30 +276,31 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
                   className="flex-1 bg-transparent text-white text-lg font-medium outline-none"
                 />
                 <div className="text-right">
-                  <div className="text-gray-400 text-sm">
+                  <div className="text-gray-400 text-xs">
                     ${(parseFloat(fromAmount) * currentPrice).toFixed(2)}
                   </div>
                 </div>
-                <div className="flex items-center space-x-2 bg-gray-700 rounded-lg px-3 py-2">
-                  <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center">
-                    <span className="text-white text-xs font-bold">E</span>
+                <div className="flex items-center space-x-2 bg-gray-600 rounded-lg px-3 py-2 border border-gray-500">
+                  <div className="w-5 h-5 bg-action-primary-default rounded-full flex items-center justify-center">
+                    <span className="text-black text-xs font-bold">A</span>
                   </div>
-                  <span className="text-white font-medium">ETH</span>
+                  <span className="text-white font-medium text-sm">{fromToken}</span>
+                  <ChevronDown className="w-3 h-3 text-gray-400" />
                 </div>
               </div>
             </div>
 
             {/* Swap Direction Arrow */}
-            <div className="flex justify-center my-4">
-              <button className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-gray-700 transition-colors">
-                <ArrowUpDown className="w-5 h-5 text-gray-400" />
+            <div className="flex justify-center my-3">
+              <button className="w-8 h-8 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors border border-gray-600">
+                <ArrowUpDown className="w-4 h-4 text-gray-400" />
               </button>
             </div>
 
             {/* To Input */}
-            <div className="space-y-2 mb-6">
+            <div className="space-y-2 mb-4">
               <label className="text-gray-400 text-sm">To</label>
-              <div className="flex items-center space-x-3 bg-gray-800 rounded-xl p-4">
+              <div className="flex items-center space-x-3 bg-gray-700 rounded-xl p-3 border border-gray-600">
                 <input
                   type="number"
                   value={toAmount}
@@ -298,24 +309,27 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
                   className="flex-1 bg-transparent text-white text-lg font-medium outline-none"
                 />
                 <div className="text-right">
-                  <div className="text-gray-400 text-sm">
+                  <div className="text-gray-400 text-xs">
                     ${(parseFloat(toAmount) * currentPrice).toFixed(2)}
                   </div>
                 </div>
-                <div className="flex items-center space-x-2 bg-gray-700 rounded-lg px-3 py-2">
-                  <img 
-                    src={creatorCoin.avatar} 
-                    alt={creatorCoin.symbol}
-                    className="w-6 h-6 rounded-full"
-                  />
-                  <span className="text-white font-medium">{creatorCoin.symbol}</span>
+                <div className="flex items-center space-x-2 bg-gray-600 rounded-lg px-3 py-2 border border-gray-500">
+                  <div className="w-5 h-5 rounded-full flex items-center justify-center overflow-hidden">
+                    <img 
+                      src={creatorCoin.avatar} 
+                      alt={creatorCoin.symbol}
+                      className="w-full h-full object-cover rounded-full"
+                    />
+                  </div>
+                  <span className="text-white font-medium text-sm">{creatorCoin.symbol}</span>
+                  <ChevronDown className="w-3 h-3 text-gray-400" />
                 </div>
               </div>
             </div>
 
             {/* Exchange Rate Info */}
-            <div className="flex items-center justify-between text-sm text-gray-400 mb-6">
-              <span>1 {creatorCoin.symbol} = {formatPrice(exchangeRate)} ETH</span>
+            <div className="flex items-center justify-between text-xs text-gray-400 mb-4">
+              <span>1 {creatorCoin.symbol} = {formatPrice(exchangeRate)} {fromToken}</span>
               <div className="flex items-center space-x-1">
                 <span>${formatPrice(currentPrice)}</span>
                 <div className={`${getPriceChangeColor()}`}>
@@ -328,11 +342,11 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
             <button
               onClick={handleSwap}
               disabled={isLoading || !fromAmount || !toAmount}
-              className="w-full bg-pink-500 hover:bg-pink-600 disabled:bg-gray-700 disabled:cursor-not-allowed text-white font-semibold py-4 rounded-xl transition-colors"
+              className="w-full bg-action-primary-default hover:bg-yellow-500 disabled:bg-gray-700 disabled:cursor-not-allowed text-black font-semibold py-3 rounded-xl transition-colors text-sm"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center space-x-2">
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
                   <span>Processing...</span>
                 </div>
               ) : !isConnected ? (
