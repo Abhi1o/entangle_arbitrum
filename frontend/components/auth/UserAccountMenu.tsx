@@ -30,14 +30,14 @@ function FundingButtons() {
           className="w-full h-16 rounded-xl bg-[#FEDE9D] text-black hover:bg-[#e3c589] transition-colors flex flex-col items-center justify-center"
         >
           <span className="text-sm font-semibold">Add Funds</span>
-          <span className="text-[10px] opacity-70">On-ramp</span>
+          {/* <span className="text-[10px] opacity-70">On-ramp</span> */}
         </button>
         <button
           onClick={handleWithdraw}
           className="w-full h-16 rounded-xl hover:bg-[#1f1f1f] transition-colors flex flex-col items-center justify-center border border-[#FEDE9D]"
         >
           <span className="text-sm font-semibold">Withdraw</span>
-          <span className="text-[10px] opacity-70">Off-ramp</span>
+          {/* <span className="text-[10px] opacity-70">Off-ramp</span> */}
         </button>
       </div>
     </div>
@@ -278,7 +278,9 @@ const UserAccountMenu = () => {
         <div className="p-4">
           <div className="space-y-4">
             {/* Balance Section with Refresh */}
-            <div className="bg-white/5 hover:bg-white/10 transition-colors rounded-xl p-4 border border-white/10">
+            <div className="relative overflow-hidden bg-white/5 hover:bg-white/10 transition-colors rounded-xl p-4 border border-white/10">
+              {/* Decorative yellow rectangle */}
+              <div className="pointer-events-none absolute -top-6 -right-6 w-40 h-24 bg-[#FEDE9D]/30 rounded-xl blur-3xl"></div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs tracking-wide text-gray-300">Wallet Balance</span>
                 <div className="flex items-center gap-2">

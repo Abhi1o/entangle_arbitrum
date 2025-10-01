@@ -475,7 +475,7 @@ export default function Dashboard() {
 	return (
 		<>
 		<div className="min-h-screen ">
-			<div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 dashboard-scroll">
+			<div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 dashboard-scroll ">
 				{/* Header */}
 				<div className="mb-8">
 					<h1 className="text-4xl font-bold text-white mb-4">Dashboard</h1>

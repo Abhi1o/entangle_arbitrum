@@ -47,10 +47,10 @@ class SessionManager {
   /**
    * Complete authentication flow with Para wallet
    */
-  async authenticateWithPara(paraClient: any): Promise<BackendSessionResponse | null> {
+  async authenticateWithPara(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
     try {
       // Step 1: Try basic authentication with verification token
-      const basicAuthResult = await this.basicAuthentication(paraClient);
+      const basicAuthResult = await this.basicAuthentication(paraClient, walletAddress);
       
       if (basicAuthResult?.success && basicAuthResult.token) {
         console.log('🎯 SessionManager: Basic auth successful, storing token...');
@@ -94,14 +94,14 @@ class SessionManager {
   /**
    * Step 1: Basic authentication using verification token
    */
-  private async basicAuthentication(paraClient: any): Promise<BackendSessionResponse | null> {
+  private async basicAuthentication(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
     try {
       const verificationToken = await paraClient.getVerificationToken();
       
       // Store verification code in localStorage before making API call
       this.setVerificationCode(verificationToken);
       
-      const response = await apiService.paraAuth(verificationToken);
+      const response = await apiService.paraAuth(verificationToken, walletAddress);
       
       if (response.success) {
         toast.success('Basic authentication successful');
@@ -180,14 +180,14 @@ class SessionManager {
   /**
    * Get verification token and validate with backend (legacy method)
    */
-  async getVerificationTokenAndValidate(paraClient: any): Promise<BackendSessionResponse | null> {
+  async getVerificationTokenAndValidate(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
     try {
       const verificationToken = await paraClient.getVerificationToken();
       
       // Store verification code in localStorage before making API call
       this.setVerificationCode(verificationToken);
       
-      const response = await apiService.paraAuth(verificationToken);
+      const response = await apiService.paraAuth(verificationToken, walletAddress);
       
       if (response.success) {
         toast.success('Session verified successfully!');
@@ -239,7 +239,7 @@ class SessionManager {
   /**
    * Refresh authentication token
    */
-  async refreshAuthentication(paraClient: any): Promise<BackendSessionResponse | null> {
+  async refreshAuthentication(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
     try {
       // Try to validate existing token first
       const authStatus = await this.verifyAuthenticationStatus();
@@ -249,7 +249,7 @@ class SessionManager {
       }
 
       // If token is invalid, re-authenticate
-      return await this.authenticateWithPara(paraClient);
+      return await this.authenticateWithPara(paraClient, walletAddress);
     } catch (error) {
       return null;
     }

@@ -257,6 +257,17 @@ const nextConfig = {
     ];
   },
 
+  // Proxy backend to avoid CORS during local/dev usage
+  async rewrites() {
+    const target = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009';
+    return [
+      {
+        source: '/backend/:path*',
+        destination: `${target}/:path*`,
+      },
+    ];
+  },
+
   // Suppress hydration warnings in development
   onDemandEntries: {
     // period (in ms) where the server will keep pages in the buffer

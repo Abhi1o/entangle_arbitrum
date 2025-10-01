@@ -107,7 +107,7 @@ export default function EventPostingModal({
 					console.log('🔧 Para Client:', paraClient);
 					
 					toast.info('Initializing blockchain connection...', { duration: 2000 });
-					const service = new MeetingAuctionService('FUJI');
+					const service = MeetingAuctionService.getInstance();
 					
 					// Initialize with account data and Para client
 					let initialized = false;
@@ -182,7 +182,7 @@ export default function EventPostingModal({
 				// Try read-only initialization as fallback
 				try {
 					console.log('🔧 Trying read-only initialization as fallback...');
-					const service = new MeetingAuctionService('FUJI');
+					const service = MeetingAuctionService.getInstance();
 					
 					// Add timeout to read-only initialization
 					const initPromise = service.initializeReadOnly();
@@ -207,7 +207,7 @@ export default function EventPostingModal({
 					
 					// Final fallback - minimal initialization
 					try {
-						const service = new MeetingAuctionService('FUJI');
+						const service = MeetingAuctionService.getInstance();
 						// Skip contract test for minimal initialization
 						service['_isInitialized'] = true;
 						setContractService(service);

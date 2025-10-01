@@ -94,7 +94,7 @@ export class ApiService {
   private readonly CACHE_TTL = 30000; // 30 seconds cache
 
   constructor(
-    baseUrl: string = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
+    baseUrl: string = process.env.NEXT_PUBLIC_BACKEND_URL || '',
     getAuthToken: () => string | null = () => {
       if (typeof window !== 'undefined') {
         return localStorage.getItem('auth_token');
@@ -267,11 +267,11 @@ export class ApiService {
   /**
    * Basic Para authentication using verification token
    */
-  async paraAuth(verificationToken: string): Promise<AuthResponse> {
+  async paraAuth(verificationToken: string, walletAddress: string): Promise<AuthResponse> {
     try {
       return await this.request<AuthResponse>('/api/auth/para-auth', {
         method: 'POST',
-        body: JSON.stringify({ verificationToken })
+        body: JSON.stringify({ verificationToken, walletAddress })
       });
     } catch (error) {
       // Handle missing backend endpoint gracefully
@@ -667,7 +667,7 @@ export const useApi = () => {
   // Use singleton pattern to prevent multiple instances
   const apiService = useMemo(() => {
     return ApiService.getInstance(
-      process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
+      process.env.NEXT_PUBLIC_BACKEND_URL || '',
       () => localStorage.getItem('auth_token'),
       (error: Error, endpoint: string) => {
         console.error(`API Error in ${endpoint}:`, error);
@@ -715,9 +715,9 @@ export const useApi = () => {
 export const useAuthApi = () => {
   const { handleApiCall, apiService } = useApi();
 
-  const paraAuth = useCallback(async (verificationToken: string) => {
+  const paraAuth = useCallback(async (verificationToken: string, walletAddress: string) => {
     return handleApiCall(
-      () => apiService.paraAuth(verificationToken),
+      () => apiService.paraAuth(verificationToken, walletAddress),
       'Authentication successful',
       'Authentication failed'
     );
@@ -838,7 +838,7 @@ export const useMeetingApi = () => {
 
 // Create default API service instance using singleton
 export const apiService = ApiService.getInstance(
-  process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009',
+  process.env.NEXT_PUBLIC_BACKEND_URL || '',
   () => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('auth_token');
