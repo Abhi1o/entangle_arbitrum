@@ -1,5 +1,5 @@
 "use client"
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { MeetingAuctionService, ParaWalletError } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
@@ -72,13 +72,45 @@ const MarketPlace = () => {
   const { isLoggedIn } = useAuth();
   const account = useAccount();
   const containerRef = useRef<HTMLDivElement>(null);
+  
+  // Memoize user address to prevent unnecessary re-renders
+  const userAddress = useMemo(() => {
+    return account?.embedded?.wallets?.[0]?.address;
+  }, [account?.embedded?.wallets?.[0]?.address]);
 
-  const fetchAllAuctions = async (
+  // Cache for preventing duplicate API calls
+  const dataCacheRef = useRef<{
+    lastLoadTime: number;
+    cacheKey: string;
+    data: AuctionData[];
+  }>({
+    lastLoadTime: 0,
+    cacheKey: '',
+    data: []
+  });
+
+  const fetchAllAuctions = useCallback(async (
     setLoading: (loading: boolean) => void,
     setError: (error: string | null) => void,
-    setAuctions: (auctions: AuctionData[]) => void
+    setAuctions: (auctions: AuctionData[]) => void,
+    forceRefresh = false
   ) => {
     console.log('🚀 Marketplace: fetchAllAuctions called');
+    
+    const cacheKey = `marketplace-auctions-${userAddress || 'anonymous'}`;
+    const now = Date.now();
+    const CACHE_DURATION = 30000; // 30 seconds cache
+    
+    // Check cache first
+    if (!forceRefresh && 
+        dataCacheRef.current.cacheKey === cacheKey && 
+        now - dataCacheRef.current.lastLoadTime < CACHE_DURATION &&
+        dataCacheRef.current.data.length > 0) {
+      console.log('Using cached marketplace data');
+      setAuctions(dataCacheRef.current.data);
+      return;
+    }
+    
     try {
       setLoading(true);
       setError(null);
@@ -219,6 +251,14 @@ const MarketPlace = () => {
 
       console.log('🔄 Marketplace: Setting auctions data:', validAuctions.length, 'auctions');
       setAuctions(validAuctions);
+      
+      // Update cache
+      dataCacheRef.current = {
+        lastLoadTime: now,
+        cacheKey,
+        data: validAuctions
+      };
+      
       console.log(`✅ Successfully processed ${validAuctions.length} auctions for display.`);
       console.log('📊 Auction data for debugging:', validAuctions.map(auction => ({
         id: auction.id,
@@ -239,10 +279,10 @@ const MarketPlace = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userAddress]);
 
-  // Format auction data for TrendingCard
-  const formatAuctionForCard = (auction: AuctionData) => {
+  // Format auction data for TrendingCard - memoized
+  const formatAuctionForCard = useCallback((auction: AuctionData) => {
     // Use parsed metadata if available, otherwise fallback to generated data
     const eventName = auction.eventName || `Event #${auction.id}`;
     const sellerName = auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`;
@@ -351,7 +391,7 @@ const MarketPlace = () => {
         // TODO: Implement actual bidding functionality
       }
     };
-  };
+  }, []);
 
 
 
@@ -387,7 +427,7 @@ const MarketPlace = () => {
       <main>
         <Container>
           {/* Active Auctions Section */}
-          <div className="w-full my-8 mb-5">
+          <div className="w-full my-8 mb-14">
             <TextHeading title="Active Auctions" className="text-h1" />
 
             <div className="mt-6">

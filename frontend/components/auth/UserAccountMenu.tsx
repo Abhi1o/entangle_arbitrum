@@ -11,6 +11,39 @@ import { useWalletData } from "@/hooks/use-wallet-data";
 import { useAuth } from "@/hooks/use-auth";
 import { useCachedUserMetadata } from "@/components/auth";
 
+function FundingButtons() {
+  const { openModal } = useModal();
+
+  const handleAddFunds = () => {
+    (openModal as any)({ step: "ADD_FUNDS_BUY" } as any);
+  };
+
+  const handleWithdraw = () => {
+    (openModal as any)({ step: "ADD_FUNDS_WITHDRAW" } as any);
+  };
+
+  return (
+    <div className="px-4 pt-5">
+      <div className="grid grid-cols-2 gap-4 w-full">
+        <button
+          onClick={handleAddFunds}
+          className="w-full h-16 rounded-xl bg-[#FEDE9D] text-black hover:bg-[#e3c589] transition-colors flex flex-col items-center justify-center"
+        >
+          <span className="text-sm font-semibold">Add Funds</span>
+          <span className="text-[10px] opacity-70">On-ramp</span>
+        </button>
+        <button
+          onClick={handleWithdraw}
+          className="w-full h-16 rounded-xl hover:bg-[#1f1f1f] transition-colors flex flex-col items-center justify-center border border-[#FEDE9D]"
+        >
+          <span className="text-sm font-semibold">Withdraw</span>
+          <span className="text-[10px] opacity-70">Off-ramp</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const UserAccountMenu = () => {
   const { openModal, closeModal, isOpen } = useModal();
   const { logout, isPending: isLoggingOut } = useLogout();
@@ -198,7 +231,7 @@ const UserAccountMenu = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="flex items-center gap-2 p-2 bg-black/40 hover:bg-black/60 rounded-full">
+        <Button variant="ghost" className="flex items-center gap-2 p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full">
           <Avatar className="w-8 h-8">
             <AvatarImage src={currentTwitterData?.profileImageUrl} alt="User" />
             <AvatarFallback className="bg-blue-600 text-white text-xs font-bold">
@@ -215,9 +248,9 @@ const UserAccountMenu = () => {
         </Button>
       </DropdownMenuTrigger>
       
-      <DropdownMenuContent align="end" className="w-80 bg-surface-level2 border border-border-light rounded-3xl">
+      <DropdownMenuContent align="end" className="w-80 bg-[#0B0B0C]/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
         {/* User Info Header */}
-        <div className="p-4 border-b border-border-light">
+        <div className="p-4 border-b border-white/10">
           <div className="flex items-center gap-3">
             <Avatar className="w-11 h-11">
               <AvatarImage src={currentTwitterData?.profileImageUrl} alt="User" />
@@ -226,13 +259,11 @@ const UserAccountMenu = () => {
               </AvatarFallback>
             </Avatar>
             <div>
-              <span className="text-lg font-semibold text-white">{currentTwitterData?.displayName || 'User'} 
-                <img src="/assets/home-page/socials/x.svg" alt="User" className="w-3 h-3 inline-block ml-2 opacity-45" />
-              </span>
-
-              <span className="text-xs text-gray-400 flex items-center gap-1">
-                {currentTwitterData?.username ? `@${currentTwitterData?.username}` : `${account.embedded?.email || 'User'}`}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-semibold text-white tracking-tight">{currentTwitterData?.displayName || 'User'}</span>
+                <img src="/assets/home-page/socials/x.svg" alt="X" className="w-3 h-3 opacity-40" />
+              </div>
+              <span className="text-xs text-gray-400">{currentTwitterData?.username ? `@${currentTwitterData?.username}` : `${account.embedded?.email || 'user'}`}</span>
               
             </div>
           </div>
@@ -241,41 +272,37 @@ const UserAccountMenu = () => {
 
         
 
+        <FundingButtons />
+
         {/* Real-time Wallet Balance & Account Details */}
-        <div className="p-4 border-b border-border-light">
+        <div className="p-4">
           <div className="space-y-4">
             {/* Balance Section with Refresh */}
-            <div className="bg-black/20 rounded-lg p-3">
+            <div className="bg-white/5 hover:bg-white/10 transition-colors rounded-xl p-4 border border-white/10">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-gray-300">Wallet Balance</span>
+                <span className="text-xs tracking-wide text-gray-300">Wallet Balance</span>
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                  <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></div>
                   <button
                     onClick={handleRefresh}
                     disabled={isLoading}
-                    className="p-1 hover:bg-white/10 rounded transition-colors"
+                    className="p-1.5 hover:bg-white/10 rounded-md transition-colors"
                   >
                     <RefreshCw className={`w-3 h-3 text-gray-400 ${isLoading ? 'animate-spin' : ''}`} />
                   </button>
                 </div>
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-white">
-                  {isLoading ? '...' : walletData.balance}
+              <div className="flex items-end gap-2">
+                <span className="text-3xl font-semibold text-white leading-none">
+                  {isLoading ? '—' : walletData.balance}
                 </span>
-                <span className="text-sm text-gray-400">AVAX</span>
+                <span className="text-xs text-gray-400 mb-1">AVAX</span>
               </div>
-              <div className="text-xs text-gray-500 mt-1">
-                ≈ ${isLoading ? '...' : walletData.balanceUSD} USDC
-              </div>
-              <div className="text-xs text-gray-600 mt-1">
-                Last updated: {lastUpdated ? lastUpdated.toLocaleTimeString() : 'Never'}
-              </div>
+              <div className="text-xs text-gray-400 mt-2">≈ {isLoading ? '—' : `$${walletData.balanceUSD}`} USDC</div>
             </div>
 
             {/* Real-time Account Details */}
-            <div className="space-y-3">
-              {/* Wallet Details */}
+            {/* <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-300">Wallet Address</span>
                 <span
@@ -307,7 +334,7 @@ const UserAccountMenu = () => {
                 <span className="text-sm font-medium text-gray-300">Total Gas Used</span>
                 <span className="text-xs text-gray-400">{isLoading ? '...' : `${walletData.gasUsed} AVAX`}</span>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
 
@@ -316,9 +343,9 @@ const UserAccountMenu = () => {
         <div className="p-2">
           <DropdownMenuItem 
             onClick={() => openModal()}
-            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
+            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-white/5 rounded-xl"
           >
-            <Settings className="w-4 h-4" />
+            <User className="w-4 h-4" />
             <span>Profile</span>
           </DropdownMenuItem>
           {isOpen && (
@@ -328,25 +355,25 @@ const UserAccountMenu = () => {
           )}
           <DropdownMenuItem 
             onClick={handleCopyAddress}
-            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
+            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-white/5 rounded-xl"
           >
             <Copy className="w-4 h-4" />
             <span>Copy Address</span>
           </DropdownMenuItem>
           <DropdownMenuItem 
             onClick={handleViewOnExplorer}
-            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-yellow-500 rounded-2xl"
+            className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-white/5 rounded-xl"
           >
             <ExternalLink className="w-4 h-4" />
-            <span>View on Snowtrace</span>
+            <span>Explorer</span>
           </DropdownMenuItem>
           <DropdownMenuItem 
             onClick={handleLogout}
             disabled={isLoggingOut}
-            className="flex items-center gap-2 p-2 text-red-400 hover:text-red-300 hover:bg-red-900/20 rounded-2xl"
+            className="flex items-center gap-2 p-2 text-red-400 hover:text-red-300 hover:bg-white/5 rounded-xl"
           >
             <LogOut className="w-4 h-4" />
-            <span>{isLoggingOut ? 'Logging out...' : 'Logout'}</span>
+            <span>{isLoggingOut ? 'Logging out…' : 'Logout'}</span>
           </DropdownMenuItem>
         </div>
       </DropdownMenuContent>

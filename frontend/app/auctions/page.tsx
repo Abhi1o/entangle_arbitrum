@@ -22,7 +22,7 @@ export default function AuctionsPage() {
   useEffect(() => {
     const initService = async () => {
       try {
-        const newService = new MeetingAuctionService('FUJI');
+        const newService = MeetingAuctionService.getInstance();
         
         // Only initialize if user is logged in and has account data
         if (isLoggedIn && account.isConnected && account.embedded?.wallets && account.embedded.wallets.length > 0) {
@@ -44,7 +44,7 @@ export default function AuctionsPage() {
         }
       } catch (err) {
         if (err instanceof ParaWalletError) {
-          const newService = new MeetingAuctionService('FUJI');
+          const newService = MeetingAuctionService.getInstance();
           setService(newService);
           setIsInitialized(false);
           setError('Para wallet not connected');
