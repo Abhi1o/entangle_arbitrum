@@ -69,7 +69,7 @@ export default function EventHorizontalCard({
       return "ending-soon";
     }
 
-    if (currentBid && currentBid !== "0.000 AVAX" && currentBid !== "No bids yet") {
+    if (currentBid && currentBid !== "0.000 USDC" && currentBid !== "No bids yet") {
       return "hot";
     }
 
@@ -272,7 +272,7 @@ export default function EventHorizontalCard({
                     // Show current bid if there are actual bids, otherwise show floor price
                     if (
                       currentBid &&
-                      currentBid !== "0.000 AVAX" &&
+                      currentBid !== "0.000 USDC" &&
                       currentBid !== "No bids yet" &&
                       currentBid !== floorPrice
                     ) {
@@ -289,7 +289,7 @@ export default function EventHorizontalCard({
                     const displayedPrice = (() => {
                       if (
                         currentBid &&
-                        currentBid !== "0.000 AVAX" &&
+                        currentBid !== "0.000 USDC" &&
                         currentBid !== "No bids yet" &&
                         currentBid !== floorPrice
                       ) {
@@ -300,7 +300,7 @@ export default function EventHorizontalCard({
                     })();
                     
                     const avaxAmount = parseFloat(
-                      displayedPrice.replace(" AVAX", "")
+                      displayedPrice.replace(" USDC", "")
                     );
                     const usdValue = (avaxAmount * 25).toFixed(2); // Approximate $25 per AVAX
                     return `$${usdValue} USD`;

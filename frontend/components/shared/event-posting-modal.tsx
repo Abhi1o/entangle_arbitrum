@@ -39,7 +39,7 @@ interface EventData {
 	floorPrice: string;
 	twitterId: string;
 	
-	generatedLink: string;
+	message: string;
 }
 
 export default function EventPostingModal({
@@ -59,6 +59,14 @@ export default function EventPostingModal({
 	const [showConnectionStatus, setShowConnectionStatus] = useState(true);
 	const [connectionTimeout, setConnectionTimeout] = useState<NodeJS.Timeout | null>(null);
 	
+	// Helper function to get first name from display name
+	const getFirstName = () => {
+		if (twitterData?.displayName) {
+			return twitterData.displayName.split(' ')[0];
+		}
+		return "user";
+	};
+	
 	const [currentStep, setCurrentStep] = useState<ModalStep>("create-event");
 	const [stepNumber, setStepNumber] = useState(1);
 	const [eventData, setEventData] = useState<EventData>({
@@ -73,7 +81,7 @@ export default function EventPostingModal({
 		floorPrice: "0.1",
 		twitterId: twitterData?.username || "",
 		
-		generatedLink: "entangle.club/customURL",
+		message: `1M $${getFirstName()} tokens will be created`,
 	});
 
 	const [errors, setErrors] = useState<Record<string, string>>({});
@@ -90,7 +98,6 @@ export default function EventPostingModal({
 	const [progressPercentage, setProgressPercentage] = useState<number>(0);
 	const [progressDetails, setProgressDetails] = useState<string>("");
 	const [redirectCountdown, setRedirectCountdown] = useState<number>(0);
-	
 
 	// Initialize contract service when user is authenticated
 	useEffect(() => {
@@ -257,6 +264,16 @@ export default function EventPostingModal({
 		}
 	}, [twitterData?.displayName, eventData.sellerName]);
 
+	// Update message when Twitter data becomes available
+	useEffect(() => {
+		if (twitterData?.displayName) {
+			setEventData(prev => ({ 
+				...prev, 
+				message: `1M $${getFirstName()} tokens will be created` 
+			}));
+		}
+	}, [twitterData?.displayName]);
+
 	// Check auction limits when Twitter ID changes
 	useEffect(() => {
 		const checkAuctionLimits = async () => {
@@ -307,7 +324,7 @@ export default function EventPostingModal({
 			closingTime: "",
 			floorPrice: "",
 			twitterId: twitterData?.username || "",
-			generatedLink: "entangle.club/customURL",
+			message: `1M $${getFirstName()} tokens will be created`,
 		});
 		// Reset progress and countdown
 		updateProgress("", 0, "");
@@ -485,7 +502,7 @@ export default function EventPostingModal({
 			closingTime: "",
 			floorPrice: "",
 			twitterId: twitterData?.username || "",
-			generatedLink: "entangle.club/customURL",
+			message: `1M $${getFirstName()} tokens will be created`,
 		});
 		setErrors({});
 		setCreationError(null);
@@ -614,7 +631,7 @@ export default function EventPostingModal({
 		console.log('🔍 Auction validation parameters:');
 		console.log('  - Twitter ID:', twitterId);
 		console.log('  - Duration:', durationInBlocks, 'blocks (min: 50)');
-		console.log('  - Reserve Price:', eventData.floorPrice, 'AVAX (min: 0.01)');
+		console.log('  - Reserve Price:', eventData.floorPrice, 'USDC (min: 0.01)');
 		console.log('  - Metadata IPFS:', metadataIPFS);
 
 		// Validate auction creation before attempting transaction
@@ -641,7 +658,7 @@ export default function EventPostingModal({
 			toast.info(`Using wallet: ${account.embedded.wallets[0].address.slice(0, 6)}...${account.embedded.wallets[0].address.slice(-4)}`);
 			
 			// Add helpful message about testnet AVAX
-			toast.info('💡 Need testnet AVAX? Visit: https://faucet.avax.network/');
+			toast.info('💡 Need testnet USDC? Visit: https://faucet.avax.network/');
 		} catch (error) {
 			console.error('❌ Wallet check failed:', error);
 		}
@@ -1043,7 +1060,7 @@ export default function EventPostingModal({
 								label="FLOOR PRICE"
 								required
 								type="number"
-								placeholder="Starting bid price in AVAX"
+								placeholder="Starting bid price in USDC"
 								value={eventData.floorPrice}
 								onChange={(e) => updateEventData("floorPrice", e.target.value)}
 								className={`h-10 md:h-12 text-sm md:text-base ${errors.floorPrice ? 'border-red-500' : ''}`}
@@ -1151,8 +1168,8 @@ export default function EventPostingModal({
 							eventTitle={eventData.eventName || "Event Title"}
 							eventDate={eventData.dateOfEvent || "2024-06-15"}
 							eventTime={`${eventData.startTime} - ${eventData.endTime}`}
-							floorPrice={eventData.floorPrice + " AVAX"}
-							currentBid={eventData.floorPrice + " AVAX"}
+							floorPrice={eventData.floorPrice + " USDC"}
+							currentBid={eventData.floorPrice + " USDC"}
 							endTime={undefined}
 							startTime={undefined}
 							status="new"
@@ -1176,8 +1193,8 @@ export default function EventPostingModal({
 						/>
 
 						<div className="text-center space-y-2">
-							<p className="text-xs text-gray-400">Published to</p>
-							<p className="text-gray-300 text-sm md:text-base">{eventData.generatedLink}</p>
+							<p className="text-xs text-gray-400"></p>
+							<p className="text-gray-300 text-sm md:text-base">{eventData.message}</p>
 						</div>
 
 
