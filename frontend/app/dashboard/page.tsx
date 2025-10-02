@@ -285,6 +285,57 @@ export default function Dashboard() {
 		}
 	}, [contractService, cancelAuctionId, loadAllData]);
 
+	const handleJoinMeeting = useCallback(async (event: any, userRole: 'host' | 'attendee' = 'host') => {
+		try {
+			// Determine user details based on role
+			const isHost = userRole === 'host';
+			const hostName = isHost ? 'Host' : 'Guest'; // You can get actual names from user profile
+			const hostEmail = isHost ? 'host@example.com' : 'guest@example.com'; // You can get actual emails from user profile
+			const guestName = isHost ? 'Guest' : 'Host';
+			const guestEmail = isHost ? 'guest@example.com' : 'host@example.com';
+			
+			// Prepare request body
+			const requestBody = {
+				hostName: isHost ? hostName : guestName,
+				hostEmail: isHost ? hostEmail : guestEmail,
+				guestName: isHost ? guestName : hostName,
+				guestEmail: isHost ? guestEmail : hostEmail,
+				meetingName: event.eventName || 'Meeting',
+				duration: 60
+			};
+
+			// Call the meeting creation API
+			const response = await fetch('https://saigreen.cloud/api/meetings/create-direct', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify(requestBody)
+			});
+
+			if (!response.ok) {
+				throw new Error('Failed to create meeting');
+			}
+
+			const data = await response.json();
+			
+			if (data.success) {
+				// Get the appropriate URL based on user role
+				const meetingUrl = isHost ? data.participants.host.url : data.participants.guest.url;
+				
+				// Open meeting link in new tab
+				window.open(meetingUrl, '_blank');
+				
+				toast.success('Opening meeting...');
+			} else {
+				throw new Error('Failed to create meeting');
+			}
+		} catch (error) {
+			console.error('Failed to join meeting:', error);
+			toast.error('Failed to join meeting');
+		}
+	}, []);
+
 	const refreshDashboardData = useCallback(async () => {
 		setDataLoaded(false);
 		await loadAllData(true); // Force refresh
@@ -336,10 +387,13 @@ export default function Dashboard() {
 	);
 
 	// Event card component
-	const EventCard = ({ event, type, onAction }: { event: any; type: string; onAction?: () => void }) => {
+	const EventCard = ({ event, type, onAction, onJoinMeeting }: { event: any; type: string; onAction?: () => void; onJoinMeeting?: () => void }) => {
 		const isUpcoming = type === 'upcoming';
 		const isInAuction = type === 'auction';
 		const isPast = type === 'past';
+
+		// Check if the event is ready for joining (upcoming events for hosts, won auctions for attendees)
+		const canJoinMeeting = (isUpcoming || (isPast && event.highestBidder && event.highestBidder !== '0x0000000000000000000000000000000000000000'));
 
 		return (
 			<div 
@@ -401,8 +455,9 @@ export default function Dashboard() {
 					<ArrowRight className="w-5 h-5 text-white/40 group-hover:text-white/60 group-hover:translate-x-1 transition-all duration-200" />
 				</div>
 
-				{isInAuction && onAction && (
-					<div className="mt-4 pt-4 border-t border-white/10">
+				{/* Action buttons section */}
+				<div className="mt-4 pt-4 border-t border-white/10 space-y-2">
+					{isInAuction && onAction && (
 						<button
 							onClick={(e) => {
 								e.stopPropagation();
@@ -412,8 +467,20 @@ export default function Dashboard() {
 						>
 							Cancel Auction
 						</button>
-					</div>
-				)}
+					)}
+					
+					{canJoinMeeting && onJoinMeeting && (
+						<button
+							onClick={(e) => {
+								e.stopPropagation();
+								onJoinMeeting();
+							}}
+							className="w-full bg-[#FEDE9D] text-black hover:bg-white/90 px-4 py-2 rounded-xl font-medium transition-all duration-200 hover:scale-105 text-sm"
+						>
+							Join Meeting
+						</button>
+					)}
+				</div>
 			</div>
 		);
 	};
@@ -629,7 +696,11 @@ export default function Dashboard() {
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
 									{dashboardData.host.upcomingEvents.map((event, index) => (
 										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
-											<EventCard event={event} type="upcoming" />
+											<EventCard 
+												event={event} 
+												type="upcoming" 
+												onJoinMeeting={() => handleJoinMeeting(event, 'host')}
+											/>
 										</div>
 									))}
 								</div>
@@ -746,7 +817,11 @@ export default function Dashboard() {
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
 									{dashboardData.user.pastEventAuctions.map((event, index) => (
 										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
-											<EventCard event={event} type="past" />
+											<EventCard 
+												event={event} 
+												type="past" 
+												onJoinMeeting={() => handleJoinMeeting(event, 'attendee')}
+											/>
 										</div>
 									))}
 								</div>

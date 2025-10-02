@@ -17,6 +17,15 @@ export interface NetworkConfig {
 }
 
 /**
+ * Creator Token configuration
+ * Note: Creator token functions are part of the main auction contract
+ */
+export interface CreatorTokenConfig {
+  auctionContractAddress: Address;
+  poolManagerAddress: Address;
+}
+
+/**
  * Supported networks
  */
 export type SupportedNetwork = 'FUJI' | 'MAINNET' | 'AVALANCHE';
@@ -77,6 +86,36 @@ export function getNetworkConfig(network: SupportedNetwork): NetworkConfig {
 export function getCurrentNetwork(): SupportedNetwork {
   const envNetwork = process.env.NEXT_PUBLIC_NETWORK as SupportedNetwork;
   return envNetwork || 'FUJI';
+}
+
+/**
+ * Creator Token configuration for all supported networks
+ * Note: Creator token functions are part of the main auction contract
+ */
+export const CREATOR_TOKEN_CONFIG: Record<SupportedNetwork, CreatorTokenConfig> = {
+  FUJI: {
+    auctionContractAddress: (process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '0x6fD65aE833C9679cBC571581CE0f5Cd73D565796') as Address,
+    poolManagerAddress: (process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '0x1b007BCf16A74322D591262d20CEfB3c1594bDBe') as Address
+  },
+  MAINNET: {
+    auctionContractAddress: process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS as Address,
+    poolManagerAddress: process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER as Address
+  },
+  AVALANCHE: {
+    auctionContractAddress: process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS as Address,
+    poolManagerAddress: process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER as Address
+  }
+} as const;
+
+/**
+ * Get creator token configuration
+ */
+export function getCreatorTokenConfig(network: SupportedNetwork): CreatorTokenConfig {
+  const config = CREATOR_TOKEN_CONFIG[network];
+  if (!config) {
+    throw new Error(`Unsupported network: ${network}`);
+  }
+  return config;
 }
 
 /**

@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { FormButton } from "@/components/ui/form-button";
 import EventHorizontalCard from "../cards/event-horizontal-card";
 import { MeetingAuctionService } from "@/lib/contract";
+import { CreatorTokenService } from "@/lib/contract/creator-token-service";
 import { useAccount, useSignTransaction, useClient } from "@getpara/react-sdk";
 import { useCachedUserMetadata } from "@/components/auth";
 import { useAuctionApi } from "@/lib/api-service";
@@ -57,7 +58,9 @@ export default function EventPostingModal({
 	const { recordAuctionCreation } = useAuctionApi();
 	const { createAuctionWithBackend } = useApiIntegration();
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
+	const [creatorTokenService, setCreatorTokenService] = useState<CreatorTokenService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
+	const [isCreatorTokenInitialized, setIsCreatorTokenInitialized] = useState(false);
 	const [showConnectionStatus, setShowConnectionStatus] = useState(true);
 	const [connectionTimeout, setConnectionTimeout] = useState<NodeJS.Timeout | null>(null);
 	
@@ -168,6 +171,27 @@ export default function EventPostingModal({
 					setContractService(service);
 					setIsContractInitialized(initialized);
 					
+					// Initialize Creator Token Service
+					if (initialized && paraClient) {
+						try {
+							console.log('🔧 Initializing Creator Token Service...');
+							const creatorTokenService = CreatorTokenService.getInstance();
+							const creatorTokenInitialized = await creatorTokenService.initialize(paraClient, account);
+							
+							setCreatorTokenService(creatorTokenService);
+							setIsCreatorTokenInitialized(creatorTokenInitialized);
+							
+							if (creatorTokenInitialized) {
+								console.log('✅ Creator Token Service initialized successfully');
+							} else {
+								console.log('❌ Creator Token Service initialization failed');
+							}
+						} catch (error) {
+							console.error('❌ Failed to initialize Creator Token Service:', error);
+							setIsCreatorTokenInitialized(false);
+						}
+					}
+					
 					if (initialized) {
 						console.log('✅ Contract service initialized successfully');
 						toast.success('Blockchain connection established');
@@ -205,6 +229,24 @@ export default function EventPostingModal({
 						console.log('✅ Read-only initialization successful');
 						setContractService(service);
 						setIsContractInitialized(true);
+						
+						// Initialize Creator Token Service in read-only mode
+						try {
+							console.log('🔧 Initializing Creator Token Service in read-only mode...');
+							const creatorTokenService = CreatorTokenService.getInstance();
+							const creatorTokenInitialized = await creatorTokenService.initializeReadOnly();
+							
+							setCreatorTokenService(creatorTokenService);
+							setIsCreatorTokenInitialized(creatorTokenInitialized);
+							
+							if (creatorTokenInitialized) {
+								console.log('✅ Creator Token Service initialized in read-only mode');
+							}
+						} catch (error) {
+							console.error('❌ Failed to initialize Creator Token Service in read-only mode:', error);
+							setIsCreatorTokenInitialized(false);
+						}
+						
 						toast.success('Blockchain connection established (read-only mode)');
 					} else {
 						console.log('❌ Read-only initialization failed');
@@ -221,6 +263,20 @@ export default function EventPostingModal({
 						service['_isInitialized'] = true;
 						setContractService(service);
 						setIsContractInitialized(true);
+						
+						// Initialize Creator Token Service in minimal mode
+						try {
+							const creatorTokenService = CreatorTokenService.getInstance();
+							// Skip initialization for minimal mode
+							creatorTokenService['_isInitialized'] = true;
+							setCreatorTokenService(creatorTokenService);
+							setIsCreatorTokenInitialized(true);
+							console.log('✅ Creator Token Service minimal initialization successful');
+						} catch (creatorTokenError) {
+							console.error('❌ Creator Token Service minimal initialization failed:', creatorTokenError);
+							setIsCreatorTokenInitialized(false);
+						}
+						
 						console.log('✅ Minimal initialization successful');
 						toast.success('Blockchain connection established (minimal mode)');
 					} catch (minimalError) {
@@ -429,6 +485,32 @@ export default function EventPostingModal({
 					if (!isContractInitialized) {
 						toast.error('Connecting to blockchain... Please wait');
 						return;
+					}
+
+					// Check and create creator token if needed
+					if (creatorTokenService && isCreatorTokenInitialized && account.embedded.wallets?.[0]?.address) {
+						try {
+							const creatorAddress = account.embedded.wallets[0].address as `0x${string}`;
+							const tokenName = getFirstName().toLowerCase(); // Use first name as token name
+							
+							console.log(`🔍 Checking creator token for ${creatorAddress} with name ${tokenName}...`);
+							toast.info('Checking creator token...');
+							
+							const tokenInfo = await creatorTokenService.ensureCreatorToken(creatorAddress, tokenName);
+							
+							if (tokenInfo.hasToken) {
+								console.log('✅ Creator token ready:', tokenInfo.tokenName);
+								toast.success(`Creator token ${tokenInfo.tokenName} is ready!`);
+							} else {
+								console.log('⚠️ Creator token creation attempted but may have failed');
+								toast.warning('Creator token setup in progress. You can continue with auction creation.');
+								// Don't return here - allow the user to continue even if token creation failed
+							}
+						} catch (error) {
+							console.error('❌ Creator token check/creation failed:', error);
+							toast.warning('Creator token setup failed, but you can continue with auction creation.');
+							// Don't return here - allow the user to continue even if token creation failed
+						}
 					}
 
 					setCurrentStep("preview");

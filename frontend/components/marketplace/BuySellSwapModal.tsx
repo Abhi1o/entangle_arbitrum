@@ -34,7 +34,7 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
   creatorCoin 
 }) => {
   const { isConnected, address, openModal: openWalletModal } = usePara();
-  const { isAuthenticated } = useAuth();
+  const { isLoggedIn } = useAuth();
   
   // Modal state
   const [activeTab, setActiveTab] = useState<'buy' | 'sell'>('buy');
@@ -44,7 +44,7 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
   const [priceData, setPriceData] = useState<PriceData[]>([]);
   const [currentPrice, setCurrentPrice] = useState(0);
   const [exchangeRate, setExchangeRate] = useState(0);
-  const [fromToken, setFromToken] = useState('AVAX');
+  const [fromToken, setFromToken] = useState('USDC');
   const [toToken, setToToken] = useState('USDC');
 
   // Generate mock price data for the chart

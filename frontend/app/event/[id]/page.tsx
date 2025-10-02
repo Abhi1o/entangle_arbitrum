@@ -489,6 +489,7 @@ const HostEventDetails = () => {
     bidCount: number;
     timeLeft: string;
   } | null>(null);
+  const [isWinnerWithNFT, setIsWinnerWithNFT] = useState(false);
 
   const auctionId = searchParams.get("auctionId") || params.id;
   
@@ -575,6 +576,85 @@ const HostEventDetails = () => {
 
     initContract();
   }, [auctionId, account.isConnected, account.embedded?.wallets, paraClient]);
+
+  // Check if current user is winner and has NFT
+  useEffect(() => {
+    const checkWinnerWithNFT = async () => {
+      console.log('🔍 Checking winner with NFT status:', {
+        auctionData: auctionData,
+        userAddress: account.embedded?.wallets?.[0]?.address,
+        contractService: !!contractService
+      });
+
+      if (!auctionData || !account.embedded?.wallets?.[0]?.address || !contractService) {
+        console.log('❌ Missing required data for winner check');
+        setIsWinnerWithNFT(false);
+        return;
+      }
+
+      try {
+        // Check if auction has ended
+        if (!auctionData.isEnded) {
+          console.log('❌ Auction has not ended yet');
+          setIsWinnerWithNFT(false);
+          return;
+        }
+
+        // Check if current user is the winner
+        const currentUserAddress = account.embedded.wallets[0].address.toLowerCase();
+        const winnerAddress = auctionData.highestBidder.toLowerCase();
+        
+        console.log('🔍 Winner check:', {
+          currentUser: currentUserAddress,
+          winner: winnerAddress,
+          isWinner: currentUserAddress === winnerAddress
+        });
+        
+        if (currentUserAddress !== winnerAddress) {
+          console.log('❌ User is not the winner');
+          setIsWinnerWithNFT(false);
+          return;
+        }
+
+        // Check if winner has the NFT token
+        if (!auctionData.nftTokenId || auctionData.nftTokenId <= 0) {
+          console.log('❌ No NFT token ID found');
+          setIsWinnerWithNFT(false);
+          return;
+        }
+
+        console.log('🔍 NFT Token ID:', auctionData.nftTokenId);
+
+        // Verify NFT ownership using ownerOf function
+        try {
+          const nftOwner = await contractService.ownerOf(BigInt(auctionData.nftTokenId));
+          console.log('🔍 NFT Owner check:', {
+            nftOwner: nftOwner.toLowerCase(),
+            currentUser: currentUserAddress,
+            isOwner: nftOwner.toLowerCase() === currentUserAddress
+          });
+          
+          if (nftOwner.toLowerCase() === currentUserAddress) {
+            setIsWinnerWithNFT(true);
+            console.log('✅ User is winner with NFT ownership verified');
+          } else {
+            setIsWinnerWithNFT(false);
+            console.log('❌ User is winner but does not own the NFT');
+          }
+        } catch (error) {
+          console.error('Error checking NFT ownership:', error);
+          // Fallback: If NFT ownership check fails but user is winner and has nftTokenId, assume they own it
+          console.log('⚠️ NFT ownership check failed, using fallback logic');
+          setIsWinnerWithNFT(true);
+        }
+      } catch (error) {
+        console.error('Error checking winner status:', error);
+        setIsWinnerWithNFT(false);
+      }
+    };
+
+    checkWinnerWithNFT();
+  }, [auctionData, account.embedded?.wallets, contractService]);
 
   const fetchAuctionData = async (service: MeetingAuctionService) => {
     try {
@@ -858,6 +938,13 @@ const HostEventDetails = () => {
 
   const handleCloseShareModal = () => {
     setIsShareModalOpen(false);
+  };
+
+  const handleListForSale = () => {
+    // TODO: Implement list for sale functionality
+    // For now, just show a toast message
+    toast.success('List for Sale functionality coming soon!');
+    console.log('List for sale clicked for auction:', auctionData?.id);
   };
 
   const handleBidSuccess = () => {
@@ -1248,19 +1335,34 @@ const HostEventDetails = () => {
                 >
                   Mint Event
                 </Button>
-                <Button
-                  className="rounded-md-med px-4 text-sm w-full"
-                  onClick={handleOpenBidModal}
-                  disabled={!isLoggedIn || !account.isConnected}
-                >
-                  {!isLoggedIn || !account.isConnected 
-                    ? 'Login with Para Wallet to Bid' 
-                    : 'Make a bid'
-                  }
-                </Button>
-                {(!isLoggedIn || !account.isConnected) && (
+                {console.log('🔍 Button render check:', { isWinnerWithNFT, auctionData: auctionData?.id, isEnded: auctionData?.isEnded, highestBidder: auctionData?.highestBidder, nftTokenId: auctionData?.nftTokenId })}
+                {isWinnerWithNFT ? (
+                  <Button
+                    className="rounded-md-med px-4 text-sm w-full bg-green-600 hover:bg-green-700"
+                    onClick={handleListForSale}
+                  >
+                    List for Sale
+                  </Button>
+                ) : (
+                  <Button
+                    className="rounded-md-med px-4 text-sm w-full"
+                    onClick={handleOpenBidModal}
+                    disabled={!isLoggedIn || !account.isConnected}
+                  >
+                    {!isLoggedIn || !account.isConnected 
+                      ? 'Login with Para Wallet to Bid' 
+                      : 'Make a bid'
+                    }
+                  </Button>
+                )}
+                {(!isLoggedIn || !account.isConnected) && !isWinnerWithNFT && (
                   <p className="text-xs text-gray-400 text-center">
                     Para wallet authentication required for bidding
+                  </p>
+                )}
+                {isWinnerWithNFT && (
+                  <p className="text-xs text-green-400 text-center">
+                    You won this auction and own the NFT
                   </p>
                 )}
               </div>

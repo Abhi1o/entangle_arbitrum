@@ -1496,6 +1496,28 @@ export class MeetingAuctionService {
   }
 
   /**
+   * Get NFT owner by token ID
+   */
+  async ownerOf(tokenId: bigint): Promise<string> {
+    if (!this.contract) {
+      throw new Error('Service not initialized');
+    }
+    
+    try {
+      const result = await this.publicClient!.readContract({
+        address: this.contract!.address,
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'ownerOf',
+        args: [tokenId]
+      });
+      return result as string;
+    } catch (error) {
+      console.error('❌ Failed to get NFT owner:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Get network configuration
    */
   getNetworkConfig(): any {

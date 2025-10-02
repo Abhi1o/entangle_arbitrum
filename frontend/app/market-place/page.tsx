@@ -352,9 +352,9 @@ const MarketPlace = () => {
       // Check if there are actual bids (not just the reserve price)
       const hasActualBids = auction.highestBid && Number(auction.highestBid) > Number(auction.reservePrice);
       if (hasActualBids) {
-        return `${formatEtherValue(auction.highestBid)} AVAX`;
+        return `${formatEtherValue(auction.highestBid)} USDC`;
       } else {
-        return `${formatEtherValue(auction.reservePrice)} AVAX`;
+        return `${formatEtherValue(auction.reservePrice)} USDC`;
       }
     })();
 
@@ -365,11 +365,11 @@ const MarketPlace = () => {
       eventTitle: eventName,
       eventDate: eventDate,
       eventTime: eventTime,
-      floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
+      floorPrice: `${formatEtherValue(auction.reservePrice)} USDC`,
       currentBid: (() => {
         const hasActualBids = auction.highestBid && Number(auction.highestBid) > Number(auction.reservePrice);
         if (hasActualBids) {
-          return `${formatEtherValue(auction.highestBid)} AVAX`;
+          return `${formatEtherValue(auction.highestBid)} USDC`;
         } else {
           return "No bids yet";
         }

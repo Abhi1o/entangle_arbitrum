@@ -387,7 +387,7 @@ const TrendingCard = ({
                   // Show current bid if there are actual bids, otherwise show floor price
                   if (
                     currentBid &&
-                    currentBid !== "0.000 AVAX" &&
+                    currentBid !== "0.000 USDC" &&
                     currentBid !== "No bids yet"
                   ) {
                     return currentBid;
@@ -397,13 +397,17 @@ const TrendingCard = ({
                 })()}
               </div>
               <div className="text-gray-400 text-xs mt-1">
-                {/* Convert AVAX to USD (approximate rate) */}
                 {(() => {
-                  const avaxAmount = parseFloat(
-                    floorPrice.replace(" AVAX", "")
-                  );
-                  const usdValue = (avaxAmount * 25).toFixed(2); // Approximate $25 per AVAX
-                  return `$${usdValue} USD`;
+                  // Show if it's floor price or highest bid
+                  if (
+                    currentBid &&
+                    currentBid !== "0.000 USDC" &&
+                    currentBid !== "No bids yet"
+                  ) {
+                    return "Highest Bid";
+                  } else {
+                    return "Floor Price";
+                  }
                 })()}
               </div>
             </div>
