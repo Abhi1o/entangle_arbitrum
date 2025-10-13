@@ -5,28 +5,92 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChevronDown, LogOut, Wallet, User, Settings, Copy, ExternalLink, RefreshCw, Shield } from "lucide-react";
 import { toast } from "sonner";
-import { useCallback, useState, useEffect } from "react";
-import { useLogout, useAccount, useModal } from "@getpara/react-sdk";
+import { useCallback, useState, useEffect, useRef } from "react";
+import { useLogout, useAccount, useModal, ModalStep } from "@getpara/react-sdk";
 import { useWalletData } from "@/hooks/use-wallet-data";
 import { useAuth } from "@/hooks/use-auth";
 import { useCachedUserMetadata } from "@/components/auth";
 
 function FundingButtons() {
-  const { openModal } = useModal();
+  const { openModal, isOpen } = useModal();
+  const [pendingStep, setPendingStep] = useState<ModalStep | null>(null);
+  const wasOpenRef = useRef(false);
 
-  const handleAddFunds = () => {
-    (openModal as any)({ step: "ADD_FUNDS_BUY" } as any);
-  };
+  // Handle navigation to specific step once modal is open
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current && pendingStep) {
+      // Modal just opened, now navigate to the desired step
+      const timer = setTimeout(() => {
+        try {
+          openModal({ step: pendingStep });
+          setPendingStep(null);
+        } catch (error) {
+          console.error('Error navigating to modal step:', error);
+          // Fallback: just keep the modal open if navigation fails
+          setPendingStep(null);
+        }
+      }, 100); // Increased delay to ensure full initialization
+      
+      return () => clearTimeout(timer);
+    }
+    
+    wasOpenRef.current = isOpen;
+  }, [isOpen, pendingStep, openModal]);
 
-  const handleWithdraw = () => {
-    (openModal as any)({ step: "ADD_FUNDS_WITHDRAW" } as any);
-  };
+  const handleAddFunds = useCallback(() => {
+    try {
+      if (!isOpen) {
+        // Modal is closed, so we need to open it first then navigate
+        setPendingStep(ModalStep.ADD_FUNDS_BUY);
+        openModal();
+      } else {
+        // Modal is already open, navigate directly with a small delay for safety
+        setTimeout(() => {
+          try {
+            openModal({ step: ModalStep.ADD_FUNDS_BUY });
+          } catch (error) {
+            console.error('Error opening Add Funds:', error);
+            // If navigation fails, just ensure modal is open
+            openModal();
+          }
+        }, 10);
+      }
+    } catch (error) {
+      console.error('Error in handleAddFunds:', error);
+      toast.error('Unable to open Add Funds. Please try again.');
+    }
+  }, [isOpen, openModal]);
+
+  const handleWithdraw = useCallback(() => {
+    try {
+      if (!isOpen) {
+        // Modal is closed, so we need to open it first then navigate
+        setPendingStep(ModalStep.ADD_FUNDS_WITHDRAW);
+        openModal();
+      } else {
+        // Modal is already open, navigate directly with a small delay for safety
+        setTimeout(() => {
+          try {
+            openModal({ step: ModalStep.ADD_FUNDS_WITHDRAW });
+          } catch (error) {
+            console.error('Error opening Withdraw:', error);
+            // If navigation fails, just ensure modal is open
+            openModal();
+          }
+        }, 10);
+      }
+    } catch (error) {
+      console.error('Error in handleWithdraw:', error);
+      toast.error('Unable to open Withdraw. Please try again.');
+    }
+  }, [isOpen, openModal]);
 
   return (
     <div className="px-4 pt-5">
       <div className="grid grid-cols-2 gap-4 w-full">
         <button
-          onClick={handleAddFunds}
+          onClick={() => openModal({ step: ModalStep.ACCOUNT_MAIN as ModalStep })}
+
           className="w-full h-16 rounded-xl bg-[#FEDE9D] text-black hover:bg-[#e3c589] transition-colors flex flex-col items-center justify-center"
         >
           <span className="text-sm font-semibold">Add Funds</span>

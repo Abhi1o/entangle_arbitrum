@@ -1,5 +1,8 @@
 "use client"
 import { useState, useEffect, useCallback } from 'react';
+import { CreatorTokenService } from '@/lib/contract/creator-token-service';
+import { usePara } from '@/components/providers/para-provider';
+import { useCreatorTrading } from './use-creator-trading';
 
 interface TrendingCreator {
   id: string;
@@ -11,6 +14,8 @@ interface TrendingCreator {
   avatar: string;
   verified: boolean;
   rank?: number;
+  tokenAddress?: string; // Add token address for swap integration
+  hasPool?: boolean; // Add pool availability flag
 }
 
 interface UseTrendingCreatorsReturn {
@@ -25,105 +30,152 @@ export const useTrendingCreators = (limit: number = 7): UseTrendingCreatorsRetur
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Mock data for trending creators
-  const mockCreators: TrendingCreator[] = [
-    {
-      id: '1',
-      name: 'Elon Musk',
-      symbol: 'ELON',
-      price: '$1,234.56',
-      change: 12.5,
-      changePercent: '+12.5%',
-      avatar: '/assets/home-page/person.png',
-      verified: true,
-      rank: 1
-    },
-    {
-      id: '2',
-      name: 'Vitalik Buterin',
-      symbol: 'VITALIK',
-      price: '$987.65',
-      change: -5.2,
-      changePercent: '-5.2%',
-      avatar: '/assets/home-page/person.png',
-      verified: true,
-      rank: 2
-    },
-    {
-      id: '3',
-      name: 'Naval Ravikant',
-      symbol: 'NAVAL',
-      price: '$756.43',
-      change: 8.7,
-      changePercent: '+8.7%',
-      avatar: '/assets/home-page/person.png',
-      verified: true,
-      rank: 3
-    },
-    {
-      id: '4',
-      name: 'Tim Ferriss',
-      symbol: 'TIM',
-      price: '$543.21',
-      change: 3.1,
-      changePercent: '+3.1%',
-      avatar: '/assets/home-page/person.png',
-      verified: true,
-      rank: 4
-    },
-    {
-      id: '5',
-      name: 'Gary Vaynerchuk',
-      symbol: 'GARY',
-      price: '$432.10',
-      change: -2.8,
-      changePercent: '-2.8%',
-      avatar: '/assets/home-page/person.png',
-      verified: true,
-      rank: 5
-    },
-    {
-      id: '6',
-      name: 'Balaji Srinivasan',
-      symbol: 'BALAJI',
-      price: '$321.98',
-      change: 15.3,
-      changePercent: '+15.3%',
-      avatar: '/assets/home-page/person.png',
-      verified: true,
-      rank: 6
-    },
-    {
-      id: '7',
-      name: 'Cathie Wood',
-      symbol: 'CATHIE',
-      price: '$210.87',
-      change: 6.9,
-      changePercent: '+6.9%',
-      avatar: '/assets/home-page/person.png',
-      verified: true,
-      rank: 7
-    }
-  ];
+  // Get wallet connection from Para
+  const { isConnected, address } = usePara();
+  
+  // Use the trading hook for better integration
+  const { tokenService, isInitializing } = useCreatorTrading();
+
+  // No more mock data - we use real data from smart contracts
 
   const fetchTrendingCreators = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
       
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      console.log('🔍 Fetching ALL available creator tokens for trading...');
+      console.log('📊 Wallet connected:', isConnected);
+      console.log('📊 Wallet address:', address);
+      console.log('📊 Trading service ready:', !!tokenService);
       
-      // Return mock data for now
-      // In a real implementation, this would fetch from your smart contract or API
-      const creators = mockCreators.slice(0, limit);
-      setTrendingCreators(creators);
+      // Wait for trading service to be ready
+      if (!tokenService) {
+        console.log('⏳ Waiting for trading service to initialize...');
+        setIsLoading(false);
+        return;
+      }
+      
+      const allCreators: TrendingCreator[] = [];
+      
+      // REAL CREATOR ADDRESSES - These are actual addresses from the system
+      const knownCreatorAddresses = [
+        '0x8335b0275895ad81aac4d033f2f94899ea756ddd',
+        '0x44965bc934883ac6a5067992122b9468429887e0',
+        '0x6daa02f03f05d7330ec10f12e66ac3db0cd7718d',
+        '0xc5686ec88a4c5c271e0c2504dd54dfa2a117f4d7',
+        '0x0cb9d7191c9dd544a9994dce38211bfb7097307e',
+        '0xf19c7d8895cedfa4a1826b4445da4ae86181ad93',
+        '0x61ce0afc9fdef4b3248dcbaceb69373037c8a98a',
+        '0x01dc1d7701bfb6143eb885c8d57f8fddfdd1e256'
+      ];
+      
+      console.log(`🔍 Checking ${knownCreatorAddresses.length} known creator addresses...`);
+      
+      // Check each known creator address for tokens
+      for (let i = 0; i < knownCreatorAddresses.length; i++) {
+        const creatorAddress = knownCreatorAddresses[i];
+        console.log(`🔍 Checking creator ${i + 1}/${knownCreatorAddresses.length}: ${creatorAddress}`);
+        
+        try {
+          const creatorInfo = await tokenService.getCompleteCreatorInfo(creatorAddress as `0x${string}`);
+          
+          if (creatorInfo.hasToken && creatorInfo.tokenAddress) {
+            console.log(`✅ Found creator token for ${creatorAddress}`);
+            
+            // Get pool info for pricing
+            const poolInfo = creatorInfo.pool;
+            const hasPool = poolInfo?.exists || false;
+            
+            // DETAILED POOL LOGGING
+            console.log(`🏊 Pool Information for ${creatorAddress}:`);
+            console.log(`   📊 Pool exists: ${hasPool}`);
+            if (hasPool && poolInfo) {
+              console.log(`   💰 Token Reserve: ${poolInfo.tokenReserve || 'N/A'}`);
+              console.log(`   💰 Native Reserve: ${poolInfo.nativeReserve || 'N/A'}`);
+              console.log(`   💰 Price: ${poolInfo.price || 'N/A'}`);
+              console.log(`   💰 Price Formatted: ${poolInfo.priceFormatted || 'N/A'}`);
+              console.log(`   📍 Token Address: ${poolInfo.tokenAddress || 'N/A'}`);
+            } else {
+              console.log(`   ❌ No pool available for this token`);
+            }
+            
+            // Calculate price from pool or use default
+            let price = 1.0; // Default price
+            if (hasPool && poolInfo?.price) {
+              price = poolInfo.price;
+            }
+            
+            // Calculate price change (mock for now, could be real in future)
+            const change = (Math.random() - 0.5) * 20;
+            
+            allCreators.push({
+              id: creatorAddress,
+              name: creatorInfo.name || `Creator ${i + 1}`,
+              symbol: creatorInfo.symbol || `CREATOR${i + 1}`,
+              price: `$${price.toFixed(2)}`,
+              change: change,
+              changePercent: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`,
+              avatar: '/assets/home-page/person.png',
+              verified: true,
+              rank: allCreators.length + 1,
+              tokenAddress: creatorInfo.tokenAddress,
+              hasPool: hasPool
+            });
+            
+            console.log(`✅ Added creator token: ${creatorInfo.name || `Creator ${i + 1}`} (${creatorInfo.symbol || `CREATOR${i + 1}`})`);
+          } else {
+            console.log(`ℹ️ No creator token found for ${creatorAddress}`);
+          }
+        } catch (error) {
+          console.log(`⚠️ Error checking creator ${creatorAddress}:`, error);
+        }
+      }
+      
+      // POOL SUMMARY LOGGING
+      console.log('\n🏊 POOL SUMMARY:');
+      console.log('================');
+      const poolsWithTokens = allCreators.filter(creator => creator.hasPool);
+      const poolsWithoutTokens = allCreators.filter(creator => !creator.hasPool);
+      
+      console.log(`📊 Total creators found: ${allCreators.length}`);
+      console.log(`✅ Creators with pools: ${poolsWithTokens.length}`);
+      console.log(`❌ Creators without pools: ${poolsWithoutTokens.length}`);
+      
+      if (poolsWithTokens.length > 0) {
+        console.log('\n✅ AVAILABLE POOLS:');
+        poolsWithTokens.forEach((creator, index) => {
+          console.log(`   ${index + 1}. ${creator.name} (${creator.symbol}) - ${creator.price}`);
+        });
+      }
+      
+      if (poolsWithoutTokens.length > 0) {
+        console.log('\n❌ CREATORS WITHOUT POOLS:');
+        poolsWithoutTokens.forEach((creator, index) => {
+          console.log(`   ${index + 1}. ${creator.name} (${creator.symbol}) - No pool available`);
+        });
+      }
+      
+      console.log('\n================\n');
+      
+      // If we found creators, use them
+      if (allCreators.length > 0) {
+        console.log(`✅ Found ${allCreators.length} creator tokens available for trading`);
+        setTrendingCreators(allCreators.slice(0, limit));
+      } else {
+        console.log('ℹ️ No creator tokens found. Showing empty state.');
+        
+        // Show empty state instead of mock data
+        setTrendingCreators([]);
+      }
+      
     } catch (err) {
+      console.error('❌ Failed to fetch trending creators:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch trending creators');
+      setTrendingCreators([]);
     } finally {
       setIsLoading(false);
     }
-  }, [limit]);
+  }, [limit, tokenService, isConnected, address]);
 
   const refetch = useCallback(() => {
     fetchTrendingCreators();

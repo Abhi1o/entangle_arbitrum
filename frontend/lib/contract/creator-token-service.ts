@@ -9,6 +9,8 @@ import {
   type WalletClient
 } from 'viem';
 import { avalancheFuji } from 'viem/chains';
+import { ethers } from 'ethers';
+import { ParaEthersSigner } from '@getpara/ethers-v6-integration';
 
 // Creator Token Contract ABI (minimal - only what frontend needs)
 const CREATOR_TOKEN_ABI = [
@@ -137,6 +139,8 @@ export class CreatorTokenService {
   private static instance: CreatorTokenService | null = null;
   private publicClient: PublicClient | null = null;
   private walletClient: WalletClient | null = null;
+  private ethersSigner: ParaEthersSigner | null = null;
+  private ethersProvider: ethers.JsonRpcProvider | null = null;
   private contract: any = null;
   private _isInitialized: boolean = false;
   
@@ -173,16 +177,23 @@ export class CreatorTokenService {
         transport: http(process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc')
       });
 
-      // Create wallet client from Para client
-      if (paraClient && paraClient.getWalletClient) {
-        this.walletClient = await paraClient.getWalletClient();
+      // Create ethers provider and signer for Para integration
+      this.ethersProvider = new ethers.JsonRpcProvider(
+        process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc'
+      );
+
+      // Get wallet from account data
+      const wallet = accountData?.embedded?.wallets?.[0];
+      if (wallet && wallet.id && paraClient) {
+        this.ethersSigner = new ParaEthersSigner(paraClient, this.ethersProvider, wallet.id);
+        console.log('✅ ParaEthersSigner created for CreatorTokenService');
       }
 
-      // Initialize contract
+      // Initialize contract with public client for read operations
       this.contract = getContract({
         address: this.CREATOR_TOKEN_ADDRESS,
         abi: CREATOR_TOKEN_ABI,
-        client: this.walletClient || this.publicClient
+        client: this.publicClient
       });
 
       this._isInitialized = true;
@@ -231,41 +242,135 @@ export class CreatorTokenService {
   }
 
   /**
+   * Check if service has write capabilities (signer available)
+   */
+  get hasWriteCapabilities(): boolean {
+    return !!(this.ethersSigner && this.ethersProvider);
+  }
+
+  /**
+   * Reinitialize with write capabilities (for minting tokens)
+   */
+  async reinitializeWithWallet(paraClient: any, accountData: any): Promise<boolean> {
+    try {
+      console.log('🔧 Reinitializing CreatorTokenService with wallet for write operations...');
+      console.log('📊 Account data:', accountData);
+      console.log('📊 Para client:', !!paraClient);
+      
+      // Create ethers provider if not exists
+      if (!this.ethersProvider) {
+        this.ethersProvider = new ethers.JsonRpcProvider(
+          process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc'
+        );
+        console.log('✅ Ethers provider created');
+      }
+
+      // Get wallet from account data and create signer
+      const wallet = accountData?.embedded?.wallets?.[0];
+      console.log('📊 Wallet data:', wallet);
+      
+      if (wallet && wallet.id && paraClient) {
+        try {
+          this.ethersSigner = new ParaEthersSigner(paraClient, this.ethersProvider, wallet.id);
+          console.log('✅ ParaEthersSigner recreated for write operations');
+          
+          // Test the signer by getting the address
+          const signerAddress = await this.ethersSigner.getAddress();
+          console.log('✅ Signer address:', signerAddress);
+        } catch (signerError) {
+          console.error('❌ Failed to create ParaEthersSigner:', signerError);
+          return false;
+        }
+      } else {
+        console.warn('⚠️ No valid wallet found for write operations');
+        console.warn('Wallet:', wallet);
+        console.warn('ParaClient:', !!paraClient);
+        return false;
+      }
+
+      // Ensure we still have a public client for read operations
+      if (!this.publicClient) {
+        this.publicClient = createPublicClient({
+          chain: avalancheFuji,
+          transport: http(process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc')
+        });
+        console.log('✅ Public client created');
+      }
+
+      console.log('✅ CreatorTokenService reinitialized with wallet capabilities');
+      return true;
+    } catch (error) {
+      console.error('❌ Failed to reinitialize CreatorTokenService with wallet:', error);
+      return false;
+    }
+  }
+
+  /**
    * Mint creator tokens (first time or add more)
    */
   async mintCreatorTokens(tokenName: string, amount: string): Promise<any> {
-    if (!this.contract || !this.walletClient) {
-      throw new Error('CreatorTokenService not properly initialized');
+    if (!this.ethersSigner || !this.ethersProvider) {
+      throw new Error('CreatorTokenService wallet client not available. Please ensure you are connected with a wallet.');
     }
 
-    const amountWei = parseUnits(amount, 18);
+    const amountWei = ethers.parseUnits(amount, 18);
     
     console.log(`🪙 Minting ${amount} ${tokenName} tokens...`);
     
-    const tx = await (this.contract as any).write.mintCreatorTokens([tokenName, amountWei]);
-    const receipt = await this.publicClient!.waitForTransactionReceipt({ hash: tx });
-    
-    console.log('✅ Creator tokens minted successfully:', receipt.transactionHash);
-    return receipt;
+    try {
+      // Create ethers contract instance for write operations
+      const contract = new ethers.Contract(
+        this.CREATOR_TOKEN_ADDRESS,
+        [
+          {
+            "inputs": [
+              {"internalType": "string", "name": "tokenName", "type": "string"},
+              {"internalType": "uint256", "name": "amount", "type": "uint256"}
+            ],
+            "name": "mintCreatorTokens",
+            "outputs": [],
+            "stateMutability": "nonpayable",
+            "type": "function"
+          }
+        ],
+        this.ethersSigner
+      );
+
+      const tx = await contract.mintCreatorTokens(tokenName, amountWei);
+      const receipt = await tx.wait();
+      
+      console.log('✅ Creator tokens minted successfully:', receipt.transactionHash);
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to mint creator tokens:', error);
+      throw error;
+    }
   }
 
   /**
    * Get creator's complete token info
    */
   async getCreatorTokenInfo(creatorAddress: Address): Promise<CreatorTokenInfo> {
-    if (!this.contract || !this.publicClient) {
+    if (!this.publicClient) {
       throw new Error('CreatorTokenService not properly initialized');
     }
 
     try {
-      const tokenName = await this.contract.read.creatorTokenName([creatorAddress]);
+      // Use public client for read operations
+      const readContract = getContract({
+        address: this.CREATOR_TOKEN_ADDRESS,
+        abi: CREATOR_TOKEN_ABI,
+        client: this.publicClient
+      });
+
+      const tokenName = await readContract.read.creatorTokenName([creatorAddress]);
       
       if (!tokenName || tokenName === "") {
         return { hasToken: false };
       }
 
-      const tokenAddress = await this.contract.read.creatorTokenAddress([creatorAddress]);
-      const tokensInContract = await this.contract.read.creatorTokenBalances([tokenName]);
+      const tokenAddress = await readContract.read.creatorTokenAddress([creatorAddress]);
+      const tokensInContract = await readContract.read.creatorTokenBalances([tokenName]);
 
       // Get ERC20 info
       const tokenContract = getContract({
@@ -414,6 +519,291 @@ export class CreatorTokenService {
         tokenName: tokenName,
         tokenAddress: undefined
       };
+    }
+  }
+
+  // ==========================================================================
+  // SWAP FUNCTIONS - CreatorPoolManager Integration
+  // ==========================================================================
+
+  /**
+   * Buy tokens with native currency (AVAX)
+   */
+  async buyTokens(tokenAddress: Address, nativeAmount: string): Promise<any> {
+    if (!this.ethersSigner || !this.ethersProvider) {
+      throw new Error('Wallet client not available. Please connect your wallet.');
+    }
+
+    try {
+      console.log(`💰 Buying tokens with ${nativeAmount} AVAX...`);
+      
+      const poolManagerContract = new ethers.Contract(
+        this.POOL_MANAGER_ADDRESS,
+        [
+          {
+            "inputs": [{"internalType": "address", "name": "token", "type": "address"}],
+            "name": "swapExactNativeForToken",
+            "outputs": [],
+            "stateMutability": "payable",
+            "type": "function"
+          }
+        ],
+        this.ethersSigner
+      );
+
+      const value = ethers.parseEther(nativeAmount);
+      const tx = await poolManagerContract.swapExactNativeForToken(tokenAddress, { value });
+      const receipt = await tx.wait();
+      
+      console.log('✅ Buy transaction successful:', receipt.transactionHash);
+      
+      // Get updated balance
+      const userAddress = await this.ethersSigner.getAddress();
+      const balance = await this.getUserTokenBalance(tokenAddress, userAddress as Address);
+      
+      return {
+        receipt,
+        tokensReceived: balance
+      };
+    } catch (error) {
+      console.error('❌ Failed to buy tokens:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sell tokens for native currency (AVAX)
+   */
+  async sellTokens(tokenAddress: Address, tokenAmount: string): Promise<any> {
+    if (!this.ethersSigner || !this.ethersProvider) {
+      throw new Error('Wallet client not available. Please connect your wallet.');
+    }
+
+    try {
+      console.log(`💸 Selling ${tokenAmount} tokens...`);
+      
+      const amount = ethers.parseUnits(tokenAmount, 18);
+      const userAddress = await this.ethersSigner.getAddress();
+      
+      // Check allowance first
+      const tokenContract = new ethers.Contract(
+        tokenAddress,
+        [
+          {
+            "inputs": [{"internalType": "address", "name": "owner", "type": "address"}, {"internalType": "address", "name": "spender", "type": "address"}],
+            "name": "allowance",
+            "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}],
+            "stateMutability": "view",
+            "type": "function"
+          },
+          {
+            "inputs": [{"internalType": "address", "name": "spender", "type": "address"}, {"internalType": "uint256", "name": "amount", "type": "uint256"}],
+            "name": "approve",
+            "outputs": [{"internalType": "bool", "name": "", "type": "bool"}],
+            "stateMutability": "nonpayable",
+            "type": "function"
+          }
+        ],
+        this.ethersSigner
+      );
+
+      const allowance = await tokenContract.allowance(userAddress, this.POOL_MANAGER_ADDRESS);
+      
+      // Approve if needed
+      if (BigInt(allowance) < amount) {
+        console.log('📝 Approving tokens...');
+        const approveTx = await tokenContract.approve(
+          this.POOL_MANAGER_ADDRESS,
+          ethers.MaxUint256
+        );
+        await approveTx.wait();
+        console.log('✅ Approval successful');
+      }
+
+      // Execute swap
+      const poolManagerContract = new ethers.Contract(
+        this.POOL_MANAGER_ADDRESS,
+        [
+          {
+            "inputs": [
+              {"internalType": "address", "name": "token", "type": "address"},
+              {"internalType": "uint256", "name": "amountIn", "type": "uint256"}
+            ],
+            "name": "swapExactTokenForNative",
+            "outputs": [],
+            "stateMutability": "nonpayable",
+            "type": "function"
+          }
+        ],
+        this.ethersSigner
+      );
+
+      const tx = await poolManagerContract.swapExactTokenForNative(tokenAddress, amount);
+      const receipt = await tx.wait();
+      
+      console.log('✅ Sell transaction successful:', receipt.transactionHash);
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to sell tokens:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get user's token balance
+   */
+  async getUserTokenBalance(tokenAddress: Address, userAddress: Address): Promise<string> {
+    if (!this.publicClient) {
+      throw new Error('Public client not available');
+    }
+
+    try {
+      const tokenContract = getContract({
+        address: tokenAddress,
+        abi: ERC20_ABI,
+        client: this.publicClient
+      });
+
+      const balance = await tokenContract.read.balanceOf([userAddress]);
+      return formatUnits(balance, 18);
+    } catch (error) {
+      console.error('❌ Failed to get token balance:', error);
+      return '0';
+    }
+  }
+
+  /**
+   * Calculate tokens out for native in (quote for buying)
+   */
+  async quoteNativeToToken(tokenAddress: Address, nativeIn: string): Promise<string> {
+    if (!this.publicClient) {
+      throw new Error('Public client not available');
+    }
+
+    try {
+      const poolManagerContract = getContract({
+        address: this.POOL_MANAGER_ADDRESS,
+        abi: [
+          {
+            "inputs": [{"internalType": "address", "name": "token", "type": "address"}],
+            "name": "pools",
+            "outputs": [
+              {"internalType": "bool", "name": "exists", "type": "bool"},
+              {"internalType": "address", "name": "token", "type": "address"},
+              {"internalType": "uint256", "name": "reserveToken", "type": "uint256"},
+              {"internalType": "uint256", "name": "reserveNative", "type": "uint256"}
+            ],
+            "stateMutability": "view",
+            "type": "function"
+          }
+        ],
+        client: this.publicClient
+      });
+
+      const pool = await poolManagerContract.read.pools([tokenAddress]);
+      const nativeInWei = parseUnits(nativeIn, 18);
+      
+      // Formula: out = (reserveToken * dx) / (reserveNative + dx)
+      const tokensOut = (pool[2] * nativeInWei) / (pool[3] + nativeInWei);
+      return formatUnits(tokensOut, 18);
+    } catch (error) {
+      console.error('❌ Failed to quote native to token:', error);
+      return '0';
+    }
+  }
+
+  /**
+   * Calculate native out for tokens in (quote for selling)
+   */
+  async quoteTokenToNative(tokenAddress: Address, tokenIn: string): Promise<string> {
+    if (!this.publicClient) {
+      throw new Error('Public client not available');
+    }
+
+    try {
+      const poolManagerContract = getContract({
+        address: this.POOL_MANAGER_ADDRESS,
+        abi: [
+          {
+            "inputs": [{"internalType": "address", "name": "token", "type": "address"}],
+            "name": "pools",
+            "outputs": [
+              {"internalType": "bool", "name": "exists", "type": "bool"},
+              {"internalType": "address", "name": "token", "type": "address"},
+              {"internalType": "uint256", "name": "reserveToken", "type": "uint256"},
+              {"internalType": "uint256", "name": "reserveNative", "type": "uint256"}
+            ],
+            "stateMutability": "view",
+            "type": "function"
+          }
+        ],
+        client: this.publicClient
+      });
+
+      const pool = await poolManagerContract.read.pools([tokenAddress]);
+      const tokenInWei = parseUnits(tokenIn, 18);
+      
+      // Formula: out = (reserveNative * dx) / (reserveToken + dx)
+      const nativeOut = (pool[3] * tokenInWei) / (pool[2] + tokenInWei);
+      return formatUnits(nativeOut, 18);
+    } catch (error) {
+      console.error('❌ Failed to quote token to native:', error);
+      return '0';
+    }
+  }
+
+  /**
+   * Create a demo pool for testing (requires write access)
+   */
+  async createDemoPool(tokenAddress: Address, initialTokenAmount: string, initialNativeAmount: string): Promise<any> {
+    if (!this.ethersSigner || !this.ethersProvider) {
+      throw new Error('Wallet client not available. Please connect your wallet.');
+    }
+
+    try {
+      console.log(`🏗️ Creating demo pool for token ${tokenAddress}...`);
+      console.log(`📊 Pool parameters:`, {
+        tokenAddress,
+        tokenAmount: initialTokenAmount,
+        nativeAmount: initialNativeAmount
+      });
+      
+      const poolManagerContract = new ethers.Contract(
+        this.POOL_MANAGER_ADDRESS,
+        [
+          {
+            "inputs": [
+              {"internalType": "address", "name": "token", "type": "address"},
+              {"internalType": "uint256", "name": "tokenAmount", "type": "uint256"},
+              {"internalType": "uint256", "name": "nativeAmount", "type": "uint256"}
+            ],
+            "name": "createPool",
+            "outputs": [],
+            "stateMutability": "payable",
+            "type": "function"
+          }
+        ],
+        this.ethersSigner
+      );
+
+      // Parse amounts correctly
+      const tokenAmount = ethers.parseUnits(initialTokenAmount, 18);
+      const nativeAmount = ethers.parseEther(initialNativeAmount);
+      
+      console.log(`📊 Parsed amounts:`, {
+        tokenAmount: tokenAmount.toString(),
+        nativeAmount: nativeAmount.toString()
+      });
+      
+      // Call createPool with correct parameters
+      const tx = await poolManagerContract.createPool(tokenAddress, tokenAmount, nativeAmount, { value: nativeAmount });
+      const receipt = await tx.wait();
+      
+      console.log('✅ Demo pool created successfully:', receipt.transactionHash);
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to create demo pool:', error);
+      throw error;
     }
   }
 }

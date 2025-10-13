@@ -2,13 +2,12 @@
 import React from "react";
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ParaProvider, useAccount, useModal, useClient } from "@getpara/react-sdk";
+import { ParaProvider, useAccount, useModal, useClient, Environment, AuthLayout } from "@getpara/react-sdk";
 import { ParaEthersSigner } from "@getpara/ethers-v6-integration";
 import { ethers } from "ethers";
 // import { para } from "@/lib/para"; // We'll use the para from useClient hook instead
 import "@getpara/react-sdk/styles.css";
 import { ClientOnly } from "./hydration-safe";
-import { Environment } from "@getpara/react-sdk";
 import { OptimizedLoading } from "../optimized-loading";
 
 const queryClient = new QueryClient({
@@ -291,7 +290,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               oAuthMethods: ["TWITTER"],
               disableEmailLogin: true,
               disablePhoneLogin: true,
-              authLayout: ["AUTH:FULL"],
+              authLayout: [AuthLayout.AUTH_FULL],
               recoverySecretStepEnabled: true,
               hideWallets: true,
               onRampTestMode: true,

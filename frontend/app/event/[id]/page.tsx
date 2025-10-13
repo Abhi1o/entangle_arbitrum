@@ -1329,16 +1329,16 @@ const HostEventDetails = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-3 w-full lg:w-1/4 max-w-xs">
-                <Button
+                {/* <Button
                   className="w-full bg-yellow-500 rounded-md-med px-4 text-sm"
                   onClick={handleMintEvent}
                 >
                   Mint Event
-                </Button>
-                {console.log('🔍 Button render check:', { isWinnerWithNFT, auctionData: auctionData?.id, isEnded: auctionData?.isEnded, highestBidder: auctionData?.highestBidder, nftTokenId: auctionData?.nftTokenId })}
+                </Button> */}
+                {/* {console.log('🔍 Button render check:', { isWinnerWithNFT, auctionData: auctionData?.id, isEnded: auctionData?.isEnded, highestBidder: auctionData?.highestBidder, nftTokenId: auctionData?.nftTokenId })} */}
                 {isWinnerWithNFT ? (
                   <Button
-                    className="rounded-md-med px-4 text-sm w-full bg-green-600 hover:bg-green-700"
+                    className="rounded-md-med px-4 text-sm w-full bg-yellow-600 hover:bg-yellow-700"
                     onClick={handleListForSale}
                   >
                     List for Sale

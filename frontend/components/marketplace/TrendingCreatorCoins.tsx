@@ -62,8 +62,40 @@ const TrendingCreatorCoins: React.FC<TrendingCreatorCoinsProps> = ({ className =
         </div>
       )}
 
+      {/* Empty State */}
+      {!isLoading && !error && trendingCreators.length === 0 && (
+        <div className="flex flex-col items-center justify-center p-12 bg-black/20 rounded-3xl border border-white/5">
+          <div className="w-16 h-16 bg-yellow-400/20 rounded-full flex items-center justify-center mb-4">
+            <svg className="w-8 h-8 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <h3 className="text-xl font-semibold text-white mb-2">No Creator Tokens Available</h3>
+          <p className="text-gray-400 text-center mb-6 max-w-md">
+            No creator tokens are currently available for trading. Create a demo pool to test the trading functionality.
+          </p>
+          <div className="flex gap-3">
+            <button 
+              onClick={refetch}
+              className="px-4 py-2 bg-white/10 text-white rounded-lg hover:bg-white/20 transition-colors"
+            >
+              Refresh
+            </button>
+            <button 
+              onClick={() => {
+                // This could open a modal to create a creator token
+                console.log('Create creator token clicked');
+              }}
+              className="px-4 py-2 bg-gradient-to-r from-[#FEDE9D] to-[#E5C784] text-black rounded-lg hover:from-[#FFE5A8] hover:to-[#EDD094] transition-all"
+            >
+              Create Your Token
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Creator Coins Cards - Dark theme matching marketplace cards */}
-      {!isLoading && !error && (
+      {!isLoading && !error && trendingCreators.length > 0 && (
         <div className="flex overflow-x-auto gap-10 p-5 ">
           {trendingCreators.map((coin: any) => {
             const isPositive = coin.change >= 0;

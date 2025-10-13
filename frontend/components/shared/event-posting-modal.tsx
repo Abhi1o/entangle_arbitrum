@@ -103,6 +103,10 @@ export default function EventPostingModal({
 	const [progressPercentage, setProgressPercentage] = useState<number>(0);
 	const [progressDetails, setProgressDetails] = useState<string>("");
 	const [redirectCountdown, setRedirectCountdown] = useState<number>(0);
+	
+	// Token creation state
+	const [isCreatingToken, setIsCreatingToken] = useState<boolean>(false);
+	const [tokenCreationStatus, setTokenCreationStatus] = useState<string>("");
 
 	// Initialize contract service when user is authenticated
 	useEffect(() => {
@@ -188,6 +192,23 @@ export default function EventPostingModal({
 							}
 						} catch (error) {
 							console.error('❌ Failed to initialize Creator Token Service:', error);
+							setIsCreatorTokenInitialized(false);
+						}
+					} else if (initialized && !paraClient) {
+						// Initialize in read-only mode if no Para client
+						try {
+							console.log('🔧 Initializing Creator Token Service in read-only mode...');
+							const creatorTokenService = CreatorTokenService.getInstance();
+							const creatorTokenInitialized = await creatorTokenService.initializeReadOnly();
+							
+							setCreatorTokenService(creatorTokenService);
+							setIsCreatorTokenInitialized(creatorTokenInitialized);
+							
+							if (creatorTokenInitialized) {
+								console.log('✅ Creator Token Service initialized in read-only mode');
+							}
+						} catch (error) {
+							console.error('❌ Failed to initialize Creator Token Service in read-only mode:', error);
 							setIsCreatorTokenInitialized(false);
 						}
 					}
@@ -487,31 +508,7 @@ export default function EventPostingModal({
 						return;
 					}
 
-					// Check and create creator token if needed
-					if (creatorTokenService && isCreatorTokenInitialized && account.embedded.wallets?.[0]?.address) {
-						try {
-							const creatorAddress = account.embedded.wallets[0].address as `0x${string}`;
-							const tokenName = getFirstName().toLowerCase(); // Use first name as token name
-							
-							console.log(`🔍 Checking creator token for ${creatorAddress} with name ${tokenName}...`);
-							toast.info('Checking creator token...');
-							
-							const tokenInfo = await creatorTokenService.ensureCreatorToken(creatorAddress, tokenName);
-							
-							if (tokenInfo.hasToken) {
-								console.log('✅ Creator token ready:', tokenInfo.tokenName);
-								toast.success(`Creator token ${tokenInfo.tokenName} is ready!`);
-							} else {
-								console.log('⚠️ Creator token creation attempted but may have failed');
-								toast.warning('Creator token setup in progress. You can continue with auction creation.');
-								// Don't return here - allow the user to continue even if token creation failed
-							}
-						} catch (error) {
-							console.error('❌ Creator token check/creation failed:', error);
-							toast.warning('Creator token setup failed, but you can continue with auction creation.');
-							// Don't return here - allow the user to continue even if token creation failed
-						}
-					}
+					// Skip token creation in first step - will be handled in second step
 
 					setCurrentStep("preview");
 					setStepNumber(2);
@@ -525,7 +522,19 @@ export default function EventPostingModal({
 				updateProgress("Starting", 0, "Initializing auction creation...");
 				
 				try {
-					// Create auction on blockchain
+					// Step 1: Create creator token first
+					updateProgress("Token Creation", 20, "Creating creator token...");
+					
+					const tokenCreated = await createCreatorToken();
+					
+					if (tokenCreated) {
+						updateProgress("Token Created", 40, "Creator token ready, proceeding with auction...");
+					} else {
+						updateProgress("Token Skipped", 40, "Continuing with auction creation...");
+					}
+					
+					// Step 2: Create auction on blockchain
+					updateProgress("Auction Creation", 60, "Creating auction on blockchain...");
 					const tx = await createAuctionOnChain();
 					
 					// Show success (tx is already the receipt from contract service)
@@ -613,6 +622,71 @@ export default function EventPostingModal({
 		console.log(`🔄 Progress: ${stage} (${percentage}%) - ${details}`);
 	};
 
+	// Token creation function
+	const createCreatorToken = async (): Promise<boolean> => {
+		if (!creatorTokenService || !account.embedded.wallets?.[0]?.address) {
+			console.warn('⚠️ Creator token service or wallet not available');
+			return false;
+		}
+
+		try {
+			setIsCreatingToken(true);
+			setTokenCreationStatus('Checking for existing token...');
+			
+			const creatorAddress = account.embedded.wallets[0].address as `0x${string}`;
+			const tokenName = getFirstName().toLowerCase();
+			
+			console.log(`🔍 Checking creator token for ${creatorAddress} with name ${tokenName}...`);
+			
+			// First check if token exists
+			const tokenInfo = await creatorTokenService.getCreatorTokenInfo(creatorAddress);
+			
+			if (tokenInfo.hasToken) {
+				console.log('✅ Creator already has token:', tokenInfo.tokenName);
+				setTokenCreationStatus('Token already exists!');
+				toast.success(`Creator token ${tokenInfo.tokenName} is ready!`);
+				return true;
+			}
+
+			// Token doesn't exist, create one
+			console.log('🪙 Creator token not found, creating new token...');
+			setTokenCreationStatus('Creating creator token...');
+			
+			// Reinitialize with wallet capabilities for minting
+			if (paraClient) {
+				const reinitialized = await creatorTokenService.reinitializeWithWallet(paraClient, account);
+				if (!reinitialized) {
+					console.warn('⚠️ Failed to reinitialize creator token service with wallet');
+					setTokenCreationStatus('Failed to initialize wallet');
+					return false;
+				}
+			}
+			
+			// Create the token
+			setTokenCreationStatus('Minting tokens...');
+			const newTokenInfo = await creatorTokenService.ensureCreatorToken(creatorAddress, tokenName);
+			
+			if (newTokenInfo.hasToken) {
+				console.log('✅ Creator token created successfully:', newTokenInfo.tokenName);
+				setTokenCreationStatus('Token created successfully!');
+				toast.success(`Creator token ${newTokenInfo.tokenName} created successfully!`);
+				return true;
+			} else {
+				console.log('⚠️ Creator token creation failed');
+				setTokenCreationStatus('Token creation failed');
+				toast.warning('Creator token creation failed, but you can continue with auction creation.');
+				return false;
+			}
+		} catch (error) {
+			console.error('❌ Creator token creation failed:', error);
+			setTokenCreationStatus('Token creation failed');
+			toast.warning('Creator token creation failed, but you can continue with auction creation.');
+			return false;
+		} finally {
+			setIsCreatingToken(false);
+		}
+	};
+
 	// Redirect countdown function
 	const startRedirectCountdown = () => {
 		setRedirectCountdown(3);
@@ -638,8 +712,8 @@ export default function EventPostingModal({
 			throw new Error('No wallet address found');
 		}
 
-		// Stage 1: Validation (10%)
-		updateProgress("Validation", 10, "Checking auction limits and wallet status...");
+		// Stage 1: Validation (50%)
+		updateProgress("Validation", 50, "Checking auction limits and wallet status...");
 
 		// Validate Twitter ID auction limit before proceeding
 		try {
@@ -661,8 +735,8 @@ export default function EventPostingModal({
 			throw error;
 		}
 
-		// Stage 2: Data Preparation (25%)
-		updateProgress("Data Preparation", 25, "Calculating auction parameters and preparing metadata...");
+		// Stage 2: Data Preparation (60%)
+		updateProgress("Data Preparation", 60, "Calculating auction parameters and preparing metadata...");
 
 		// Calculate auction duration in blocks (assuming 2 second block time)
 		const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
@@ -748,8 +822,8 @@ export default function EventPostingModal({
 		}
 
 		try {
-			// Stage 3: Transaction Preparation (40%)
-			updateProgress("Transaction Preparation", 40, "Preparing blockchain transaction parameters...");
+			// Stage 3: Transaction Preparation (70%)
+			updateProgress("Transaction Preparation", 70, "Preparing blockchain transaction parameters...");
 			toast.info('Creating auction on blockchain...');
 
 			// Convert dates to Unix timestamps for contract (ensure event is in the future)
@@ -762,8 +836,8 @@ export default function EventPostingModal({
 			const eventStartTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.startTime}`).getTime() / 1000);
 			const eventEndTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.endTime}`).getTime() / 1000);
 
-			// Stage 4: Transaction Signing (60%)
-			updateProgress("Transaction Signing", 60, "Signing transaction with your wallet...");
+			// Stage 4: Transaction Signing (80%)
+			updateProgress("Transaction Signing", 80, "Signing transaction with your wallet...");
 
 			const tx = await contractService.createAuction({
 				host: account.embedded.wallets[0].address as `0x${string}`,
@@ -781,11 +855,11 @@ export default function EventPostingModal({
 				profilePicture: twitterData?.profileImageUrl || "/assets/home-page/person.png"
 			});
 
-			// Stage 5: Transaction Broadcasting (80%)
-			updateProgress("Transaction Broadcasting", 80, "Broadcasting transaction to Avalanche network...");
+			// Stage 5: Transaction Broadcasting (85%)
+			updateProgress("Transaction Broadcasting", 85, "Broadcasting transaction to Avalanche network...");
 
-			// Stage 6: Backend Recording (90%)
-			updateProgress("Backend Recording", 90, "Recording auction in database...");
+			// Stage 6: Backend Recording (95%)
+			updateProgress("Backend Recording", 95, "Recording auction in database...");
 
 			// Use the proper auction creation flow with backend integration
 			try {
@@ -1287,13 +1361,22 @@ export default function EventPostingModal({
 							<FormButton
 								variant="outline"
 								onClick={handleStartOver}
+								disabled={isCreatingToken}
 								className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
 								No, start over
 							</FormButton>
 							<FormButton 
 								onClick={handleNextStep} 
+								disabled={isCreatingToken}
 								className="flex-1 h-12 md:h-14 text-sm md:text-base font-medium">
-								Yes, make it live!
+								{isCreatingToken ? (
+									<div className="flex items-center justify-center space-x-2">
+										<div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+										<span>{tokenCreationStatus || 'Creating token...'}</span>
+									</div>
+								) : (
+									'Yes, make it live!'
+								)}
 							</FormButton>
 						</div>
 					</div>
@@ -1388,9 +1471,9 @@ export default function EventPostingModal({
 								
 								{/* Enhanced Progress Stages Indicator */}
 								<div className="flex justify-center space-x-2 mt-2">
-									{['Validation', 'Data Preparation', 'Transaction Preparation', 'Transaction Signing', 'Transaction Broadcasting', 'Backend Recording', 'Complete'].map((stage, index) => {
-										const stagePercentage = (index + 1) * 14.28; // 100/7 stages
-										const isActive = progressPercentage >= stagePercentage - 14.28;
+									{['Token Creation', 'Validation', 'Data Preparation', 'Transaction Preparation', 'Transaction Signing', 'Transaction Broadcasting', 'Backend Recording', 'Complete'].map((stage, index) => {
+										const stagePercentage = (index + 1) * 12.5; // 100/8 stages
+										const isActive = progressPercentage >= stagePercentage - 12.5;
 										const isCurrent = progressStage === stage;
 										
 										return (

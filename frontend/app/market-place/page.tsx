@@ -12,6 +12,8 @@ import Container from "@/components/layout/container";
 import TextHeading from "@/components/shared/TextHeading";
 import TrendingCard from "@/components/cards/trending-card";
 import TrendingCreatorCoins from "@/components/marketplace/TrendingCreatorCoins";
+import DemoPoolCreator from "@/components/marketplace/DemoPoolCreator";
+import TradingDashboard from "@/components/marketplace/TradingDashboard";
 import AuctionStateManager from "@/components/ui/auction-state-manager";
 import ExpiredAuctionsManager from "@/components/auction/ExpiredAuctionsManager";
 import NoActiveAuctions from "@/components/auction/NoActiveAuctions";
@@ -70,6 +72,8 @@ import NoActiveAuctions from "@/components/auction/NoActiveAuctions";
 
 const MarketPlace = () => {
   const [hoveredCard, setHoveredCard] = useState<number | null>(null);
+  const [isDemoPoolCreatorOpen, setIsDemoPoolCreatorOpen] = useState(false);
+  const [showAllAuctions, setShowAllAuctions] = useState(false);
   const { isLoggedIn } = useAuth();
   const account = useAccount();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -404,7 +408,7 @@ const MarketPlace = () => {
   const endedAuctions = auctions.filter(auction => auction.isEnded);
   
   // Get trending auctions (first 8 active auctions)
-  const trendingAuctions = activeAuctions.slice(0, 8);
+  const trendingAuctions = showAllAuctions ? activeAuctions : activeAuctions.slice(0, 8);
   
   // Get remaining active auctions (after the first 8)
   const remainingActiveAuctions = activeAuctions.slice(8);
@@ -427,14 +431,42 @@ const MarketPlace = () => {
     <div className="w-full min-h-screen font-sans">
       <main>
         <Container>
+          {/* Trading Dashboard Section */}
+          <div className="w-full my-8 mb-14">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-white">Trading Dashboard</h2>
+              <button
+                onClick={() => setIsDemoPoolCreatorOpen(true)}
+                className="px-4 py-2 bg-gradient-to-r from-[#FEDE9D] to-[#E5C784] text-black font-semibold rounded-xl hover:from-[#FFE5A8] hover:to-[#EDD094] transition-all duration-300 text-sm"
+              >
+                Create Demo Pool
+              </button>
+            </div>
+            <TradingDashboard />
+          </div>
+
+
           {/* Trending Creator Coins Section */}
           <div className="w-full my-8 mb-14">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-white">Trending Creator Coins</h2>
+            </div>
             <TrendingCreatorCoins />
           </div>
 
           {/* Active Auctions Section */}
           <div className="w-full my-8 mb-14">
-            <TextHeading title="Active Auctions" className="text-h1" />
+            <div className="flex items-center justify-between mb-6">
+              <TextHeading title="Active Auctions" className="text-h1" />
+              {activeAuctions.length > 8 && (
+                <button
+                  onClick={() => setShowAllAuctions(!showAllAuctions)}
+                  className="px-4 py-2 bg-gradient-to-r from-[#FEDE9D] to-[#E5C784] text-black font-semibold rounded-xl hover:from-[#FFE5A8] hover:to-[#EDD094] transition-all duration-300 text-sm"
+                >
+                  {showAllAuctions ? 'Show Less' : `View All (${activeAuctions.length})`}
+                </button>
+              )}
+            </div>
 
             <div className="mt-6">
               {trendingAuctions.length > 0 ? (
@@ -516,6 +548,16 @@ const MarketPlace = () => {
           )}
         </Container>
       </main>
+      
+      {/* Demo Pool Creator Modal */}
+      <DemoPoolCreator
+        isOpen={isDemoPoolCreatorOpen}
+        onClose={() => setIsDemoPoolCreatorOpen(false)}
+        onPoolCreated={() => {
+          console.log('Demo pool created successfully!');
+          // You could refresh the trending creators here if needed
+        }}
+      />
     </div>
         );
       }}
