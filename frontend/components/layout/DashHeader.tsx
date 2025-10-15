@@ -16,7 +16,7 @@ import { ClientOnly } from "@/components/auth/ClientOnly";
 
 const DashHeader = () => {
   const { openModal } = useModal();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isHydrated } = useAuth();
   const isMobile = useIsMobile();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -62,7 +62,12 @@ const DashHeader = () => {
             
             {/* Authentication Components - Client only to prevent hydration issues */}
             <ClientOnly>
-              {isLoggedIn ? (
+              {!isHydrated ? (
+                // Show loading state while authentication is initializing
+                <div className="flex items-center space-x-2">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-white"></div>
+                </div>
+              ) : isLoggedIn ? (
                 <>
                   <Link
                     href="/dashboard"
@@ -71,10 +76,10 @@ const DashHeader = () => {
                     Dashboard
                   </Link>
                   <UserAccountMenu />
-                  
-              
-                  
-                
+
+
+
+
                 </>
               ) : (
                 <Button
@@ -168,7 +173,12 @@ const DashHeader = () => {
                     {/* Mobile Authentication Section */}
                     <div className="pt-4 border-t border-border-light">
                       <ClientOnly>
-                        {isLoggedIn ? (
+                        {!isHydrated ? (
+                          // Show loading state while authentication is initializing
+                          <div className="flex items-center justify-center py-4">
+                            <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-300 border-t-white"></div>
+                          </div>
+                        ) : isLoggedIn ? (
                           <div className="space-y-4">
                             <Link
                               href="/dashboard"

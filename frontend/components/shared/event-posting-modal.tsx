@@ -54,9 +54,42 @@ export default function EventPostingModal({
 	const account = useAccount();
 	const paraClient = useClient();
 	const { signTransactionAsync, isPending, error: signError } = useSignTransaction();
-	const { twitterData } = useCachedUserMetadata();
+	const { twitterData: twitterDataFromHook, isLoading: twitterLoading } = useCachedUserMetadata();
 	const { recordAuctionCreation } = useAuctionApi();
 	const { createAuctionWithBackend } = useApiIntegration();
+
+	// Fallback: Read directly from localStorage if hook returns null
+	const getTwitterDataFallback = () => {
+		if (typeof window === 'undefined') return null;
+		try {
+			const cached = localStorage.getItem('para_user_metadata');
+			if (cached) {
+				const parsed = JSON.parse(cached);
+				return parsed?.twitterData || null;
+			}
+		} catch (error) {
+			console.error('Error reading Twitter data fallback:', error);
+		}
+		return null;
+	};
+
+	// Use hook data if available, otherwise use fallback
+	const twitterData = twitterDataFromHook || getTwitterDataFallback();
+
+	// Debug: Log Twitter data when component mounts and when it changes
+	useEffect(() => {
+		console.log('📊 Event Modal - Twitter data from hook:', twitterDataFromHook);
+		console.log('📊 Event Modal - Twitter data fallback:', getTwitterDataFallback());
+		console.log('📊 Event Modal - Twitter data (final):', twitterData);
+		if (twitterData) {
+			console.log('  ✅ Display Name:', twitterData.displayName);
+			console.log('  ✅ Username:', twitterData.username);
+			console.log('  ✅ Profile Image:', twitterData.profileImageUrl);
+		} else {
+			console.log('  ⚠️ No Twitter data available yet');
+			console.log('  ⚠️ Loading state:', twitterLoading);
+		}
+	}, [twitterDataFromHook, twitterData, twitterLoading]);
 	const [contractService, setContractService] = useState<MeetingAuctionService | null>(null);
 	const [creatorTokenService, setCreatorTokenService] = useState<CreatorTokenService | null>(null);
 	const [isContractInitialized, setIsContractInitialized] = useState(false);
@@ -71,21 +104,21 @@ export default function EventPostingModal({
 		}
 		return "user";
 	};
-	
+
 	const [currentStep, setCurrentStep] = useState<ModalStep>("create-event");
 	const [stepNumber, setStepNumber] = useState(1);
 	const [eventData, setEventData] = useState<EventData>({
 		inviteCode: "",
 		eventName: "",
-		sellerName: twitterData?.displayName || "",
+		sellerName: "", // Start empty, will be filled by useEffect
 		dateOfEvent: "2025-09-27",
 		startTime: "10:00",
 		endTime: "11:00",
 		closingDate: "2025-09-28",
 		closingTime: "11:00",
 		floorPrice: "0.1",
-		twitterId: twitterData?.username || "",
-		
+		twitterId: "", // Start empty, will be filled by useEffect
+
 		message: `1M $${getFirstName()} tokens will be created`,
 	});
 
@@ -336,22 +369,18 @@ export default function EventPostingModal({
 		};
 	}, [connectionTimeout]);
 
-	// Update seller name when Twitter data becomes available
+	// Update seller name and Twitter ID when Twitter data becomes available
 	useEffect(() => {
-		if (twitterData?.displayName && !eventData.sellerName) {
-			setEventData(prev => ({ ...prev, sellerName: twitterData.displayName || "" }));
-		}
-	}, [twitterData?.displayName, eventData.sellerName]);
-
-	// Update message when Twitter data becomes available
-	useEffect(() => {
-		if (twitterData?.displayName) {
-			setEventData(prev => ({ 
-				...prev, 
-				message: `1M $${getFirstName()} tokens will be created` 
+		if (twitterData?.displayName || twitterData?.username) {
+			console.log('🐦 Twitter data available:', twitterData);
+			setEventData(prev => ({
+				...prev,
+				sellerName: twitterData.displayName || prev.sellerName,
+				twitterId: twitterData.username || prev.twitterId,
+				message: `1M $${twitterData.displayName ? twitterData.displayName.split(' ')[0] : 'user'} tokens will be created`
 			}));
 		}
-	}, [twitterData?.displayName]);
+	}, [twitterData?.displayName, twitterData?.username]);
 
 	// Check auction limits when Twitter ID changes
 	useEffect(() => {
@@ -392,19 +421,20 @@ export default function EventPostingModal({
 		setCurrentStep("create-event");
 		setStepNumber(1);
 		setShowConnectionStatus(true);
-		setEventData({
+		// Don't reset Twitter data fields - keep them from state
+		setEventData(prev => ({
 			inviteCode: "",
 			eventName: "",
-			sellerName: twitterData?.displayName || "",
+			sellerName: twitterData?.displayName || prev.sellerName,
 			dateOfEvent: "",
 			startTime: "",
 			endTime: "",
 			closingDate: "",
 			closingTime: "",
 			floorPrice: "",
-			twitterId: twitterData?.username || "",
-			message: `1M $${getFirstName()} tokens will be created`,
-		});
+			twitterId: twitterData?.username || prev.twitterId,
+			message: `1M $${twitterData?.displayName ? twitterData.displayName.split(' ')[0] : 'user'} tokens will be created`,
+		}));
 		// Reset progress and countdown
 		updateProgress("", 0, "");
 		setRedirectCountdown(0);
@@ -584,19 +614,20 @@ export default function EventPostingModal({
 		setCurrentStep("create-event");
 		setStepNumber(1);
 		setShowConnectionStatus(true);
-		setEventData({
+		// Don't reset Twitter data fields - keep them from state
+		setEventData(prev => ({
 			inviteCode: "",
 			eventName: "",
-			sellerName: twitterData?.displayName || "",
+			sellerName: twitterData?.displayName || prev.sellerName,
 			dateOfEvent: "",
 			startTime: "",
 			endTime: "",
 			closingDate: "",
 			closingTime: "",
 			floorPrice: "",
-			twitterId: twitterData?.username || "",
-			message: `1M $${getFirstName()} tokens will be created`,
-		});
+			twitterId: twitterData?.username || prev.twitterId,
+			message: `1M $${twitterData?.displayName ? twitterData.displayName.split(' ')[0] : 'user'} tokens will be created`,
+		}));
 		setErrors({});
 		setCreationError(null);
 		// Reset progress and countdown

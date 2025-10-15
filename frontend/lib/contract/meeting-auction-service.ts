@@ -1251,7 +1251,17 @@ export class MeetingAuctionService {
     if (!this.contract) {
       throw new Error('Service not initialized');
     }
-    
+
+    // Validate host address
+    if (!hostAddress || hostAddress === 'undefined' || hostAddress === '0x0000000000000000000000000000000000000000') {
+      console.warn('⚠️ Invalid host address provided to getHostDashboard:', hostAddress);
+      return {
+        liveAuctionIds: [],
+        upcomingEventIds: [],
+        pastEventIds: []
+      };
+    }
+
     try {
       const result = await this.publicClient!.readContract({
         address: this.contract!.address,

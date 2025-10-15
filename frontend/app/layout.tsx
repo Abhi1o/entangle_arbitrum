@@ -8,6 +8,7 @@ import "@getpara/react-sdk/styles.css"
 // import '../lib/wdyr' // Disabled for performance optimization
 
 import { Providers } from "@/components/providers/para-provider";
+import { ProfessionalAuthProvider } from "@/contexts/ProfessionalAuthContext";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "sonner";
 import { OptimizedFontLoader } from "@/components/optimized-font-loader";
@@ -110,20 +111,22 @@ export default function RootLayout({
       <body className={dm_sans.variable}>
         <OptimizedFontLoader />
         <Providers>
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="dark"
-            enableSystem
-            disableTransitionOnChange
-          >
-            {children}
-            <Toaster 
-              position="bottom-right"
-              expand={false}
-              richColors={true}
-              closeButton={true}
-            />
-          </ThemeProvider>
+          <ProfessionalAuthProvider>
+            <ThemeProvider
+              attribute="class"
+              defaultTheme="dark"
+              enableSystem
+              disableTransitionOnChange
+            >
+              {children}
+              <Toaster 
+                position="bottom-right"
+                expand={false}
+                richColors={true}
+                closeButton={true}
+              />
+            </ThemeProvider>
+          </ProfessionalAuthProvider>
         </Providers>
       </body>
     </html>

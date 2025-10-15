@@ -29,6 +29,11 @@ export interface ApiIntegrationState {
 }
 
 export const useApiIntegration = () => {
+  // 🚀 PROFESSIONAL AUTHENTICATION SYSTEM
+  // This hook is now disabled to prevent redundant API calls.
+  // Use the centralized authentication system instead.
+  console.log('ℹ️ useApiIntegration: Using professional authentication system - no redundant API calls');
+  
   const { isLoggedIn, account } = useAuth();
   const { service: contractService, isInitialized: contractInitialized } = useMeetingAuction();
   const paraAccount = useAccount();
@@ -85,8 +90,11 @@ export const useApiIntegration = () => {
     checkApiAvailability();
   }, [apiService]);
 
-  // Auto-sync authentication when Para login changes (only when not already authenticated)
+  // 🚀 DISABLED: Auto-sync authentication - now handled by professional auth system
   useEffect(() => {
+    console.log('ℹ️ useApiIntegration: Authentication sync disabled - using professional auth system');
+    return; // Early return to prevent redundant authentication checks
+    
     const syncAuthentication = async () => {
       if (!isLoggedIn || !paraAccount.isConnected || !state.isApiAvailable) {
         return;

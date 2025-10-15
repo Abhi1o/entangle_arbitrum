@@ -1,22 +1,33 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Copy, Plus, Calendar, Clock, Users, Trophy, TrendingUp, ArrowRight, RefreshCw } from "lucide-react";
+import { Copy, Plus, Calendar, Clock, Users, Trophy, TrendingUp, ArrowRight, RefreshCw, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMeetingApi } from "@/lib/api-service";
 import { useAuth } from "@/hooks/use-auth";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
 import CancelAuctionModal from "@/components/ui/cancel-auction-modal";
+import NFTBurnModal from "@/components/modals/NFTBurnModal";
+import { nftBurnService, BurnableNFT } from "@/lib/nft-burn-service";
 import { toast } from "sonner";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export default function Dashboard() {
+	const router = useRouter();
+	
 	// Modal states
 	const [cancelModalOpen, setCancelModalOpen] = useState(false);
 	const [cancelAuctionId, setCancelAuctionId] = useState<bigint | null>(null);
 	const [cancelLoading, setCancelLoading] = useState(false);
 	const [auctionModalData, setAuctionModalData] = useState<any>(null);
+	
+	// NFT Burning states
+	const [nftBurnModalOpen, setNftBurnModalOpen] = useState(false);
+	const [selectedNFT, setSelectedNFT] = useState<BurnableNFT | null>(null);
+	const [burnableNFTs, setBurnableNFTs] = useState<BurnableNFT[]>([]);
+	const [loadingNFTs, setLoadingNFTs] = useState(false);
 	
 	// Active tab state
 	const [activeTab, setActiveTab] = useState("host");
@@ -70,7 +81,7 @@ export default function Dashboard() {
 	const [dataLoaded, setDataLoaded] = useState(false);
 	
 	const { getMyMeetings, getMyAuctionNFTs } = useMeetingApi();
-	const { isLoggedIn } = useAuth();
+	const { isLoggedIn, isAuthenticated, isHydrated } = useAuth();
 	const account = useAccount();
 
 	// Initialize contract service - memoized to prevent re-initialization
@@ -113,23 +124,32 @@ export default function Dashboard() {
 	// Load all data in one optimized function with caching
 	const loadAllData = useCallback(async (forceRefresh = false) => {
 		if (!contractService || !userAddress) return;
-		
+
+		// Wait for authentication to complete before making API calls
+		if (!isHydrated || !isAuthenticated) {
+			console.log('⏳ Dashboard: Waiting for authentication to complete...');
+			console.log('isHydrated:', isHydrated, 'isAuthenticated:', isAuthenticated);
+			return;
+		}
+
 		const cacheKey = `${userAddress}-${dataLoaded}`;
 		const now = Date.now();
 		const CACHE_DURATION = 30000; // 30 seconds cache
-		
+
 		// Check cache first
-		if (!forceRefresh && 
-			dataCacheRef.current.cacheKey === cacheKey && 
+		if (!forceRefresh &&
+			dataCacheRef.current.cacheKey === cacheKey &&
 			now - dataCacheRef.current.lastLoadTime < CACHE_DURATION &&
 			dataLoaded) {
 			console.log('Using cached data');
 			return;
 		}
-		
+
 		try {
 			setLoading(prev => ({ ...prev, dashboard: true }));
-			
+
+			console.log('🔐 Dashboard: Making authenticated API calls...');
+
 			// Load all data in parallel
 			const [hostData, userData, meetingsResult, nftsResult] = await Promise.allSettled([
 				contractService.getHostDashboardCategorized(userAddress),
@@ -169,14 +189,34 @@ export default function Dashboard() {
 		} finally {
 			setLoading(prev => ({ ...prev, dashboard: false }));
 		}
-	}, [contractService, userAddress, dataLoaded, getMyMeetings, getMyAuctionNFTs, dashboardData]);
+	}, [contractService, userAddress, dataLoaded, getMyMeetings, getMyAuctionNFTs, dashboardData, isHydrated, isAuthenticated]);
+
+	// Load burnable NFTs for auction winners
+	const loadBurnableNFTs = useCallback(async () => {
+		if (!userAddress) return;
+		
+		setLoadingNFTs(true);
+		try {
+			console.log('🔍 Loading burnable NFTs for wallet:', userAddress);
+			const nfts = await nftBurnService.getBurnableNFTs(userAddress);
+			setBurnableNFTs(nfts);
+			console.log(`✅ Found ${nfts.length} burnable NFTs`);
+		} catch (error) {
+			console.error('❌ Failed to load burnable NFTs:', error);
+			toast.error('Failed to load burnable NFTs');
+		} finally {
+			setLoadingNFTs(false);
+		}
+	}, [userAddress]);
 
 	// Load data when contract service is ready - optimized dependencies
 	useEffect(() => {
-		if (contractService && userAddress && !dataLoaded) {
+		if (contractService && userAddress && !dataLoaded && isHydrated && isAuthenticated) {
+			console.log('✅ Dashboard: All conditions met, loading data...');
 			loadAllData();
+			loadBurnableNFTs(); // Load burnable NFTs for winners
 		}
-	}, [contractService, userAddress, dataLoaded, loadAllData]);
+	}, [contractService, userAddress, dataLoaded, loadAllData, loadBurnableNFTs, isHydrated, isAuthenticated]);
 
 	// Memoized auction data getter
 	const getAuctionDataAsync = useCallback(async (auctionId: bigint) => {
@@ -285,6 +325,30 @@ export default function Dashboard() {
 		}
 	}, [contractService, cancelAuctionId, loadAllData]);
 
+	// Handle NFT burn for meeting access
+	const handleBurnNFTForMeeting = useCallback((nft: BurnableNFT) => {
+		setSelectedNFT(nft);
+		setNftBurnModalOpen(true);
+	}, []);
+
+	// Handle successful NFT burn and meeting access
+	const handleMeetingAccessSuccess = useCallback((meetingUrl: string, token: string, meeting: any) => {
+		// Store meeting data in localStorage for the meeting page
+		const meetingData = {
+			meetingUrl,
+			token,
+			meeting
+		};
+		localStorage.setItem('meetingData', JSON.stringify(meetingData));
+		
+		// Redirect to meeting page
+		const roomId = meetingUrl.split('/').pop() || 'meeting-room';
+		router.push(`/meeting/${roomId}?url=${encodeURIComponent(meetingUrl)}&token=${encodeURIComponent(token)}&meeting=${encodeURIComponent(JSON.stringify(meeting))}`);
+		
+		toast.success('NFT burned successfully! Redirecting to meeting...');
+	}, [router]);
+
+	// Handle join meeting for hosts (direct meeting creation)
 	const handleJoinMeeting = useCallback(async (event: any, userRole: 'host' | 'attendee' = 'host') => {
 		try {
 			// Determine user details based on role
@@ -335,6 +399,26 @@ export default function Dashboard() {
 			toast.error('Failed to join meeting');
 		}
 	}, []);
+
+	// Handle NFT burn for meeting access (for attendees)
+	const handleNFTBurnForMeeting = useCallback((nftOrEvent: BurnableNFT | any) => {
+		// Check if it's a BurnableNFT or an event
+		if ('tokenId' in nftOrEvent && 'auctionId' in nftOrEvent) {
+			// It's a BurnableNFT, use it directly
+			setSelectedNFT(nftOrEvent as BurnableNFT);
+			setNftBurnModalOpen(true);
+		} else {
+			// It's an event, find the corresponding NFT
+			const eventNFT = burnableNFTs.find(nft => nft.auctionId === nftOrEvent.id?.toString());
+
+			if (eventNFT) {
+				setSelectedNFT(eventNFT);
+				setNftBurnModalOpen(true);
+			} else {
+				toast.error('No NFT available for this event. Please ensure you have won the auction and received an NFT.');
+			}
+		}
+	}, [burnableNFTs]);
 
 	const refreshDashboardData = useCallback(async () => {
 		setDataLoaded(false);
@@ -803,7 +887,7 @@ export default function Dashboard() {
 									</div>
 									<div>
 										<h2 className="text-2xl font-bold text-white">Won Auctions</h2>
-										<p className="text-white/60">Events you've successfully won</p>
+										<p className="text-white/60">Events you&apos;ve successfully won</p>
 									</div>
 								</div>
 								<div className="text-sm text-white/40">
@@ -820,7 +904,7 @@ export default function Dashboard() {
 											<EventCard 
 												event={event} 
 												type="past" 
-												onJoinMeeting={() => handleJoinMeeting(event, 'attendee')}
+												onJoinMeeting={() => handleNFTBurnForMeeting(event)}
 											/>
 										</div>
 									))}
@@ -833,6 +917,77 @@ export default function Dashboard() {
 								/>
 							)}
 						</section>
+
+						{/* NFT Burning for Meeting Access */}
+						{burnableNFTs.length > 0 && (
+							<section>
+								<div className="flex items-center justify-between mb-8">
+									<div className="flex items-center space-x-3">
+										<div className="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center">
+											<Flame className="w-5 h-5 text-purple-400" />
+										</div>
+										<div>
+											<h2 className="text-2xl font-bold text-white">NFT Meeting Access</h2>
+											<p className="text-white/60">Burn your NFTs to access meetings</p>
+										</div>
+									</div>
+									<div className="text-sm text-white/40">
+										{burnableNFTs.length} available
+									</div>
+								</div>
+
+								{loadingNFTs ? (
+									<LoadingSpinner />
+								) : (
+									<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
+										{burnableNFTs.map((nft, index) => (
+											<div key={nft.tokenId} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
+												<div className="glass-card rounded-2xl p-6 hover:scale-105 transition-all duration-200">
+													<div className="flex items-center justify-between mb-4">
+														<div className="flex items-center space-x-3">
+															<div className="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center">
+																<Flame className="w-5 h-5 text-purple-400" />
+															</div>
+															<div>
+																<h3 className="font-semibold text-white">NFT #{nft.tokenId}</h3>
+																<p className="text-sm text-white/60">Auction #{nft.auctionId}</p>
+															</div>
+														</div>
+														<span className={`px-3 py-1 rounded-full text-xs font-medium ${
+															nft.meetingReady 
+																? 'bg-green-500/20 text-green-400' 
+																: 'bg-yellow-500/20 text-yellow-400'
+														}`}>
+															{nft.meetingReady ? '✅ Ready' : '⏳ Pending'}
+														</span>
+													</div>
+
+													<div className="space-y-3">
+														<div className="flex justify-between text-sm">
+															<span className="text-white/60">Contract:</span>
+															<span className="text-white font-mono text-xs">
+																{nft.contract.slice(0, 6)}...{nft.contract.slice(-4)}
+															</span>
+														</div>
+													</div>
+
+													<div className="mt-6">
+														<Button
+															onClick={() => handleBurnNFTForMeeting(nft)}
+															disabled={!nft.meetingReady}
+															className="w-full bg-red-600 hover:bg-red-700 text-white disabled:bg-gray-600 disabled:cursor-not-allowed"
+														>
+															<Flame className="w-4 h-4 mr-2" />
+															{nft.meetingReady ? 'Burn NFT for Meeting' : 'Meeting Not Ready'}
+														</Button>
+													</div>
+												</div>
+											</div>
+										))}
+									</div>
+								)}
+							</section>
+						)}
 
 						{/* Meeting Access Guide */}
 						<section>
@@ -878,12 +1033,20 @@ export default function Dashboard() {
 								</div>
 
 								<div className="mt-8 pt-6 border-t border-white/10">
-								<Button
+								<div className="flex space-x-4">
+									<Button
 										onClick={() => window.location.href = "/nfts"}
 										className="bg-white text-black hover:bg-white/90 px-6 py-3 rounded-xl font-medium transition-all duration-200 hover:scale-105"
-								>
-									Go to NFTs Page
-								</Button>
+									>
+										Go to NFTs Page
+									</Button>
+									<Button
+										onClick={() => window.location.href = "/test-integration"}
+										className="bg-blue-600 text-white hover:bg-blue-700 px-6 py-3 rounded-xl font-medium transition-all duration-200 hover:scale-105"
+									>
+										Test Integration
+									</Button>
+								</div>
 								</div>
 							</div>
 						</section>
@@ -904,6 +1067,18 @@ export default function Dashboard() {
 			onConfirm={handleConfirmCancel}
 			auctionData={auctionModalData}
 			isLoading={cancelLoading}
+		/>
+
+		{/* NFT Burn Modal */}
+		<NFTBurnModal
+			isOpen={nftBurnModalOpen}
+			onClose={() => {
+				setNftBurnModalOpen(false);
+				setSelectedNFT(null);
+			}}
+			nft={selectedNFT}
+			userWallet={userAddress || ''}
+			onSuccess={handleMeetingAccessSuccess}
 		/>
 		</>
 	);

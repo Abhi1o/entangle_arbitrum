@@ -170,9 +170,11 @@ export class ApiService {
     }
 
     // Add debugging for token-related requests (only in development)
-    if (process.env.NODE_ENV === 'development' && endpoint === '/api/auth/verify') {
-      console.log('🔍 API Service: Making verify request...');
-      console.log('🔑 Token retrieved:', token ? 'Token found' : 'No token');
+    if (process.env.NODE_ENV === 'development') {
+      if (endpoint === '/api/auth/verify' || endpoint === '/api/meetings/my-meetings' || endpoint === '/api/meetings/my-auction-nfts') {
+        console.log(`🔍 API Service: Making request to ${endpoint}...`);
+        console.log('🔑 Token retrieved:', token ? `Token found (${token.substring(0, 20)}...)` : 'No token');
+      }
     }
 
     const headers: HeadersInit = {
