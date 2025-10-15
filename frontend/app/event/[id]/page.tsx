@@ -11,7 +11,7 @@ import { ethers } from "ethers";
 import { motion } from "framer-motion";
 import Link from "next/link";
 
-import { Check, Cross, CrossIcon, Share2, Trash, X } from "lucide-react";
+import { Check, Cross, CrossIcon, Share2, Trash, X, Flame } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { FormInput } from "@/components/ui/form-input";
@@ -23,6 +23,9 @@ import DivTable from "@/components/shared/div-table";
 import TextHeading from "@/components/shared/TextHeading";
 import ShareModal from "@/components/shared/share-modal";
 import CancelAuctionModal from "@/components/ui/cancel-auction-modal";
+import NFTBurnModal from "@/components/modals/NFTBurnModal";
+import CreatorMeetingAccessModal from "@/components/modals/CreatorMeetingAccessModal";
+import { nftBurnService, BurnableNFT } from "@/lib/nft-burn-service";
 
 // Transaction history interface
 interface BidTransaction {
@@ -181,7 +184,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
       }
 
       try {
-        const service = new MeetingAuctionService('FUJI');
+        const service = MeetingAuctionService.getInstance('FUJI');
         
         // Use the new Para SDK v2 alpha initialization
         const initialized = await service.initialize({
@@ -490,6 +493,13 @@ const HostEventDetails = () => {
     timeLeft: string;
   } | null>(null);
   const [isWinnerWithNFT, setIsWinnerWithNFT] = useState(false);
+  
+  // NFT Burn Modal states
+  const [isNFTBurnModalOpen, setIsNFTBurnModalOpen] = useState(false);
+  const [selectedNFT, setSelectedNFT] = useState<BurnableNFT | null>(null);
+  
+  // Creator Meeting Access Modal states
+  const [isCreatorMeetingModalOpen, setIsCreatorMeetingModalOpen] = useState(false);
 
   const auctionId = searchParams.get("auctionId") || params.id;
   
@@ -534,7 +544,7 @@ const HostEventDetails = () => {
       if (!account.isConnected || !account.embedded?.wallets?.length || !paraClient) {
         // For read operations, we can still initialize without Para wallet
         try {
-          const service = new MeetingAuctionService('FUJI');
+          const service = MeetingAuctionService.getInstance('FUJI');
           // Initialize for read operations only
           await service.initializeReadOnly();
           setContractService(service);
@@ -553,7 +563,7 @@ const HostEventDetails = () => {
       }
 
       try {
-        const service = new MeetingAuctionService('FUJI');
+        const service = MeetingAuctionService.getInstance('FUJI');
         
         // Use the new Para SDK v2 alpha initialization
         const initialized = await service.initialize({
@@ -947,6 +957,46 @@ const HostEventDetails = () => {
     console.log('List for sale clicked for auction:', auctionData?.id);
   };
 
+  // Handle NFT burn for meeting access (Winner flow)
+  const handleBurnNFTForMeeting = () => {
+    if (!auctionData || !auctionData.nftTokenId) {
+      toast.error('NFT information not available');
+      return;
+    }
+
+    const nft: BurnableNFT = {
+      tokenId: auctionData.nftTokenId.toString(),
+      auctionId: auctionData.id.toString(),
+      contract: process.env.NEXT_PUBLIC_FUJI_CONTRACT_ADDRESS || '',
+      meetingReady: true,
+      name: auctionData.eventName || `Event #${auctionData.id}`
+    };
+
+    setSelectedNFT(nft);
+    setIsNFTBurnModalOpen(true);
+  };
+
+  // Handle successful NFT burn
+  const handleNFTBurnSuccess = (meetingUrl: string, token: string, meeting: any) => {
+    console.log('✅ NFT burned successfully, redirecting to meeting:', meetingUrl);
+    toast.success('NFT burned! Redirecting to meeting...');
+    
+    // Redirect to meeting
+    setTimeout(() => {
+      window.location.href = meetingUrl;
+    }, 1000);
+  };
+
+  // Handle creator joining meeting
+  const handleCreatorJoinMeeting = () => {
+    if (!auctionData) {
+      toast.error('Auction information not available');
+      return;
+    }
+
+    setIsCreatorMeetingModalOpen(true);
+  };
+
   const handleBidSuccess = () => {
     // Refresh auction data after successful bid
     if (contractService) {
@@ -1302,67 +1352,89 @@ const HostEventDetails = () => {
 
             {isHost ? (
               <div className="flex flex-col gap-3 w-full lg:w-1/4 max-w-xs">
-                <Button
-                  onClick={handleOpenShareModal}
-                  className="text-black rounded-md-med px-4 text-sm w-full"
-                >
-                  Share This auction
-                  <Share2 className="h-4 w-4 ml-2" />
-                </Button>
+                {/* Host buttons - active auction */}
+                {!auctionData.isEnded && (
+                  <>
+                    <Button
+                      onClick={handleOpenShareModal}
+                      className="text-black rounded-md-med px-4 text-sm w-full"
+                    >
+                      Share This auction
+                      <Share2 className="h-4 w-4 ml-2" />
+                    </Button>
 
-                <Button
-                  variant="outline"
-                  
-                  className="rounded-md-med text-sm border-action-primary hover:bg-action-primary hover:text-black bg-transparent text-action-primary px-4"
-                  onClick={handleOpenCancelModal}
-                  disabled={!isContractInitialized || !contractService}
-                >
-                  <Trash className="h-4 w-4 mr-2" />
-                  Cancel this auction
-                </Button>
-                
-                {(!isContractInitialized || !contractService) && (
-                  <p className="text-xs text-gray-400 text-center">
-                    Para wallet connection required for cancellation
-                  </p>
+                    <Button
+                      variant="outline"
+                      className="rounded-md-med text-sm border-action-primary hover:bg-action-primary hover:text-black bg-transparent text-action-primary px-4"
+                      onClick={handleOpenCancelModal}
+                      disabled={!isContractInitialized || !contractService}
+                    >
+                      <Trash className="h-4 w-4 mr-2" />
+                      Cancel this auction
+                    </Button>
+                    
+                    {(!isContractInitialized || !contractService) && (
+                      <p className="text-xs text-gray-400 text-center">
+                        Para wallet connection required for cancellation
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {/* Host buttons - ended auction */}
+                {auctionData.isEnded && (
+                  <>
+                    <Button
+                      onClick={handleCreatorJoinMeeting}
+                      className="rounded-md-med px-4 text-sm w-full bg-green-600 hover:bg-green-700"
+                    >
+                      Join Meeting
+                    </Button>
+                    <p className="text-xs text-green-400 text-center">
+                      Check meeting status and join when winner burns NFT
+                    </p>
+                  </>
                 )}
               </div>
             ) : (
               <div className="flex flex-col gap-3 w-full lg:w-1/4 max-w-xs">
-                {/* <Button
-                  className="w-full bg-yellow-500 rounded-md-med px-4 text-sm"
-                  onClick={handleMintEvent}
-                >
-                  Mint Event
-                </Button> */}
-                {/* {console.log('🔍 Button render check:', { isWinnerWithNFT, auctionData: auctionData?.id, isEnded: auctionData?.isEnded, highestBidder: auctionData?.highestBidder, nftTokenId: auctionData?.nftTokenId })} */}
-                {isWinnerWithNFT ? (
-                  <Button
-                    className="rounded-md-med px-4 text-sm w-full bg-yellow-600 hover:bg-yellow-700"
-                    onClick={handleListForSale}
-                  >
-                    List for Sale
-                  </Button>
+                {/* Winner buttons - ended auction with NFT */}
+                {isWinnerWithNFT && auctionData.isEnded ? (
+                  <>
+                    <Button
+                      className="rounded-md-med px-4 text-sm w-full bg-red-600 hover:bg-red-700"
+                      onClick={handleBurnNFTForMeeting}
+                    >
+                      <Flame className="h-4 w-4 mr-2" />
+                      Burn NFT to Join Meeting
+                    </Button>
+                    <p className="text-xs text-yellow-400 text-center">
+                      You won this auction! Burn your NFT to access the meeting.
+                    </p>
+                  </>
+                ) : !auctionData.isEnded ? (
+                  /* Bidder buttons - active auction */
+                  <>
+                    <Button
+                      className="rounded-md-med px-4 text-sm w-full"
+                      onClick={handleOpenBidModal}
+                      disabled={!isLoggedIn || !account.isConnected}
+                    >
+                      {!isLoggedIn || !account.isConnected 
+                        ? 'Login with Para Wallet to Bid' 
+                        : 'Make a bid'
+                      }
+                    </Button>
+                    {(!isLoggedIn || !account.isConnected) && (
+                      <p className="text-xs text-gray-400 text-center">
+                        Para wallet authentication required for bidding
+                      </p>
+                    )}
+                  </>
                 ) : (
-                  <Button
-                    className="rounded-md-med px-4 text-sm w-full"
-                    onClick={handleOpenBidModal}
-                    disabled={!isLoggedIn || !account.isConnected}
-                  >
-                    {!isLoggedIn || !account.isConnected 
-                      ? 'Login with Para Wallet to Bid' 
-                      : 'Make a bid'
-                    }
-                  </Button>
-                )}
-                {(!isLoggedIn || !account.isConnected) && !isWinnerWithNFT && (
-                  <p className="text-xs text-gray-400 text-center">
-                    Para wallet authentication required for bidding
-                  </p>
-                )}
-                {isWinnerWithNFT && (
-                  <p className="text-xs text-green-400 text-center">
-                    You won this auction and own the NFT
+                  /* Non-winner - ended auction */
+                  <p className="text-sm text-gray-400 text-center">
+                    Auction has ended
                   </p>
                 )}
               </div>
@@ -1439,6 +1511,23 @@ const HostEventDetails = () => {
           profileImage: auctionData.profileImage || "/assets/home-page/person.png"
 
         } : undefined}
+      />
+
+      {/* NFT Burn Modal - Winner Flow */}
+      <NFTBurnModal
+        isOpen={isNFTBurnModalOpen}
+        onClose={() => setIsNFTBurnModalOpen(false)}
+        nft={selectedNFT}
+        userWallet={account.embedded?.wallets?.[0]?.address || ''}
+        onSuccess={handleNFTBurnSuccess}
+      />
+
+      {/* Creator Meeting Access Modal - Host Flow */}
+      <CreatorMeetingAccessModal
+        isOpen={isCreatorMeetingModalOpen}
+        onClose={() => setIsCreatorMeetingModalOpen(false)}
+        auctionId={auctionData?.id.toString() || ''}
+        auctionTitle={auctionData?.eventName || `Event #${auctionData?.id}`}
       />
     </div>
 

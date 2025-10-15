@@ -28,6 +28,8 @@ export default function Dashboard() {
 	const [selectedNFT, setSelectedNFT] = useState<BurnableNFT | null>(null);
 	const [burnableNFTs, setBurnableNFTs] = useState<BurnableNFT[]>([]);
 	const [loadingNFTs, setLoadingNFTs] = useState(false);
+	const [burnedNFTs, setBurnedNFTs] = useState<Set<string>>(new Set()); // Track burned NFT token IDs
+	const [burningNFT, setBurningNFT] = useState<string | null>(null); // Track currently burning NFT
 	
 	// Active tab state
 	const [activeTab, setActiveTab] = useState("host");
@@ -333,6 +335,11 @@ export default function Dashboard() {
 
 	// Handle successful NFT burn and meeting access
 	const handleMeetingAccessSuccess = useCallback((meetingUrl: string, token: string, meeting: any) => {
+		// Mark NFT as burned
+		if (selectedNFT) {
+			setBurnedNFTs(prev => new Set(prev).add(selectedNFT.tokenId));
+		}
+
 		// Store meeting data in localStorage for the meeting page
 		const meetingData = {
 			meetingUrl,
@@ -340,24 +347,28 @@ export default function Dashboard() {
 			meeting
 		};
 		localStorage.setItem('meetingData', JSON.stringify(meetingData));
-		
-		// Redirect to meeting page
-		const roomId = meetingUrl.split('/').pop() || 'meeting-room';
-		router.push(`/meeting/${roomId}?url=${encodeURIComponent(meetingUrl)}&token=${encodeURIComponent(token)}&meeting=${encodeURIComponent(JSON.stringify(meeting))}`);
-		
-		toast.success('NFT burned successfully! Redirecting to meeting...');
-	}, [router]);
+
+		// Close modal
+		setNftBurnModalOpen(false);
+		setSelectedNFT(null);
+
+		// Show success message with join meeting button
+		toast.success('NFT burned successfully! You can now join the meeting.');
+
+		// Reload burnable NFTs to update the list
+		loadBurnableNFTs();
+	}, [router, selectedNFT, loadBurnableNFTs]);
 
 	// Handle join meeting for hosts (direct meeting creation)
 	const handleJoinMeeting = useCallback(async (event: any, userRole: 'host' | 'attendee' = 'host') => {
 		try {
 			// Determine user details based on role
 			const isHost = userRole === 'host';
-			const hostName = isHost ? 'Host' : 'Guest'; // You can get actual names from user profile
-			const hostEmail = isHost ? 'host@example.com' : 'guest@example.com'; // You can get actual emails from user profile
+			const hostName = isHost ? 'Host' : 'Guest';
+			const hostEmail = isHost ? 'host@example.com' : 'guest@example.com';
 			const guestName = isHost ? 'Guest' : 'Host';
 			const guestEmail = isHost ? 'guest@example.com' : 'host@example.com';
-			
+
 			// Prepare request body
 			const requestBody = {
 				hostName: isHost ? hostName : guestName,
@@ -382,14 +393,14 @@ export default function Dashboard() {
 			}
 
 			const data = await response.json();
-			
+
 			if (data.success) {
 				// Get the appropriate URL based on user role
 				const meetingUrl = isHost ? data.participants.host.url : data.participants.guest.url;
-				
+
 				// Open meeting link in new tab
 				window.open(meetingUrl, '_blank');
-				
+
 				toast.success('Opening meeting...');
 			} else {
 				throw new Error('Failed to create meeting');
@@ -399,6 +410,27 @@ export default function Dashboard() {
 			toast.error('Failed to join meeting');
 		}
 	}, []);
+
+	// Handle direct join meeting after NFT burn
+	const handleJoinMeetingAfterBurn = useCallback(async (event: any) => {
+		try {
+			// Get meeting data from the burned NFT
+			const meetingData = localStorage.getItem('meetingData');
+			if (meetingData) {
+				const { meetingUrl } = JSON.parse(meetingData);
+				window.open(meetingUrl, '_blank');
+				toast.success('Opening meeting...');
+			} else {
+				// Fallback: try to join meeting directly
+				await handleJoinMeeting(event, 'attendee');
+			}
+		} catch (error) {
+			console.error('Failed to join meeting:', error);
+			toast.error('Failed to join meeting');
+		}
+	}, [handleJoinMeeting]);
+
+
 
 	// Handle NFT burn for meeting access (for attendees)
 	const handleNFTBurnForMeeting = useCallback((nftOrEvent: BurnableNFT | any) => {
@@ -471,16 +503,33 @@ export default function Dashboard() {
 	);
 
 	// Event card component
-	const EventCard = ({ event, type, onAction, onJoinMeeting }: { event: any; type: string; onAction?: () => void; onJoinMeeting?: () => void }) => {
+	const EventCard = ({ event, type, onAction, onJoinMeeting, onBurnNFT, isWinner = false }: {
+		event: any;
+		type: string;
+		onAction?: () => void;
+		onJoinMeeting?: () => void;
+		onBurnNFT?: () => void;
+		isWinner?: boolean;
+	}) => {
 		const isUpcoming = type === 'upcoming';
 		const isInAuction = type === 'auction';
 		const isPast = type === 'past';
 
-		// Check if the event is ready for joining (upcoming events for hosts, won auctions for attendees)
-		const canJoinMeeting = (isUpcoming || (isPast && event.highestBidder && event.highestBidder !== '0x0000000000000000000000000000000000000000'));
+		// Check if user is the winner (for attendee dashboard)
+		const isUserWinner = isWinner || (event.highestBidder?.toLowerCase() === userAddress?.toLowerCase());
+
+		// Find if this event has a burnable NFT
+		const eventNFT = burnableNFTs.find(nft => nft.auctionId === event.id?.toString());
+		const hasNFT = !!eventNFT;
+		const nftBurned = eventNFT ? burnedNFTs.has(eventNFT.tokenId) : false;
+		const isCurrentlyBurning = eventNFT ? burningNFT === eventNFT.tokenId : false;
+
+		// Check if the event is ready for joining
+		const canJoinMeeting = (isUpcoming || (isPast && nftBurned));
+		const needsBurn = isPast && isUserWinner && hasNFT && !nftBurned;
 
 		return (
-			<div 
+			<div
 				className="group relative glass-card hover-lift rounded-2xl p-6 cursor-pointer"
 				onClick={() => window.location.href = `/event/${event.id}`}
 			>
@@ -552,7 +601,23 @@ export default function Dashboard() {
 							Cancel Auction
 						</button>
 					)}
-					
+
+					{/* Burn NFT button for winners who haven't burned yet */}
+					{needsBurn && onBurnNFT && (
+						<button
+							onClick={(e) => {
+								e.stopPropagation();
+								onBurnNFT();
+							}}
+							disabled={isCurrentlyBurning}
+							className="w-full bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl font-medium transition-all duration-200 hover:scale-105 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+						>
+							<Flame className="w-4 h-4" />
+							{isCurrentlyBurning ? 'Burning NFT...' : 'Burn NFT to Join Meeting'}
+						</button>
+					)}
+
+					{/* Join meeting button - shown after NFT is burned or for hosts */}
 					{canJoinMeeting && onJoinMeeting && (
 						<button
 							onClick={(e) => {
@@ -563,6 +628,25 @@ export default function Dashboard() {
 						>
 							Join Meeting
 						</button>
+					)}
+
+					{/* NFT Status indicator */}
+					{isPast && isUserWinner && hasNFT && (
+						<div className="flex items-center gap-2 text-xs">
+							{nftBurned ? (
+								<span className="text-green-400 flex items-center gap-1">
+									<svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+										<path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/>
+									</svg>
+									NFT Burned - Ready to Join
+								</span>
+							) : (
+								<span className="text-yellow-400 flex items-center gap-1">
+									<Flame className="w-4 h-4" />
+									NFT Required to Join
+								</span>
+							)}
+						</div>
 					)}
 				</div>
 			</div>
@@ -901,10 +985,12 @@ export default function Dashboard() {
 								<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 dashboard-grid">
 									{dashboardData.user.pastEventAuctions.map((event, index) => (
 										<div key={event.id} className="animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
-											<EventCard 
-												event={event} 
-												type="past" 
-												onJoinMeeting={() => handleNFTBurnForMeeting(event)}
+											<EventCard
+												event={event}
+												type="past"
+												isWinner={true}
+												onBurnNFT={() => handleNFTBurnForMeeting(event)}
+												onJoinMeeting={() => handleJoinMeetingAfterBurn(event)}
 											/>
 										</div>
 									))}

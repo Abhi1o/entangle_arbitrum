@@ -82,9 +82,11 @@ class NFTBurnService {
     try {
       console.log('🔍 NFTBurnService: Getting burnable NFTs for wallet:', userWallet);
       
+      const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      
       const response = await fetch(`/api/contract/nfts/${userWallet}`, {
         headers: {
-          'Authorization': `Bearer ${apiService.getAuthToken()}`
+          'Authorization': `Bearer ${authToken}`
         }
       });
       
@@ -104,9 +106,9 @@ class NFTBurnService {
           if (canBurn.canBurn) {
             burnableNFTs.push({
               tokenId: nft.tokenId,
-              auctionId: canBurn.auctionId,
+              auctionId: canBurn.auctionId || '',
               contract: nft.contract || this.contractAddress,
-              meetingReady: canBurn.meetingReady,
+              meetingReady: canBurn.meetingReady || false,
               imageUrl: nft.imageUrl,
               name: nft.name || `NFT #${nft.tokenId}`
             });
@@ -135,9 +137,11 @@ class NFTBurnService {
     meetingReady?: boolean;
   }> {
     try {
+      const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      
       const response = await fetch(`/api/contract/can-burn/${tokenId}/${userWallet}`, {
         headers: {
-          'Authorization': `Bearer ${apiService.getAuthToken()}`
+          'Authorization': `Bearer ${authToken}`
         }
       });
       
@@ -166,8 +170,8 @@ class NFTBurnService {
       }
 
       // Get provider and signer
-      const provider = new ethers.providers.Web3Provider(window.ethereum);
-      const signer = provider.getSigner();
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
       
       // Create contract instance
       const contract = new ethers.Contract(this.contractAddress, this.contractABI, signer);
@@ -198,32 +202,91 @@ class NFTBurnService {
   }
 
   /**
+   * Check winner access status before burning NFT
+   * Following the flow from COMPLETE_MEETING_ACCESS_FLOW.md
+   */
+  public async checkWinnerAccess(auctionId: string): Promise<{
+    success: boolean;
+    requiresBurn: boolean;
+    meetingExists: boolean;
+    nftTokenId?: string;
+    meeting?: any;
+    error?: string;
+  }> {
+    try {
+      console.log(`🔍 NFTBurnService: Checking winner access for auction ${auctionId}...`);
+      
+      const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/meetings/access-winner`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ auctionId })
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to check winner access');
+      }
+      
+      console.log('✅ NFTBurnService: Winner access check complete:', data);
+      return {
+        success: true,
+        requiresBurn: data.requiresBurn,
+        meetingExists: data.meetingExists,
+        nftTokenId: data.nftTokenId,
+        meeting: data.meeting
+      };
+      
+    } catch (error: any) {
+      console.error('❌ NFTBurnService: Failed to check winner access:', error);
+      return {
+        success: false,
+        requiresBurn: false,
+        meetingExists: false,
+        error: error.message || 'Failed to check winner access'
+      };
+    }
+  }
+
+  /**
    * Get meeting access after NFT burn
+   * Following the flow from COMPLETE_MEETING_ACCESS_FLOW.md Step 3
    */
   public async getMeetingAccess(auctionId: string, tokenId: string, burnTransactionHash: string): Promise<MeetingAccess> {
     try {
       console.log(`🎥 NFTBurnService: Getting meeting access for auction ${auctionId}...`);
       
-      const response = await fetch(`/api/meetings/join-gated/${auctionId}`, {
+      const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/meetings/burn-nft-access`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiService.getAuthToken()}`
+          'Authorization': `Bearer ${authToken}`
         },
         body: JSON.stringify({
-          burnTransactionHash: burnTransactionHash,
-          tokenId: tokenId
+          auctionId: auctionId,
+          burnTransactionHash: burnTransactionHash
         })
       });
       
       const data = await response.json();
       
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to get meeting access');
+      }
+      
       if (data.success) {
         console.log('✅ NFTBurnService: Meeting access granted');
         return {
           success: true,
-          meetingUrl: data.url,
-          token: data.token,
+          meetingUrl: data.meeting?.url,
+          token: data.meeting?.token,
           meeting: data.meeting
         };
       } else {
@@ -241,6 +304,13 @@ class NFTBurnService {
 
   /**
    * Complete NFT burn and meeting access flow
+   * Following the complete flow from COMPLETE_MEETING_ACCESS_FLOW.md
+   * 
+   * Flow:
+   * 1. Check winner access (Step 1)
+   * 2. Burn NFT on blockchain (Step 2)
+   * 3. Verify burn and create meeting (Step 3)
+   * 4. Return meeting URL for joining (Step 4)
    */
   public async burnNFTAndGetMeetingAccess(tokenId: string, auctionId: string): Promise<{
     success: boolean;
@@ -250,21 +320,53 @@ class NFTBurnService {
     error?: string;
   }> {
     try {
-      console.log(`🚀 NFTBurnService: Starting complete burn and meeting flow...`);
+      console.log(`🚀 NFTBurnService: Starting complete burn and meeting flow for auction ${auctionId}...`);
       
-      // Step 1: Burn NFT
+      // Step 1: Check winner access status
+      console.log('📋 Step 1: Checking winner access...');
+      const accessCheck = await this.checkWinnerAccess(auctionId);
+      
+      if (!accessCheck.success) {
+        return {
+          success: false,
+          error: accessCheck.error || 'Failed to verify winner access'
+        };
+      }
+
+      // If meeting already exists, return it directly
+      if (accessCheck.meetingExists && accessCheck.meeting) {
+        console.log('✅ Meeting already exists, returning meeting access');
+        return {
+          success: true,
+          meetingUrl: accessCheck.meeting.url,
+          token: accessCheck.meeting.token,
+          meeting: accessCheck.meeting
+        };
+      }
+
+      // If burn is not required, something is wrong
+      if (!accessCheck.requiresBurn) {
+        return {
+          success: false,
+          error: 'NFT burn not required or not available'
+        };
+      }
+
+      // Step 2: Burn NFT on blockchain
+      console.log('🔥 Step 2: Burning NFT on blockchain...');
       const burnResult = await this.burnNFTForMeeting(tokenId, auctionId);
       
       if (!burnResult.success) {
         return {
           success: false,
-          error: burnResult.error || 'Failed to burn NFT'
+          error: burnResult.error || 'Failed to burn NFT on blockchain'
         };
       }
 
-      console.log('✅ NFTBurnService: NFT burned successfully, getting meeting access...');
+      console.log('✅ NFT burned successfully, transaction hash:', burnResult.transactionHash);
 
-      // Step 2: Get meeting access
+      // Step 3: Verify burn and create meeting
+      console.log('🎬 Step 3: Verifying burn and creating meeting...');
       const meetingResult = await this.getMeetingAccess(
         auctionId, 
         tokenId, 
@@ -272,7 +374,7 @@ class NFTBurnService {
       );
 
       if (meetingResult.success) {
-        console.log('✅ NFTBurnService: Complete flow successful');
+        console.log('✅ Complete flow successful - Meeting created!');
         return {
           success: true,
           meetingUrl: meetingResult.meetingUrl,
@@ -282,7 +384,7 @@ class NFTBurnService {
       } else {
         return {
           success: false,
-          error: meetingResult.error || 'Failed to get meeting access'
+          error: meetingResult.error || 'Failed to create meeting after burn'
         };
       }
       
