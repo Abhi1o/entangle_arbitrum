@@ -1003,19 +1003,52 @@ const HostEventDetails = () => {
       // Step 1: Schedule meeting on smart contract (sets meetingScheduled = true)
       console.log('📅 Host: Scheduling meeting for auction', auctionData.id);
       toast.info('Scheduling meeting...');
-      
+
       const meetingAccessHash = `meeting_${auctionData.id}_${Date.now()}`;
       const receipt = await contractService.scheduleMeeting(BigInt(auctionData.id), meetingAccessHash);
-      
+
       console.log('✅ Host: Meeting scheduled successfully:', receipt.transactionHash);
       toast.success('Meeting scheduled! Winner can now burn NFT to join.');
-      
+
       // Step 2: Open creator meeting modal
       setIsCreatorMeetingModalOpen(true);
-      
+
     } catch (error: any) {
       console.error('❌ Host: Failed to schedule meeting:', error);
-      toast.error('Failed to schedule meeting: ' + (error.message || 'Unknown error'));
+
+      // Check if error is "Already scheduled"
+      if (error.message && error.message.includes('Already scheduled')) {
+        console.log('ℹ️ Meeting already scheduled, checking for existing meeting...');
+        toast.info('Meeting already scheduled. Checking for access...');
+
+        // Fallback: Try to access the meeting using /access-creator
+        try {
+          const { creatorMeetingService } = await import('@/lib/creator-meeting-service');
+          const accessResult = await creatorMeetingService.checkCreatorMeetingAccess(auctionData.id.toString());
+
+          if (accessResult.success && accessResult.meetingExists && accessResult.meeting) {
+            // Meeting exists, redirect user to it
+            console.log('✅ Found existing meeting, redirecting...');
+            toast.success('Redirecting you to the scheduled meeting...');
+
+            // Redirect to meeting after a short delay
+            setTimeout(() => {
+              window.location.href = accessResult.meeting!.url;
+            }, 1500);
+          } else {
+            // Meeting scheduled but not created yet, open modal to wait
+            console.log('ℹ️ Meeting scheduled but not created yet, opening modal...');
+            toast.info('Meeting scheduled. Waiting for winner to burn NFT...');
+            setIsCreatorMeetingModalOpen(true);
+          }
+        } catch (fallbackError: any) {
+          console.error('❌ Fallback failed:', fallbackError);
+          toast.error('Meeting already scheduled but unable to access. Please refresh the page.');
+        }
+      } else {
+        // Other errors
+        toast.error('Failed to schedule meeting: ' + (error.message || 'Unknown error'));
+      }
     }
   };
 

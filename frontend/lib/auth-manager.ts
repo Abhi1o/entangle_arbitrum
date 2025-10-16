@@ -43,7 +43,8 @@ class AuthManager {
   private sessionManager: SessionManager;
   private isChecking = false;
   private tokenVerificationInterval: NodeJS.Timeout | null = null;
-  private readonly TOKEN_CHECK_INTERVAL = 2 * 60 * 1000; // 2 minutes in milliseconds
+  private readonly TOKEN_CHECK_INTERVAL = 2
+   * 60 * 1000; // 2 minutes in milliseconds
   private paraClient: any = null; // Store Para client for token refresh
   
   private constructor() {

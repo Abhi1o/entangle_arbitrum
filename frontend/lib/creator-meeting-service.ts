@@ -45,9 +45,9 @@ class CreatorMeetingService {
   public async checkCreatorMeetingAccess(auctionId: string): Promise<CreatorMeetingAccess> {
     try {
       console.log(`🔍 CreatorMeetingService: Checking meeting access for creator, auction ${auctionId}...`);
-      
+
       const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      
+
       const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/access-creator`, {
         method: 'POST',
         headers: {
@@ -56,15 +56,27 @@ class CreatorMeetingService {
         },
         body: JSON.stringify({ auctionId })
       });
-      
+
       const data = await response.json();
-      
+
       if (!response.ok) {
+        // Handle 403 errors - if meeting is already scheduled, try fallback
+        if (response.status === 403 && (data.error?.includes('Invalid') || data.error?.includes('expired'))) {
+          console.log('⚠️ CreatorMeetingService: Got 403 error, checking for existing scheduled meeting...');
+
+          // Try to get meeting info from alternative endpoint (scheduled meetings)
+          const fallbackResult = await this.checkScheduledMeeting(auctionId);
+          if (fallbackResult.success && fallbackResult.meetingExists) {
+            console.log('✅ CreatorMeetingService: Found existing scheduled meeting via fallback');
+            return fallbackResult;
+          }
+        }
+
         throw new Error(data.error || 'Failed to check creator access');
       }
-      
+
       console.log('✅ CreatorMeetingService: Access check complete:', data);
-      
+
       return {
         success: data.success || false,
         meetingExists: data.meetingExists || false,
@@ -73,13 +85,63 @@ class CreatorMeetingService {
         nftTokenId: data.nftTokenId,
         message: data.message
       };
-      
+
     } catch (error: any) {
       console.error('❌ CreatorMeetingService: Failed to check creator access:', error);
       return {
         success: false,
         meetingExists: false,
         error: error.message || 'Failed to check creator access'
+      };
+    }
+  }
+
+  /**
+   * Fallback: Check for scheduled meeting when token verification fails
+   * This allows hosts to access already scheduled meetings despite auth errors
+   */
+  private async checkScheduledMeeting(auctionId: string): Promise<CreatorMeetingAccess> {
+    try {
+      console.log(`🔍 CreatorMeetingService: Checking scheduled meetings (fallback)...`);
+
+      const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+
+      // Try to get meeting from scheduled meetings endpoint
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/scheduled/${auctionId}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+
+        if (data.success && data.meeting) {
+          console.log('✅ CreatorMeetingService: Found scheduled meeting via fallback');
+          return {
+            success: true,
+            meetingExists: true,
+            meeting: data.meeting,
+            message: 'Meeting is already scheduled and ready to join'
+          };
+        }
+      }
+
+      // If fallback also fails, return error
+      return {
+        success: false,
+        meetingExists: false,
+        error: 'Meeting not found. Please try again or contact support.'
+      };
+
+    } catch (error: any) {
+      console.error('❌ CreatorMeetingService: Fallback check failed:', error);
+      return {
+        success: false,
+        meetingExists: false,
+        error: 'Failed to check scheduled meeting'
       };
     }
   }
