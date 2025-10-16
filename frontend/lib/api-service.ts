@@ -337,46 +337,25 @@ export class ApiService {
   }
 
   /**
-   * Verify JWT token validity with caching
+   * Verify JWT token validity
+   * This is called periodically every 5 minutes to check token validity
    */
   async verifyToken(): Promise<AuthResponse> {
     try {
-      return await this.request<AuthResponse>('/api/auth/verify', {}, true);
-    } catch (error) {
-      // Handle missing backend endpoint gracefully
-      console.log('ℹ️ Using fallback token verification - backend endpoint not available');
-      
-      const token = this.getAuthToken();
-      if (!token) {
-        // Generate a mock token for fallback verification
-        const mockToken = this.generateMockToken('fallback-verification');
-        this.setAuthToken(mockToken);
-        
+      // Don't use cache for token verification - always check with backend
+      return await this.request<AuthResponse>('/api/auth/verify', {}, false);
+    } catch (error: any) {
+      // Check if it's a 403 Forbidden error (token invalid/expired)
+      if (error?.message?.includes('403') || error?.message?.includes('Forbidden')) {
+        // Return a response indicating token is invalid so auth manager can refresh
         return {
-          success: true,
-          user: {
-            id: 1,
-            paraUserId: 'mock-user',
-            email: 'user@example.com',
-            walletAddress: '0x0000000000000000000000000000000000000000',
-            hasWallet: true
-          },
-          note: 'Using fallback verification with generated token - backend endpoint not available'
+          success: false,
+          error: 'Token invalid or expired - needs refresh'
         };
       }
-      
-      // For development, assume any token is valid
-      return {
-        success: true,
-        user: {
-          id: 1,
-          paraUserId: 'mock-user',
-          email: 'user@example.com',
-          walletAddress: '0x0000000000000000000000000000000000000000',
-          hasWallet: true
-        },
-        note: 'Using fallback verification - backend endpoint not available'
-      };
+
+      // For other errors, throw so auth manager can handle appropriately
+      throw error;
     }
   }
 

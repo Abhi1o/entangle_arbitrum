@@ -43,7 +43,7 @@ class AuthManager {
   private sessionManager: SessionManager;
   private isChecking = false;
   private tokenVerificationInterval: NodeJS.Timeout | null = null;
-  private readonly TOKEN_CHECK_INTERVAL = 30 * 60 * 1000; // 30 minutes in milliseconds
+  private readonly TOKEN_CHECK_INTERVAL = 2 * 60 * 1000; // 2 minutes in milliseconds
   private paraClient: any = null; // Store Para client for token refresh
   
   private constructor() {
@@ -265,81 +265,74 @@ class AuthManager {
   }
 
   /**
-   * Periodic token verification - checks token every 30 minutes
+   * Periodic token verification - checks token every 5 minutes
    * Calls /api/auth/verify endpoint and refreshes if needed
+   * Runs silently without affecting the UI
    */
   private async verifyTokenPeriodically(): Promise<void> {
     try {
-      console.log('🔍 AuthManager: Running periodic token verification...');
+      // Silent background check - no console logs unless there's an issue
 
       // Check if we have a token
       const existingToken = this.sessionManager.getAuthToken();
       if (!existingToken) {
-        console.log('⚠️ AuthManager: No token found during periodic check');
+        // No token - stop periodic verification silently
         this.stopPeriodicTokenVerification();
         return;
       }
 
-      // Call /api/auth/verify endpoint
+      // Call /api/auth/verify endpoint silently
       const verifyResponse = await apiService.verifyToken();
 
       if (verifyResponse.success) {
-        // Token is still valid
-        console.log('✅ AuthManager: Token verified successfully during periodic check');
+        // Token is still valid - update state silently
         this.updateState({
           isAuthenticated: true,
           user: verifyResponse.user,
           lastCheck: Date.now()
         });
       } else {
-        // Token is invalid or expired, need to refresh
-        console.log('⚠️ AuthManager: Token invalid during periodic check, refreshing...');
+        // Token is invalid or expired, refresh silently
+        console.log('🔄 AuthManager: Token expired, refreshing silently...');
         await this.refreshTokenWithParaAuth();
       }
-    } catch (error) {
-      console.error('❌ AuthManager: Periodic token verification failed:', error);
-      // Try to refresh token on error
-      await this.refreshTokenWithParaAuth();
+    } catch (error: any) {
+      // Handle 403 Forbidden and other errors
+      if (error?.message?.includes('403') || error?.message?.includes('Forbidden') || error?.message?.includes('invalid') || error?.message?.includes('expired')) {
+        console.log('🔄 AuthManager: Token invalid (403), refreshing silently...');
+        await this.refreshTokenWithParaAuth();
+      } else {
+        // Other errors - log but continue silently
+        console.warn('⚠️ AuthManager: Silent token verification error (will retry in 5 min):', error?.message);
+      }
     }
   }
 
   /**
    * Refresh token by calling /api/auth/para-auth with Para client
+   * This is called silently in the background every 5 minutes
    */
   private async refreshTokenWithParaAuth(): Promise<void> {
     try {
-      console.log('🔄 AuthManager: Refreshing token with Para auth...');
-
       if (!this.state.isWalletConnected || !this.state.walletAddress) {
-        console.log('⚠️ AuthManager: Cannot refresh - wallet not connected');
-        return;
-      }
-
-      if (!this.paraClient) {
-        console.log('⚠️ AuthManager: Para client not available for token refresh');
-        console.log('💡 AuthManager: User will need to re-authenticate manually');
-
-        // Clear authentication state
-        this.updateState({
-          isAuthenticated: false,
-          user: null,
-          token: null
-        });
-
-        // Stop periodic verification since we lost auth
+        // Wallet not connected - stop verification silently
         this.stopPeriodicTokenVerification();
         return;
       }
 
-      // Call /api/auth/para-auth to get new bearer token
+      if (!this.paraClient) {
+        // Para client not available - user needs to reconnect wallet
+        // Don't clear authentication state immediately, just log a warning
+        console.warn('⚠️ AuthManager: Para client not available, user may need to reconnect wallet');
+        return;
+      }
+
+      // Call /api/auth/para-auth to get new bearer token silently
       // The authenticateWithPara method will get the verification token internally
-      console.log('📡 AuthManager: Calling /api/auth/para-auth to refresh token...');
       const result = await this.sessionManager.authenticateWithPara(this.paraClient, this.state.walletAddress);
 
       if (result?.success && result.token) {
-        console.log('✅ AuthManager: Token refresh successful!');
-
-        // Update state with new token
+        // Token refresh successful - update state silently
         this.updateState({
           isAuthenticated: true,
           user: result.user,
@@ -347,52 +340,39 @@ class AuthManager {
           lastCheck: Date.now()
         });
 
-        // Continue periodic verification
-        console.log('🕐 AuthManager: Continuing periodic token verification');
+        // Update localStorage with new token
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('auth_token', result.token);
+        }
+
+        console.log('✅ AuthManager: Token refreshed silently in background');
       } else {
-        console.log('❌ AuthManager: Token refresh failed, clearing authentication');
-
-        // Clear authentication state
-        this.updateState({
-          isAuthenticated: false,
-          user: null,
-          token: null
-        });
-
-        // Stop periodic verification since we lost auth
-        this.stopPeriodicTokenVerification();
+        // Token refresh failed - keep trying in next interval
+        console.warn('⚠️ AuthManager: Silent token refresh failed (will retry in 5 min)');
       }
-    } catch (error) {
-      console.error('❌ AuthManager: Failed to refresh token with Para auth:', error);
-
-      // Clear authentication state on error
-      this.updateState({
-        isAuthenticated: false,
-        user: null,
-        token: null
-      });
-
-      // Stop periodic verification since we lost auth
-      this.stopPeriodicTokenVerification();
+    } catch (error: any) {
+      // Don't clear authentication state on error - just log and retry in next interval
+      console.warn('⚠️ AuthManager: Silent token refresh error (will retry in 5 min):', error?.message);
     }
   }
 
   /**
-   * Start periodic token verification (every 30 minutes)
+   * Start periodic token verification (every 5 minutes)
+   * Runs silently in the background without affecting the UI
    */
   private startPeriodicTokenVerification(): void {
     // Clear any existing interval
     this.stopPeriodicTokenVerification();
 
-    console.log('🕐 AuthManager: Starting periodic token verification (every 30 minutes)');
+    console.log('🕐 AuthManager: Starting periodic token verification (every 5 minutes)');
 
     // Set up interval for periodic checks
     this.tokenVerificationInterval = setInterval(() => {
       this.verifyTokenPeriodically();
     }, this.TOKEN_CHECK_INTERVAL);
 
-    // Also run immediately to verify current token
-    this.verifyTokenPeriodically();
+    // Run first check after 5 minutes (don't run immediately to avoid conflicts with initialization)
+    // This ensures silent background operation without UI interruption
   }
 
   /**

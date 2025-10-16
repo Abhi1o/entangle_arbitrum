@@ -48,7 +48,7 @@ class CreatorMeetingService {
       
       const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/meetings/access-creator`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/access-creator`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -145,6 +145,10 @@ export class TransactionService {
    * Convert Ethers receipt to Viem receipt format
    */
   private convertEthersReceiptToViem(ethersReceipt: any): TransactionReceipt {
+    console.log('🔍 TransactionService: Converting ethers receipt to viem format');
+    console.log('🔍 TransactionService: Ethers receipt transactionHash:', ethersReceipt.transactionHash);
+    console.log('🔍 TransactionService: Full ethers receipt:', ethersReceipt);
+    
     return {
       transactionHash: ethersReceipt.transactionHash as `0x${string}`,
       status: ethersReceipt.status === 1 ? 'success' : 'reverted',

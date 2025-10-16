@@ -976,6 +976,35 @@ export class MeetingAuctionService {
   }
 
   /**
+   * Schedule meeting (required before NFT burn)
+   */
+  async scheduleMeeting(auctionId: bigint, accessHash: string): Promise<TransactionReceipt> {
+    if (!this.transactionService) {
+      throw new Error('Transaction service not initialized');
+    }
+
+    try {
+      const data = encodeFunctionData({
+        abi: MEETING_AUCTION_ABI as readonly unknown[],
+        functionName: 'scheduleMeeting',
+        args: [auctionId, accessHash]
+      });
+
+      const config = getNetworkConfig(this.network);
+      const receipt = await this.transactionService.signAndSendTransaction({
+        to: config.contractAddress,
+        data,
+        value: BigInt(0)
+      });
+
+      return receipt;
+    } catch (error) {
+      console.error('❌ Failed to schedule meeting:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Get user's bid stats for an auction (NEW CONTRACT FUNCTION)
    */
   async getUserBidStats(auctionId: bigint, userAddress: Address): Promise<{
@@ -1253,7 +1282,7 @@ export class MeetingAuctionService {
     }
 
     // Validate host address
-    if (!hostAddress || hostAddress === 'undefined' || hostAddress === '0x0000000000000000000000000000000000000000') {
+    if (!hostAddress || hostAddress === '0x0000000000000000000000000000000000000000') {
       console.warn('⚠️ Invalid host address provided to getHostDashboard:', hostAddress);
       return {
         liveAuctionIds: [],

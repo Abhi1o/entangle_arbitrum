@@ -987,14 +987,36 @@ const HostEventDetails = () => {
     }, 1000);
   };
 
-  // Handle creator joining meeting
-  const handleCreatorJoinMeeting = () => {
+  // Handle creator joining meeting - Schedule meeting first, then open modal
+  const handleCreatorJoinMeeting = async () => {
     if (!auctionData) {
       toast.error('Auction information not available');
       return;
     }
 
-    setIsCreatorMeetingModalOpen(true);
+    if (!contractService) {
+      toast.error('Contract service not available');
+      return;
+    }
+
+    try {
+      // Step 1: Schedule meeting on smart contract (sets meetingScheduled = true)
+      console.log('📅 Host: Scheduling meeting for auction', auctionData.id);
+      toast.info('Scheduling meeting...');
+      
+      const meetingAccessHash = `meeting_${auctionData.id}_${Date.now()}`;
+      const receipt = await contractService.scheduleMeeting(BigInt(auctionData.id), meetingAccessHash);
+      
+      console.log('✅ Host: Meeting scheduled successfully:', receipt.transactionHash);
+      toast.success('Meeting scheduled! Winner can now burn NFT to join.');
+      
+      // Step 2: Open creator meeting modal
+      setIsCreatorMeetingModalOpen(true);
+      
+    } catch (error: any) {
+      console.error('❌ Host: Failed to schedule meeting:', error);
+      toast.error('Failed to schedule meeting: ' + (error.message || 'Unknown error'));
+    }
   };
 
   const handleBidSuccess = () => {
@@ -1388,10 +1410,10 @@ const HostEventDetails = () => {
                       onClick={handleCreatorJoinMeeting}
                       className="rounded-md-med px-4 text-sm w-full bg-green-600 hover:bg-green-700"
                     >
-                      Join Meeting
+                      Schedule & Join Meeting
                     </Button>
                     <p className="text-xs text-green-400 text-center">
-                      Check meeting status and join when winner burns NFT
+                      Schedule meeting and enable winner to burn NFT
                     </p>
                   </>
                 )}
@@ -1402,13 +1424,23 @@ const HostEventDetails = () => {
                 {isWinnerWithNFT && auctionData.isEnded ? (
                   <>
                     <Button
-                      className="rounded-md-med px-4 text-sm w-full bg-red-600 hover:bg-red-700"
+                      className="rounded-md-med px-4 text-sm w-full flex items-center justify-center gap-2 font-bold bg-action-primary hover:bg-action-primary/70 text-black shadow-none border-0 transition-all duration-150"
+                      style={{ boxShadow: "0 1px 8px 0 rgba(246,219,82,0.12)" }}
                       onClick={handleBurnNFTForMeeting}
                     >
-                      <Flame className="h-4 w-4 mr-2" />
+                      <Flame className="h-4 w-4 mr-1" />
                       Burn NFT to Join Meeting
                     </Button>
-                    <p className="text-xs text-yellow-400 text-center">
+                    <Button
+                      className="rounded-md-med px-4 text-sm w-full flex items-center justify-center gap-2 font-semibold bg-black border-2 border-action-primary text-action-primary hover:bg-zinc-900 hover:border-action-primary transition-all duration-150"
+                      style={{ boxShadow: "0 0px 6px 0 rgba(255,255,0,0.04)" }}
+                      onClick={() => {
+                        toast.info('List for sale feature coming soon!');
+                      }}
+                    >
+                      List for Sale
+                    </Button>
+                    <p className="text-xs mt-1 text-action-primary text-center font-medium tracking-wide">
                       You won this auction! Burn your NFT to access the meeting.
                     </p>
                   </>
