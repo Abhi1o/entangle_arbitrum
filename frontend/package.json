@@ -34,6 +34,7 @@
     "@getpara/react-sdk": "^2.0.0-alpha.53",
     "@getpara/user-management-client": "^2.0.0-alpha.53",
     "@hookform/resolvers": "^3.9.1",
+    "@jitsi/react-sdk": "^1.4.4",
     "@leapwallet/cosmos-social-login-capsule-provider": "0.0.41",
     "@lottiefiles/dotlottie-react": "^0.16.2",
     "@radix-ui/react-accordion": "1.2.2",
