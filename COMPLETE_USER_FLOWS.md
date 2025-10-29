@@ -393,3 +393,4 @@ Based on comprehensive codebase analysis, here are the detailed flows for both u
 1. **Connect wallet** → **Authenticate** → **Browse events** → **Place bids** → **Win auctions** → **Receive NFTs** → **Burn NFTs** → **Access meetings**
 
 Both flows are **seamlessly integrated** with the same authentication system, dashboard interface, and meeting technology, providing a **unified professional experience** for all users! 🎉
+

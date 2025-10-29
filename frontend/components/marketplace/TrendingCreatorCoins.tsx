@@ -29,7 +29,7 @@ const TrendingCreatorCoins: React.FC<TrendingCreatorCoinsProps> = ({ className =
   return (
     <div className={`w-full ${className}`}>
       {/* Section Header - Exact match to Figma */}
-      <div className="flex items-center justify-between mb-6">
+      {/* <div className="flex items-center justify-between mb-6">
         <h2 className="text-2xl font-bold text-white">Trending creators</h2>
         <div className="flex items-center space-x-2">
           <span className="text-white text-sm">Show more</span>
@@ -37,7 +37,7 @@ const TrendingCreatorCoins: React.FC<TrendingCreatorCoinsProps> = ({ className =
             <ChevronRight className="w-3 h-3 text-white" />
           </button>
         </div>
-      </div>
+      </div> */}
 
       {/* Loading State */}
       {isLoading && (

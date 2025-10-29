@@ -15,7 +15,6 @@ import TrendingCreatorCoins from "@/components/marketplace/TrendingCreatorCoins"
 import DemoPoolCreator from "@/components/marketplace/DemoPoolCreator";
 import TradingDashboard from "@/components/marketplace/TradingDashboard";
 import AuctionStateManager from "@/components/ui/auction-state-manager";
-import ExpiredAuctionsManager from "@/components/auction/ExpiredAuctionsManager";
 import NoActiveAuctions from "@/components/auction/NoActiveAuctions";
 
   // Interface for auction data from smart contract (matches the actual struct)
@@ -74,6 +73,10 @@ const MarketPlace = () => {
   const [hoveredCard, setHoveredCard] = useState<number | null>(null);
   const [isDemoPoolCreatorOpen, setIsDemoPoolCreatorOpen] = useState(false);
   const [showAllAuctions, setShowAllAuctions] = useState(false);
+  // Lazy-loaded ended auctions state (loaded on demand)
+  const [endedAuctions, setEndedAuctions] = useState<AuctionData[]>([]);
+  const [isEndedLoading, setIsEndedLoading] = useState(false);
+  const [endedLoaded, setEndedLoaded] = useState(false);
   const { isLoggedIn } = useAuth();
   const account = useAccount();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -100,7 +103,7 @@ const MarketPlace = () => {
     setAuctions: (auctions: AuctionData[]) => void,
     forceRefresh = false
   ) => {
-    console.log('🚀 Marketplace: fetchAllAuctions called');
+    console.log('🚀 Marketplace: fetchAllAuctions called (active only)');
     
     const cacheKey = `marketplace-auctions-${userAddress || 'anonymous'}`;
     const now = Date.now();
@@ -136,28 +139,21 @@ const MarketPlace = () => {
         console.log('✅ MeetingAuctionService initialized in read-only mode.');
       }
       
-      console.log('🌐 Attempting to fetch all auctions from the blockchain...');
+      console.log('🌐 Attempting to fetch ACTIVE auctions from the blockchain...');
 
-      // First, let's check the auction counter
-      const auctionCounter = await service.getAuctionCounter();
-      console.log('📊 Auction counter from blockchain:', auctionCounter?.toString() || '0');
+      // Fetch only active auctions for initial load
+      const activeOnly = await service.getActiveAuctionsSafe();
+      console.log('📋 Active auctions fetched from blockchain:', activeOnly.length);
 
-      // Get all auctions (active and ended)
-      const allAuctions = await service.getAllAuctionsSafe();
-      console.log('📋 All auctions fetched from blockchain:', allAuctions.length);
-      
-      if (allAuctions.length === 0) {
-        setError('No auctions found. Be the first to create one!');
-        console.log('ℹ️ No auctions exist on the blockchain.');
+      if (activeOnly.length === 0) {
         setAuctions([]);
         return;
       }
 
-      console.log(`✅ Successfully fetched ${allAuctions.length} valid auctions from the blockchain.`);
-      console.log(" all ac=uction ,", allAuctions);
+      console.log(`✅ Successfully fetched ${activeOnly.length} active auctions from the blockchain.`);
       // Transform contract data to frontend format
       const validAuctions: AuctionData[] = await Promise.all(
-        allAuctions
+        activeOnly
           .filter((auction: any): auction is ContractAuction => 
             auction && 
             auction.id && 
@@ -254,7 +250,7 @@ const MarketPlace = () => {
           })
       );
 
-      console.log('🔄 Marketplace: Setting auctions data:', validAuctions.length, 'auctions');
+      console.log('🔄 Marketplace: Setting ACTIVE auctions data:', validAuctions.length, 'auctions');
       setAuctions(validAuctions);
       
       // Update cache
@@ -403,10 +399,9 @@ const MarketPlace = () => {
   return (
     <AuctionStateManager fetchFunction={fetchAllAuctions}>
       {({ auctions, setLoading, setError, setAuctions, fetchAllAuctions: stateFetchAllAuctions }) => {
-  // Categorize auctions into active and ended
-  const activeAuctions = auctions.filter(auction => !auction.isEnded);
-  const endedAuctions = auctions.filter(auction => auction.isEnded);
-  
+  // Active auctions are the ones loaded initially
+  const activeAuctions = auctions;
+
   // Get trending auctions (first 8 active auctions)
   const trendingAuctions = showAllAuctions ? activeAuctions : activeAuctions.slice(0, 8);
   
@@ -434,13 +429,8 @@ const MarketPlace = () => {
           {/* Trading Dashboard Section */}
           <div className="w-full my-8 mb-14">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold text-white">Trading Dashboard</h2>
-              <button
-                onClick={() => setIsDemoPoolCreatorOpen(true)}
-                className="px-4 py-2 bg-gradient-to-r from-[#FEDE9D] to-[#E5C784] text-black font-semibold rounded-xl hover:from-[#FFE5A8] hover:to-[#EDD094] transition-all duration-300 text-sm"
-              >
-                Create Demo Pool
-              </button>
+              {/* <h2 className="text-2xl font-bold text-white">Trading Dashboard</h2> */}
+              
             </div>
             <TradingDashboard />
           </div>
@@ -505,15 +495,109 @@ const MarketPlace = () => {
             </div>
           </div>
 
-          {/* Expired Auctions Section (for ending) */}
-          <ExpiredAuctionsManager onAuctionsUpdated={stateFetchAllAuctions} />
 
-          {/* Ended Auctions Section */}
-          {endedAuctions.length > 0 && (
-            <div className="w-full my-8">
+          {/* Ended Auctions Section - Lazy Loaded */}
+          <div className="w-full my-8">
+            <div className="flex items-center justify-between mb-2">
               <TextHeading title="Ended Auctions" className="text-h1" />
-              <p className="text-gray-600 mt-2">View completed auctions and their results</p>
+              <button
+                onClick={async () => {
+                  try {
+                    setIsEndedLoading(true);
+                    if (endedLoaded) {
+                      // Already loaded once, just toggle visibility
+                      setEndedLoaded(true);
+                      return;
+                    }
+                    console.log('🌐 Fetching ENDED auctions on demand...');
+                    const service = MeetingAuctionService.getInstance('FUJI');
+                    await service.initializeReadOnly();
+                    const endedRaw = await service.getEndedAuctionsSafe();
 
+                    const transform = async (auction: ContractAuction): Promise<AuctionData> => {
+                      const formatEtherValue = (value: bigint) => {
+                        try {
+                          const weiValue = Number(value);
+                          const etherValue = weiValue / Math.pow(10, 18);
+                          return etherValue.toFixed(3);
+                        } catch (error) {
+                          return '0.000';
+                        }
+                      };
+                      const formatTimestamp = (timestamp: bigint) => {
+                        try {
+                          return new Date(Number(timestamp) * 1000).toISOString().split('T')[0];
+                        } catch (error) {
+                          return new Date().toISOString().split('T')[0];
+                        }
+                      };
+                      const formatTime = (timestamp: bigint) => {
+                        try {
+                          return new Date(Number(timestamp) * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+                        } catch (error) {
+                          return '00:00';
+                        }
+                      };
+                      const calculateTimeRemaining = async (endBlock: bigint) => {
+                        try {
+                          const currentBlock = await service.getCurrentBlockNumber();
+                          const blocksRemaining = Number(endBlock) - Number(currentBlock);
+                          const secondsPerBlock = 2;
+                          const secondsRemaining = blocksRemaining * secondsPerBlock;
+                          if (secondsRemaining <= 0) return Date.now();
+                          return Date.now() + secondsRemaining * 1000;
+                        } catch (error) {
+                          const hoursToAdd = Math.floor(Math.random() * 168) + 24;
+                          return Date.now() + hoursToAdd * 60 * 60 * 1000;
+                        }
+                      };
+                      return {
+                        id: Number(auction.id),
+                        host: auction.host,
+                        twitterId: auction.hostTwitterId || `user_${auction.id}`,
+                        startTime: await calculateTimeRemaining(auction.startBlock),
+                        endTime: await calculateTimeRemaining(auction.endBlock),
+                        duration: Number(auction.duration),
+                        reservePrice: formatEtherValue(auction.reservePrice),
+                        highestBid: auction.highestBid > BigInt(0) ? formatEtherValue(auction.highestBid) : formatEtherValue(auction.reservePrice),
+                        highestBidder: auction.highestBidder,
+                        meetingDuration: Number(auction.duration),
+                        metadataIPFS: auction.meetingMetadataIPFS || '',
+                        isActive: !auction.ended && auction.endBlock > BigInt(0),
+                        isEnded: auction.ended,
+                        nftTokenId: auction.nftTokenId > BigInt(0) ? Number(auction.nftTokenId) : undefined,
+                        eventName: auction.eventName || `Event #${auction.id}`,
+                        sellerName: auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`,
+                        dateOfEvent: formatTimestamp(auction.eventDate),
+                        startTimeFormatted: formatTime(auction.eventStartTime),
+                        endTimeFormatted: formatTime(auction.eventEndTime),
+                        profilePicture: auction.profilePicture || '/assets/home-page/person.png',
+                        endTimeMs: await calculateTimeRemaining(auction.endBlock),
+                        startTimeMs: await calculateTimeRemaining(auction.startBlock)
+                      };
+                    };
+
+                    const transformed = await Promise.all(
+                      endedRaw
+                        .filter((auction: any): auction is ContractAuction => auction && auction.id && auction.host && auction.reservePrice !== undefined)
+                        .map(transform)
+                    );
+                    setEndedAuctions(transformed);
+                    setEndedLoaded(true);
+                    console.log('✅ Ended auctions loaded:', transformed.length);
+                  } catch (e) {
+                    console.error('❌ Failed to load ended auctions:', e);
+                  } finally {
+                    setIsEndedLoading(false);
+                  }
+                }}
+                className="px-4 py-2 bg-gradient-to-r from-[#FEDE9D] to-[#E5C784] text-black font-semibold rounded-xl hover:from-[#FFE5A8] hover:to-[#EDD094] transition-all duration-300 text-sm"
+              >
+                {isEndedLoading ? 'Loading...' : (endedLoaded ? 'Refresh Ended Auctions' : 'Load Ended Auctions')}
+              </button>
+            </div>
+
+            {endedLoaded && (
               <div className="mt-6">
                 <div className="flex overflow-x-auto p-5 sm:pb-0 sm:grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4 gap-8 sm:gap-10 md:gap-12 lg:gap-14 xl:gap-16 scrollbar-hide">
                   {endedAuctions.map((auction) => {
@@ -544,20 +628,13 @@ const MarketPlace = () => {
                   })}
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </Container>
       </main>
       
       {/* Demo Pool Creator Modal */}
-      <DemoPoolCreator
-        isOpen={isDemoPoolCreatorOpen}
-        onClose={() => setIsDemoPoolCreatorOpen(false)}
-        onPoolCreated={() => {
-          console.log('Demo pool created successfully!');
-          // You could refresh the trending creators here if needed
-        }}
-      />
+      
     </div>
         );
       }}

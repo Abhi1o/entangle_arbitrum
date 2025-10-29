@@ -262,8 +262,8 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogOverlay className="bg-black/95 backdrop-blur-xl" />
-      <DialogContent className="max-w-md w-full mx-4 bg-black/40 backdrop-blur-2xl border border-white/5 rounded-3xl p-0 max-h-[90vh] overflow-y-auto shadow-2xl shadow-white/5">
+      <DialogOverlay className="bg-black/80 backdrop-blur-2xl" />
+      <DialogContent className="w-full max-w-2xl mx-auto bg-white/[0.05] backdrop-blur-3xl border border-white/10 rounded-3xl p-0 max-h-[90vh] overflow-y-auto no-scrollbar overflow-auto shadow-2xl shadow-white/5 [&>button]:hidden">
         {/* Hidden DialogTitle for accessibility - required by Radix UI */}
         <DialogTitle className="sr-only">
           {activeTab === 'buy' ? 'Buy' : 'Sell'} {creatorCoin.name} ({creatorCoin.symbol})
@@ -280,11 +280,11 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
           
           <div className="flex items-center space-x-3 mb-1">
             <div className="relative">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10 flex items-center justify-center overflow-hidden">
-              <img 
-                src={creatorCoin.avatar} 
+              <div className="w-11 h-11 rounded-full bg-gradient-to-br from-white/10 to-white/5 border-2 border-white/20 flex items-center justify-center overflow-hidden">
+              <img
+                src={creatorCoin.avatar}
                 alt={creatorCoin.name}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover rounded-full"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = "/assets/home-page/person.png";
                 }}
@@ -338,7 +338,7 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
           </div>
 
           {/* Price Chart - Futuristic Minimal */}
-          <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-4 border border-white/10 backdrop-blur-sm h-44">
+          <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-4 border border-white/10 backdrop-blur-sm h-44 ">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center space-x-2.5">
                 <span className="text-white font-semibold text-xl tracking-tight">
@@ -418,13 +418,13 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
             <div className="space-y-2 mb-2">
               <label className="text-white/40 text-xs font-medium tracking-wide uppercase">From</label>
               <div className="relative">
-                <div className="flex items-center bg-black/40 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:border-white/20 transition-all duration-300 group">
+                <div className="flex items-center bg-black/40 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:border-white/20 transition-all duration-300 group ">
                 <input
                   type="number"
                   value={fromAmount}
                   onChange={(e) => handleAmountChange(e.target.value, 'from')}
                   placeholder="0.0"
-                    className="flex-1 bg-transparent text-white text-2xl font-semibold outline-none placeholder:text-white/20"
+                    className="flex-1 bg-transparent text-white text-xl sm:text-2xl font-semibold outline-none placeholder:text-white/20 min-w-0"
                 />
                   <div className="flex items-center space-x-3">
                     <div className="text-right mr-3">
@@ -455,13 +455,13 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
             <div className="space-y-2 mb-5">
               <label className="text-white/40 text-xs font-medium tracking-wide uppercase">To</label>
               <div className="relative">
-                <div className="flex items-center bg-black/40 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:border-white/20 transition-all duration-300 group">
+                <div className="flex items-center bg-black/40 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:border-white/20 transition-all duration-300 group ">
                 <input
                   type="number"
                   value={toAmount}
                   onChange={(e) => handleAmountChange(e.target.value, 'to')}
                   placeholder="0.0"
-                    className="flex-1 bg-transparent text-white text-2xl font-semibold outline-none placeholder:text-white/20"
+                    className="flex-1 bg-transparent text-white text-xl sm:text-2xl font-semibold outline-none placeholder:text-white/20 min-w-0"
                 />
                   <div className="flex items-center space-x-3">
                     <div className="text-right mr-3">
@@ -470,7 +470,7 @@ const BuySellSwapModal: React.FC<BuySellSwapModalProps> = ({
                   </div>
                 </div>
                     <div className="flex items-center space-x-2 bg-white/5 backdrop-blur-sm rounded-xl px-3 py-2 border border-white/10">
-                      <div className="w-5 h-5 rounded-full flex items-center justify-center overflow-hidden border border-white/10">
+                      <div className="w-5 h-5 rounded-full flex items-center justify-center  border border-white/10">
                     <img 
                       src={creatorCoin.avatar} 
                       alt={creatorCoin.symbol}

@@ -5,7 +5,7 @@ import React from "react";
 
 const MarketPlaceLayout = ({ children }: { children: React.ReactNode }) => {
     return (
-        <div className="min-h-screen text-gray-300 font-sans bg-gradient-to-br from-gray-900 via-black to-gray-900">
+        <div className="min-h-screen text-gray-300 font-sans bg-gradient-to-br from-black via-black to-primary/20">
             <main>
                 <DashHeader />
                 <Container>{children}</Container>

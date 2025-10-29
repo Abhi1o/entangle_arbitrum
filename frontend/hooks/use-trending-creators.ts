@@ -1,5 +1,5 @@
 "use client"
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { CreatorTokenService } from '@/lib/contract/creator-token-service';
 import { usePara } from '@/components/providers/para-provider';
 import { useCreatorTrading } from './use-creator-trading';
@@ -29,19 +29,58 @@ export const useTrendingCreators = (limit: number = 7): UseTrendingCreatorsRetur
   const [trendingCreators, setTrendingCreators] = useState<TrendingCreator[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Cache to prevent duplicate fetches
+  const fetchCacheRef = useRef<{
+    lastFetch: number;
+    data: TrendingCreator[];
+    serviceId: string | null;
+  }>({
+    lastFetch: 0,
+    data: [],
+    serviceId: null
+  });
+
+  // Track if initial fetch has been triggered to prevent multiple calls
+  const hasFetchedRef = useRef(false);
+
+  const CACHE_DURATION = 30000; // 30 seconds cache
 
   // Get wallet connection from Para
   const { isConnected, address } = usePara();
-  
+
   // Use the trading hook for better integration
   const { tokenService, isInitializing } = useCreatorTrading();
 
   // No more mock data - we use real data from smart contracts
 
-  const fetchTrendingCreators = useCallback(async () => {
+  const fetchTrendingCreators = useCallback(async (forceRefresh = false) => {
     try {
+      // Check cache first
+      const now = Date.now();
+      const serviceId = tokenService ? 'ready' : 'not-ready';
+
+      if (!forceRefresh &&
+          fetchCacheRef.current.serviceId === serviceId &&
+          fetchCacheRef.current.lastFetch > 0 &&
+          now - fetchCacheRef.current.lastFetch < CACHE_DURATION &&
+          fetchCacheRef.current.data.length > 0) {
+        console.log('📦 Using cached trending creators data');
+        setTrendingCreators(fetchCacheRef.current.data.slice(0, limit));
+        setIsLoading(false);
+        hasFetchedRef.current = true;
+        return;
+      }
+
+      // Prevent duplicate fetches (unless forcing refresh)
+      if (!forceRefresh && hasFetchedRef.current && !tokenService) {
+        console.log('⏭️ Skipping duplicate fetch - already fetching or fetched');
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
+      hasFetchedRef.current = true;
       
       console.log('🔍 Fetching ALL available creator tokens for trading...');
       console.log('📊 Wallet connected:', isConnected);
@@ -160,11 +199,26 @@ export const useTrendingCreators = (limit: number = 7): UseTrendingCreatorsRetur
       // If we found creators, use them
       if (allCreators.length > 0) {
         console.log(`✅ Found ${allCreators.length} creator tokens available for trading`);
-        setTrendingCreators(allCreators.slice(0, limit));
+        const limitedCreators = allCreators.slice(0, limit);
+        
+        // Update cache
+        fetchCacheRef.current = {
+          lastFetch: Date.now(),
+          data: allCreators,
+          serviceId: serviceId
+        };
+        
+        setTrendingCreators(limitedCreators);
       } else {
         console.log('ℹ️ No creator tokens found. Showing empty state.');
         
-        // Show empty state instead of mock data
+        // Update cache even for empty results
+        fetchCacheRef.current = {
+          lastFetch: Date.now(),
+          data: [],
+          serviceId: serviceId
+        };
+        
         setTrendingCreators([]);
       }
       
@@ -178,12 +232,16 @@ export const useTrendingCreators = (limit: number = 7): UseTrendingCreatorsRetur
   }, [limit, tokenService, isConnected, address]);
 
   const refetch = useCallback(() => {
-    fetchTrendingCreators();
+    fetchTrendingCreators(true); // Force refresh
   }, [fetchTrendingCreators]);
 
   useEffect(() => {
-    fetchTrendingCreators();
-  }, [fetchTrendingCreators]);
+    // Only fetch if service is ready, not initializing, and haven't fetched yet
+    if (!isInitializing && tokenService && !hasFetchedRef.current) {
+      console.log('🚀 Initial fetch triggered - service is ready');
+      fetchTrendingCreators(false);
+    }
+  }, [isInitializing, tokenService, fetchTrendingCreators]); // Depend on service readiness
 
   return {
     trendingCreators,

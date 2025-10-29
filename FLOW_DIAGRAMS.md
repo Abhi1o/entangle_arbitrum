@@ -257,3 +257,4 @@ Receive NFTs → Burn NFTs → Access Meetings
 - 🔥 **Attendee**: NFT burning, bidding, auction participation
 
 Both flows are **seamlessly integrated** providing a **unified professional experience**! 🚀
+
