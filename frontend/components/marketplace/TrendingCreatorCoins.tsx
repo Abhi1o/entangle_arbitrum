@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useTrendingCreators } from '../../hooks/use-trending-creators';
 import BuySellSwapModal from './BuySellSwapModal';
+import { RiVerifiedBadgeFill } from 'react-icons/ri';
+import { motion } from 'framer-motion';
 
 interface TrendingCreatorCoinsProps {
   className?: string;
@@ -94,54 +96,50 @@ const TrendingCreatorCoins: React.FC<TrendingCreatorCoinsProps> = ({ className =
         </div>
       )}
 
-      {/* Creator Coins Cards - Dark theme matching marketplace cards */}
+      {/* Creator Coins Cards - Clean & Modern */}
       {!isLoading && !error && trendingCreators.length > 0 && (
-        <div className="flex overflow-x-auto gap-10 p-5 ">
+        <div className="flex overflow-x-auto gap-4 pb-2 scrollbar-hide">
           {trendingCreators.map((coin: any) => {
             const isPositive = coin.change >= 0;
             const changeColor = isPositive ? 'text-green-400' : 'text-red-400';
-            
+
             return (
               <div key={coin.id} className="flex-shrink-0">
-                <div 
+                <div
                   onClick={() => handleCreatorClick(coin)}
-                  className="relative border border-gray-800 bg-black rounded-3xl p-2 w-72 h-28 flex items-center hover:border-gray-700 transition-colors cursor-pointer"
+                  className="relative bg-gradient-to-br from-white/5 to-white/[0.02] border border-white/10 rounded-2xl p-5 w-[308px] flex items-center hover:border-white/20 hover:from-white/[0.07] transition-all duration-300 cursor-pointer group"
                 >
-                  {/* Rank Badge - Clean and minimal */}
-                  {/* <div className="absolute -top-2 -left-2 w-6 h-6 bg-gray-200 rounded-full flex items-center justify-center border border-gray-300">
-                    <span className="text-black font-bold text-xs">{coin.rank}</span>
-                  </div> */}
-
-                  {/* Avatar - Left side, clean design */}
-                  <div className="w-24 h-24 rounded-2xl bg-gray-900 border border-gray-800 flex items-center justify-center mr-4 overflow-hidden">
-                    <img 
-                      src={coin.avatar || "/assets/home-page/person.png"} 
+                  {/* Avatar - Left side with rounded border */}
+                  <div className="w-16 h-16 rounded-[15px] bg-gradient-to-br from-white/10 to-white/5 border border-white/20 flex items-center justify-center mr-4 overflow-hidden flex-shrink-0">
+                    <img
+                      src={coin.avatar || "/assets/home-page/person.png"}
                       alt={coin.name}
-                      className="w-full h-full object-cover rounded-2xl"
+                      className="w-full h-full object-cover rounded-[15px]"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = "/assets/home-page/person.png";
                       }}
                     />
                   </div>
 
-                  {/* Details - Right side, clean layout */}
-                  <div className="flex-1 justify-between flex flex-col space-y-9">
+                  {/* Details - Right side with proper spacing */}
+                  <div className="flex-1 flex flex-col justify-center space-y-2">
                     {/* Creator Name with Verification */}
-                    <div className="flex items-center space-x-2 mb-1">
-                      <span className="text-white font-medium text-xl">{coin.name}</span>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-white font-semibold text-base tracking-tight">{coin.name}</span>
                       {coin.verified && (
-                        <div className="w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center">
-                          <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                          </svg>
-                        </div>
+                         <motion.div>
+                         <RiVerifiedBadgeFill
+                           color="#2BA4F3"
+                           className="w-3 h-3 drop-shadow-lg"
+                         />
+                       </motion.div>
                       )}
                     </div>
 
-                    {/* Price and Change - Clean layout */}
-                    <div className="flex items-center space-x-6">
-                      <span className="text-white font-semibold text-base">{coin.price}</span>
-                      <span className={`text-base font-medium ${changeColor}`}>
+                    {/* Price and Change - Clean & Compact */}
+                    <div className="flex items-center space-x-3 justify-between">
+                      <span className="text-white font-bold text-lg tracking-tight">{coin.price}</span>
+                      <span className={`text-sm font-semibold ${changeColor}`}>
                         {coin.changePercent}
                       </span>
                     </div>
@@ -150,13 +148,8 @@ const TrendingCreatorCoins: React.FC<TrendingCreatorCoinsProps> = ({ className =
               </div>
             );
             })}
+
           
-          {/* Navigation Arrow - Clean design */}
-          <div className="flex-shrink-0 flex items-center">
-            <button className="w-10 h-10 bg-gray-900 border border-gray-800 rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors">
-              <ChevronRight className="w-5 h-5 text-gray-400" />
-            </button>
-          </div>
         </div>
       )}
 

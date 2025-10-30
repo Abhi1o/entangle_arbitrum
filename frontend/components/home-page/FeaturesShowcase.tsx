@@ -84,7 +84,7 @@ const FeaturesShowcase = () => {
   ];
 
   return (
-    <section className="mt-12 sm:mt-20 px-4 md:px-8 lg:px-16 xl:px-24">
+    <section className="mt-16 md:mt-32 lg:mt-40 px-4 md:px-8 lg:px-16 xl:px-24">
       <Container>
         <div className="text-center mb-12">
           <h2 className="mb-4 sm:text-d2 text-titlel font-[700] text-gradient-headings">

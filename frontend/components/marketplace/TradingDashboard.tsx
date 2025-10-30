@@ -80,55 +80,67 @@ const TradingDashboard: React.FC = () => {
   return (
     <div className="w-full space-y-8">
       {/* Trading Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-6 border border-white/10 backdrop-blur-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-[#FEDE9D] to-[#E5C784] rounded-xl flex items-center justify-center">
-              <DollarSign className="w-6 h-6 text-black" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Total Volume Card */}
+        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-5 border border-white/10 backdrop-blur-sm hover:border-white/20 transition-all duration-300">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-11 h-11 bg-gradient-to-br from-[#FEDE9D] to-[#E5C784] rounded-xl flex items-center justify-center shadow-lg shadow-[#FEDE9D]/10">
+              <DollarSign className="w-5 h-5 text-black" />
             </div>
             <div className="flex items-center space-x-1">
               {tradingStats.priceChange >= 0 ? (
-                <TrendingUp className="w-4 h-4 text-green-400" />
+                <TrendingUp className="w-3.5 h-3.5 text-green-400" />
               ) : (
-                <TrendingDown className="w-4 h-4 text-red-400" />
+                <TrendingDown className="w-3.5 h-3.5 text-red-400" />
               )}
-              <span className={`text-sm font-medium ${tradingStats.priceChange >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+              <span className={`text-xs font-semibold ${tradingStats.priceChange >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                 {tradingStats.priceChange >= 0 ? '+' : ''}{tradingStats.priceChange.toFixed(1)}%
               </span>
             </div>
           </div>
-          <h3 className="text-white/40 text-sm font-medium mb-1">Total Volume</h3>
-          <p className="text-white text-2xl font-bold">{formatCurrency(tradingStats.totalVolume)}</p>
+          <div className="space-y-1">
+            <h3 className="text-white/50 text-xs font-medium tracking-wide">Total Volume</h3>
+            <p className="text-white text-2xl font-bold tracking-tight">{formatCurrency(tradingStats.totalVolume)}</p>
+          </div>
         </div>
 
-        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-6 border border-white/10 backdrop-blur-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-blue-500/20 to-blue-600/20 rounded-xl flex items-center justify-center">
-              <Activity className="w-6 h-6 text-blue-400" />
+        {/* Total Trades Card */}
+        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-5 border border-white/10 backdrop-blur-sm hover:border-white/20 transition-all duration-300">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-11 h-11 bg-gradient-to-br from-blue-500/20 to-blue-600/20 rounded-xl flex items-center justify-center">
+              <Activity className="w-5 h-5 text-blue-400" />
             </div>
           </div>
-          <h3 className="text-white/40 text-sm font-medium mb-1">Total Trades</h3>
-          <p className="text-white text-2xl font-bold">{formatNumber(tradingStats.totalTrades)}</p>
+          <div className="space-y-1">
+            <h3 className="text-white/50 text-xs font-medium tracking-wide">Total Trades</h3>
+            <p className="text-white text-2xl font-bold tracking-tight">{formatNumber(tradingStats.totalTrades)}</p>
+          </div>
         </div>
 
-        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-6 border border-white/10 backdrop-blur-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-purple-500/20 to-purple-600/20 rounded-xl flex items-center justify-center">
-              <Users className="w-6 h-6 text-purple-400" />
+        {/* Active Pools Card */}
+        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-5 border border-white/10 backdrop-blur-sm hover:border-white/20 transition-all duration-300">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-11 h-11 bg-gradient-to-br from-purple-500/20 to-purple-600/20 rounded-xl flex items-center justify-center">
+              <Users className="w-5 h-5 text-purple-400" />
             </div>
           </div>
-          <h3 className="text-white/40 text-sm font-medium mb-1">Active Pools</h3>
-          <p className="text-white text-2xl font-bold">{tradingStats.activePools}</p>
+          <div className="space-y-1">
+            <h3 className="text-white/50 text-xs font-medium tracking-wide">Active Pools</h3>
+            <p className="text-white text-2xl font-bold tracking-tight">{tradingStats.activePools}</p>
+          </div>
         </div>
 
-        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-6 border border-white/10 backdrop-blur-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-green-500/20 to-green-600/20 rounded-xl flex items-center justify-center">
-              <BarChart3 className="w-6 h-6 text-green-400" />
+        {/* Market Cap Card */}
+        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-2xl p-5 border border-white/10 backdrop-blur-sm hover:border-white/20 transition-all duration-300">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-11 h-11 bg-gradient-to-br from-green-500/20 to-green-600/20 rounded-xl flex items-center justify-center">
+              <BarChart3 className="w-5 h-5 text-green-400" />
             </div>
           </div>
-          <h3 className="text-white/40 text-sm font-medium mb-1">Market Cap</h3>
-          <p className="text-white text-2xl font-bold">{formatCurrency(tradingStats.totalVolume * 0.8)}</p>
+          <div className="space-y-1">
+            <h3 className="text-white/50 text-xs font-medium tracking-wide">Market Cap</h3>
+            <p className="text-white text-2xl font-bold tracking-tight">{formatCurrency(tradingStats.totalVolume * 0.8)}</p>
+          </div>
         </div>
       </div>
 

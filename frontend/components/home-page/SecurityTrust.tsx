@@ -79,9 +79,9 @@ const SecurityTrust = () => {
   }, [currentIndex]);
 
   return (
-    <section className="mt-12 sm:mt-20 px-4 md:px-8 lg:px-16 xl:px-24">
-      <Container>
-        <div className="text-center mb-12">
+    <section className="mt-16 md:mt-32 lg:mt-40 px-4 md:px-8 lg:px-16 xl:px-24">
+      <Container className="container mx-auto">
+        <div className="text-center mb-16">
           <h2 className="mb-4 sm:text-d2 text-titlel font-[700] text-gradient-headings">
             Security & Trust
           </h2>
@@ -93,7 +93,7 @@ const SecurityTrust = () => {
         {/* Security Features - Clean List Design */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
           {/* Left Side - Security Features List */}
-          <div className="space-y-8">
+          <div className="space-y-14">
             {securityFeatures.map((feature, index) => (
               <div 
                 key={index}
@@ -112,12 +112,12 @@ const SecurityTrust = () => {
                 
                 <div className="space-y-2">
                   <h3 className={`text-xl font-bold transition-colors duration-300 ${
-                    index === currentIndex ? 'text-black' : 'text-gray-500'
+                    index === currentIndex ? 'text-white' : 'text-gray-200'
                   }`}>
                     {feature.title}
                   </h3>
                   {index === currentIndex && (
-                    <p className="text-base text-gray-800 leading-relaxed">
+                    <p className="text-base text-white/70 leading-relaxed">
                       {feature.description}
                     </p>
                   )}
@@ -163,31 +163,7 @@ const SecurityTrust = () => {
         </div>
 
      
-        {/* Trust Badges - Simple Design */}
-        <div className="mt-12 text-center">
-          <p className="text-white/60 mb-6">Trusted by leading security standards</p>
-          <div className="flex flex-wrap justify-center items-center gap-4">
-            {[
-              { name: "SSL Secured", icon: "🔒" },
-              { name: "Smart Contract Audited", icon: "🛡️" },
-              { name: "GDPR Compliant", icon: "📋" },
-              { name: "Open Source", icon: "💻" }
-            ].map((badge, index) => (
-              <div key={index} className="group relative rounded-2xl p-[1px] bg-gradient-to-br from-white/10 via-transparent to-white/5 hover:from-white/20 hover:to-white/10 transition-all duration-300 hover:scale-105">
-                <div className="relative rounded-2xl overflow-hidden bg-white/5 backdrop-blur-xl border border-white/10 px-4 py-3 group-hover:bg-white/10 transition-all duration-300">
-                  <div className="flex items-center gap-3">
-                    <span className="text-lg group-hover:scale-110 transition-transform duration-300">
-                      {badge.icon}
-                    </span>
-                    <span className="text-sm text-white/70 group-hover:text-white transition-colors font-medium">
-                      {badge.name}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        
       </Container>
     </section>
   );

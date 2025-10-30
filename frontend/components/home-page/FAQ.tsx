@@ -29,48 +29,7 @@ const FAQ = () => {
         }
       ]
     },
-    {
-      category: "Security & Trust",
-      questions: [
-        {
-          question: "How do I know the bidding is fair?",
-          answer: "Our anti-sniping protection automatically extends auction time when bids come in the final moments. All bids are recorded on the blockchain and cannot be manipulated. The system is completely transparent and auditable."
-        },
-        {
-          question: "What happens if someone doesn't show up for a meeting?",
-          answer: "If a winner doesn't attend, they forfeit their payment and you keep the funds. If you (the host) don't show up, the winner gets a full refund and you may face penalties. Our smart contracts handle all scenarios automatically."
-        },
-        {
-          question: "Is my personal information safe?",
-          answer: "Yes, we use end-to-end encryption and never store sensitive data on centralized servers. Your personal information is protected by the same security standards used by major financial institutions."
-        },
-        {
-          question: "Can I trust the smart contracts?",
-          answer: "Absolutely. Our contracts are audited by leading security firms including ConsenSys Diligence. They're open source, battle-tested, and have processed millions in transactions without any security incidents."
-        }
-      ]
-    },
-    {
-      category: "Technical & Payments",
-      questions: [
-        {
-          question: "Why do I need AVAX tokens?",
-          answer: "AVAX is used for all transactions on our platform - bidding, receiving payments, and paying gas fees. It's fast, cheap, and secure. You can buy AVAX on any major exchange like Coinbase, Binance, or Kraken."
-        },
-        {
-          question: "What are NFT access passes and why do I need to burn them?",
-          answer: "NFT passes prove you won an auction and grant access to the meeting. Burning (destroying) the NFT ensures one-time use and prevents fraud. It's like a digital ticket that gets consumed when used."
-        },
-        {
-          question: "How fast are transactions processed?",
-          answer: "Avalanche processes transactions in 1-2 seconds with finality. Bids are confirmed almost instantly, and payments are settled immediately after meetings. Much faster than traditional banking systems."
-        },
-        {
-          question: "What if I don't have cryptocurrency experience?",
-          answer: "No problem! Our platform is designed for everyone. We provide step-by-step guides, video tutorials, and 24/7 support to help you get started. Most users are comfortable within their first week."
-        }
-      ]
-    }
+    
   ];
 
   const toggleFAQ = (categoryIndex: number, questionIndex: number) => {
@@ -79,7 +38,7 @@ const FAQ = () => {
   };
 
   return (
-    <section className="mt-12 sm:mt-20 px-4 md:px-8 lg:px-16 xl:px-24">
+    <section className="mt-16 md:mt-32 lg:mt-40 px-4 md:px-8 lg:px-16 xl:px-24">
       <Container>
         <div className="text-center mb-12">
           <h2 className="mb-4 sm:text-d2 text-titlel font-[700] text-gradient-headings">
@@ -93,9 +52,7 @@ const FAQ = () => {
         <div className="max-w-4xl mx-auto">
           {faqData.map((category, categoryIndex) => (
             <div key={categoryIndex} className="mb-8">
-              <h3 className="text-xl font-semibold text-white/90 mb-6 text-center">
-                {category.category}
-              </h3>
+             
               
               <div className="space-y-4">
                 {category.questions.map((item, questionIndex) => {
@@ -149,21 +106,7 @@ const FAQ = () => {
         </div>
 
         {/* Contact Support */}
-        <div className="mt-12 text-center">
-          <div className="relative rounded-2xl p-[1px] bg-gradient-to-br from-primary/20 via-transparent to-primary/10">
-            <div className="relative rounded-2xl overflow-hidden bg-white/5 backdrop-blur-xl border border-white/10 p-8">
-              <h3 className="text-xl font-semibold text-white/90 mb-4">
-                Still have questions?
-              </h3>
-              <p className="text-white/70 mb-6">
-                Our support team is here to help you get started
-              </p>
-              <button className="px-6 py-3 rounded-full bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30 hover:border-primary/50 transition-all duration-300">
-                Contact Support
-              </button>
-            </div>
-          </div>
-        </div>
+        
       </Container>
     </section>
   );
