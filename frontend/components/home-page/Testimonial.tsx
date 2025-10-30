@@ -20,7 +20,7 @@ const Testimonial = () => {
             { name: "Akshay Khurana", text: "OMG, I can't believe Sachin's tweet. This is copy crazy." },
             { name: "John Doe", text: "John's tweet goes here" },
           ].map((testimonial, i) => (
-            <div key={i} className="flex-shrink-0 w-[280px] sm:w-full rounded-lg p-8 sm:p-4 border-light bg-srf-l2">
+            <div key={i} className="flex-shrink-0 w-[280px] sm:w-full rounded-3xl p-8 sm:p-4 border-light bg-srf-l2">
               <div className="mb-2 sm:mb-4">
                 <Image
                   src={`/assets/home-page/person.png`}
@@ -57,7 +57,7 @@ export default Testimonial;
       { name: "Akshay Khurana", text: "OMG, I can't believe Sachin's tweet. This is copy crazy." },
       { name: "John Doe", text: "John's tweet goes here" },
     ].map((testimonial, i) => (
-      <div key={i} className="flex-shrink-0 w-[280px] sm:w-full rounded-lg p-8 sm:p-4 border-light bg-srf-l2">
+      <div key={i} className="flex-shrink-0 w-[280px] sm:w-full rounded-3xl p-8 sm:p-4 border-light bg-srf-l2">
         <div className="mb-2 sm:mb-4">
           <Image
             src={`/assets/home-page/person.png`}

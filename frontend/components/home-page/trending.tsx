@@ -337,7 +337,7 @@ const Trending = () => {
   // Show loading state
   if (loading) {
     return (
-      <section className="mt-8 md:mt-16 w-full">
+      <section className="mt-8 md:mt-16 w-full h-full px-4 md:px-8 lg:px-16 xl:px-24 py-4 md:py-6 lg:py-8">
         <Container className="w-full px-4 md:px-6 py-4 md:py-6">
           <div className="mb-4 md:mb-6 flex flex-row sm:items-center gap-3 sm:gap-4">
             <h2 className="text-[24px] sm:text-d2 font-[700] text-gradient-headings">
@@ -369,7 +369,7 @@ const Trending = () => {
   // Show error state
   if (error) {
     return (
-      <section className="mt-8 md:mt-16 w-full  px-4 md:px-8 lg:px-16 xl:px-24 py-4 md:py-6 lg:py-8 min-h-[480px] md:h-[390px]">
+      <section className="mt-8 md:mt-16 w-full h-full px-4 md:px-8 lg:px-16 xl:px-24 py-4 md:py-6 lg:py-8 ">
         <Container className="w-full px-4 md:px-6 py-4 md:py-6">
           <div className="mb-4 md:mb-6 flex flex-row sm:items-center gap-3 sm:gap-4">
             <h2 className="text-[24px] sm:text-d2 font-[700] text-gradient-headings">
@@ -391,7 +391,7 @@ const Trending = () => {
   }
 
   return (
-    <section className="mt-8 md:mt-16 w-full">
+    <section className="mt-8 md:mt-16 w-full h-full px-4 md:px-8 lg:px-16 xl:px-24 py-4 md:py-6 lg:py-8">
       <Container className="w-full px-4 md:px-6 py-4 md:py-6">
         <div className="mb-4 md:mb-6 flex flex-row sm:items-center gap-3 sm:gap-4">
             <h2 className="text-[24px] sm:text-d2 font-bold text-gradient-headings">

@@ -128,7 +128,7 @@ const SecurityTrust = () => {
 
           {/* Right Side - Visual Representation */}
           <div className="relative">
-            <div className="relative mx-auto w-80 h-[600px] bg-white rounded-3xl shadow-2xl border-4 border-blue-100 overflow-hidden">
+            <div className="relative mx-auto w-80 h-[450px] bg-white rounded-3xl shadow-2xl border-4 border-blue-100 overflow-hidden">
               {/* Security Image */}
               <div className="relative h-full">
                 <img 
@@ -143,19 +143,13 @@ const SecurityTrust = () => {
                     {React.createElement(securityFeatures[currentIndex].icon, { className: "w-8 h-8 text-white" })}
                   </div>
                   
-                  <h3 className="text-2xl font-bold text-white mb-3">
-                    {securityFeatures[currentIndex].title}
-                  </h3>
+                  
                   
                   <p className="text-base text-white leading-relaxed">
                     {securityFeatures[currentIndex].visualDescription}
                   </p>
                   
-                  {/* Security Status */}
-                  <div className="mt-6 flex items-center gap-2 px-4 py-2 rounded-full bg-white/20 backdrop-blur-sm">
-                    <div className="w-2 h-2 rounded-full bg-green-400"></div>
-                    <span className="text-sm text-white font-medium">Active Protection</span>
-                  </div>
+                 
                 </div>
               </div>
             </div>

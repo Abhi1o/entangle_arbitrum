@@ -66,7 +66,7 @@ const FAQ = () => {
                     >
                       <div className="relative rounded-3xl overflow-hidden bg-white/5 backdrop-blur-xl border border-white/10 hover:bg-white/10 transition-all duration-300">
                         {/* Animated background */}
-                        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-blue-500/10 to-purple-500/10"></div>
+                        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-primary/20 to-primary/10"></div>
                         
                         {/* Grid pattern overlay */}
                         <div className="pointer-events-none absolute inset-0 opacity-5 bg-[radial-gradient(rgba(255,255,255,0.15)_1px,transparent_1px)] [background-size:20px_20px] group-hover:opacity-10 transition-opacity duration-500"></div>

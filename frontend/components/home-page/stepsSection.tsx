@@ -4,8 +4,8 @@ import Container from "../layout/container";
 
 const StepsSection = () => {
   return (
-    <section className="mt-16 sm:mt-24 px-4 md:px-8 lg:px-16 xl:px-24 py-4 md:py-6 lg:py-8 min-h-[480px] md:h-[390px]">
-        <Container className="container mx-auto">
+    <section className="mt-16 sm:mt-24 px-4 md:px-8 lg:px-16 xl:px-24 py-4 md:py-6 lg:py-8 h-full">
+        <Container className="container mx-auto h-full">
           <h2 className="mb-8 sm:mb-10 sm:text-d2 text-titlel font-[700] text-center text-gradient-headings">As easy as 1–2–3–4</h2>
 
           <div className="grid grid-cols-1 md:grid-cols-12 auto-rows-[160px] lg:auto-rows-[200px] gap-6">

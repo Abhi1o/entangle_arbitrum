@@ -28,8 +28,8 @@ const FeaturesShowcase = () => {
       action: "Start Bidding",
       stats: "2.3s avg response time",
       detail: "Advanced blockchain technology ensures fair, transparent auctions with automatic time extensions when bids come in the final moments",
-      gradient: "from-blue-500/20 to-cyan-500/20",
-      accent: "text-blue-400"
+      gradient: "from-primary/5 to-primary/10",
+      accent: "text-primary"
     },
     {
       icon: DollarSign,
@@ -38,8 +38,8 @@ const FeaturesShowcase = () => {
       action: "View Earnings",
       stats: "0.1s settlement time",
       detail: "Automated payment processing with 2.5% platform fee. Funds are transferred directly to your wallet upon meeting completion",
-      gradient: "from-green-500/20 to-emerald-500/20",
-      accent: "text-green-400"
+      gradient: "from-primary/5 to-primary/10",
+      accent: "text-primary"
     },
     {
       icon: Users,
@@ -48,8 +48,8 @@ const FeaturesShowcase = () => {
       action: "Browse Experts",
       stats: "500+ active experts",
       detail: "Access to verified professionals and thought leaders across all industries. Each expert is verified and has a proven track record",
-      gradient: "from-purple-500/20 to-pink-500/20",
-      accent: "text-purple-400"
+      gradient: "from-primary/5 to-primary/10",
+      accent: "text-primary"
     },
     {
       icon: Lock,
@@ -58,8 +58,8 @@ const FeaturesShowcase = () => {
       action: "View Passes",
       stats: "100% fraud-proof",
       detail: "Unique NFT tokens provide secure, verifiable access to exclusive meetings. One-time use prevents unauthorized access",
-      gradient: "from-indigo-500/20 to-blue-500/20",
-      accent: "text-indigo-400"
+      gradient: "from-primary/5 to-primary/10",
+      accent: "text-primary"
     },
     {
       icon: Timer,
@@ -68,8 +68,8 @@ const FeaturesShowcase = () => {
       action: "Schedule Now",
       stats: "99.9% uptime",
       detail: "Intelligent scheduling system that automatically coordinates meeting times, sends reminders, and handles timezone conversions",
-      gradient: "from-orange-500/20 to-red-500/20",
-      accent: "text-orange-400"
+      gradient: "from-primary/5 to-primary/10",
+      accent: "text-primary"
     },
     {
       icon: TrendingUp,
@@ -78,8 +78,8 @@ const FeaturesShowcase = () => {
       action: "View Dashboard",
       stats: "Real-time insights",
       detail: "Comprehensive analytics showing your earnings, bid success rate, popular time slots, and market trends to optimize your strategy",
-      gradient: "from-teal-500/20 to-green-500/20",
-      accent: "text-teal-400"
+      gradient: "from-primary/5 to-primary/10",
+      accent: "text-primary"
     }
   ];
 
@@ -121,7 +121,7 @@ const FeaturesShowcase = () => {
                         <feature.icon className="w-6 h-6 text-white/90 group-hover:text-white transition-colors" />
                       </div>
                       <div>
-                        <h3 className="text-xl font-semibold text-white/90 group-hover:text-white transition-colors">
+                        <h3 className="text-lg font-semibold text-white/90 group-hover:text-white transition-colors">
                           {feature.title}
                         </h3>
                         <div className={`text-xs ${feature.accent} font-medium mt-1`}>
@@ -131,9 +131,7 @@ const FeaturesShowcase = () => {
                     </div>
                     
                     {/* Action button */}
-                    <button className={`px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium text-white/70 hover:text-white transition-all duration-300 group-hover:scale-105 ${hoveredFeature === index ? 'opacity-100' : 'opacity-0'}`}>
-                      {feature.action}
-                    </button>
+                   
                   </div>
                   
                   <p className="text-white/70 mb-4 group-hover:text-white/90 transition-colors leading-relaxed">
