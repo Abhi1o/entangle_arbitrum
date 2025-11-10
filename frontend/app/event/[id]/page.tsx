@@ -1437,47 +1437,143 @@ const HostEventDetails = () => {
                 )}
 
                 {/* Host buttons - ended auction */}
-                {auctionData.isEnded && (
-                  <>
-                    <Button
-                      onClick={handleCreatorJoinMeeting}
-                      className="rounded-md-med px-4 text-sm w-full bg-green-600 hover:bg-green-700"
-                    >
-                      Schedule & Join Meeting
-                    </Button>
-                    <p className="text-xs text-green-400 text-center">
-                      Schedule meeting and enable winner to burn NFT
-                    </p>
-                  </>
-                )}
+                {auctionData.isEnded && (() => {
+                  // Check if meeting time has passed
+                  const isMeetingConcluded = () => {
+                    if (!auctionData.dateOfEvent || !auctionData.endTimeFormatted) {
+                      console.log('❌ Missing date or time data:', { 
+                        dateOfEvent: auctionData.dateOfEvent, 
+                        endTimeFormatted: auctionData.endTimeFormatted 
+                      });
+                      return false;
+                    }
+                    
+                    try {
+                      // Combine date and end time to create meeting end datetime
+                      const dateTimeString = `${auctionData.dateOfEvent}T${auctionData.endTimeFormatted}`;
+                      const meetingEndDateTime = new Date(dateTimeString);
+                      const now = new Date();
+                      
+                      // Debug logging
+                      console.log('🕐 Meeting Time Check:', {
+                        dateTimeString,
+                        meetingEndDateTime: meetingEndDateTime.toISOString(),
+                        now: now.toISOString(),
+                        isPast: now > meetingEndDateTime,
+                        difference: (meetingEndDateTime.getTime() - now.getTime()) / 1000 / 60 + ' minutes'
+                      });
+                      
+                      // Meeting is concluded if current time is past the meeting end time
+                      return now > meetingEndDateTime;
+                    } catch (error) {
+                      console.error('Error checking meeting time:', error);
+                      return false;
+                    }
+                  };
+
+                  const meetingConcluded = isMeetingConcluded();
+
+                  return (
+                    <>
+                      <Button
+                        onClick={meetingConcluded ? undefined : handleCreatorJoinMeeting}
+                        disabled={meetingConcluded}
+                        className={`rounded-md-med px-4 text-sm w-full ${
+                          meetingConcluded 
+                            ? 'bg-gray-600 text-gray-300 cursor-not-allowed hover:bg-gray-600' 
+                            : 'bg-primary text-black hover:bg-primary/90'
+                        }`}
+                      >
+                        {meetingConcluded ? 'Meeting Concluded' : 'Join Meeting'}
+                      </Button>
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <div className="flex flex-col gap-3 w-full lg:w-1/4 max-w-xs">
                 {/* Winner buttons - ended auction with NFT */}
-                {isWinnerWithNFT && auctionData.isEnded ? (
-                  <>
-                    <Button
-                      className="rounded-md-med px-4 text-sm w-full flex items-center justify-center gap-2 font-bold bg-action-primary hover:bg-action-primary/70 text-black shadow-none border-0 transition-all duration-150"
-                      style={{ boxShadow: "0 1px 8px 0 rgba(246,219,82,0.12)" }}
-                      onClick={handleBurnNFTForMeeting}
-                    >
-                      <Flame className="h-4 w-4 mr-1" />
-                      Burn NFT to Join Meeting
-                    </Button>
-                    <Button
-                      className="rounded-md-med px-4 text-sm w-full flex items-center justify-center gap-2 font-semibold bg-black border-2 border-action-primary text-action-primary hover:bg-zinc-900 hover:border-action-primary transition-all duration-150"
-                      style={{ boxShadow: "0 0px 6px 0 rgba(255,255,0,0.04)" }}
-                      onClick={() => {
-                        toast.info('List for sale feature coming soon!');
-                      }}
-                    >
-                      List for Sale
-                    </Button>
-                    <p className="text-xs mt-1 text-action-primary text-center font-medium tracking-wide">
-                      You won this auction! Burn your NFT to access the meeting.
-                    </p>
-                  </>
-                ) : !auctionData.isEnded ? (
+                {isWinnerWithNFT && auctionData.isEnded ? (() => {
+                  // Check if meeting time has passed
+                  const isMeetingConcluded = () => {
+                    if (!auctionData.dateOfEvent || !auctionData.endTimeFormatted) {
+                      console.log('❌ Missing date or time data:', { 
+                        dateOfEvent: auctionData.dateOfEvent, 
+                        endTimeFormatted: auctionData.endTimeFormatted 
+                      });
+                      return false;
+                    }
+                    
+                    try {
+                      // Combine date and end time to create meeting end datetime
+                      const dateTimeString = `${auctionData.dateOfEvent}T${auctionData.endTimeFormatted}`;
+                      const meetingEndDateTime = new Date(dateTimeString);
+                      const now = new Date();
+                      
+                      // Debug logging
+                      console.log('🕐 Meeting Time Check (Winner):', {
+                        dateTimeString,
+                        meetingEndDateTime: meetingEndDateTime.toISOString(),
+                        now: now.toISOString(),
+                        isPast: now > meetingEndDateTime,
+                        difference: (meetingEndDateTime.getTime() - now.getTime()) / 1000 / 60 + ' minutes'
+                      });
+                      
+                      // Meeting is concluded if current time is past the meeting end time
+                      return now > meetingEndDateTime;
+                    } catch (error) {
+                      console.error('Error checking meeting time:', error);
+                      return false;
+                    }
+                  };
+
+                  const meetingConcluded = isMeetingConcluded();
+
+                  return (
+                    <>
+                      <Button
+                        className={`rounded-md-med px-4 text-sm w-full flex items-center justify-center gap-2 font-bold shadow-none border-0 transition-all duration-150 ${
+                          meetingConcluded
+                            ? 'bg-gray-600 text-gray-300 cursor-not-allowed hover:bg-gray-600'
+                            : 'bg-action-primary hover:bg-action-primary/70 text-black'
+                        }`}
+                        style={meetingConcluded ? {} : { boxShadow: "0 1px 8px 0 rgba(246,219,82,0.12)" }}
+                        onClick={meetingConcluded ? undefined : handleBurnNFTForMeeting}
+                        disabled={meetingConcluded}
+                      >
+                        {meetingConcluded ? (
+                          'Meeting Concluded'
+                        ) : (
+                          <>
+                            <Flame className="h-4 w-4 mr-1" />
+                            Burn NFT to Join Meeting
+                          </>
+                        )}
+                      </Button>
+                      {!meetingConcluded && (
+                        <>
+                          <Button
+                            className="rounded-md-med px-4 text-sm w-full flex items-center justify-center gap-2 font-semibold bg-black border-2 border-action-primary text-action-primary hover:bg-zinc-900 hover:border-action-primary transition-all duration-150"
+                            style={{ boxShadow: "0 0px 6px 0 rgba(255,255,0,0.04)" }}
+                            onClick={() => {
+                              toast.info('List for sale feature coming soon!');
+                            }}
+                          >
+                            List for Sale
+                          </Button>
+                          <p className="text-xs mt-1 text-action-primary text-center font-medium tracking-wide">
+                            You won this auction! Burn your NFT to access the meeting.
+                          </p>
+                        </>
+                      )}
+                      {meetingConcluded && (
+                        <p className="text-xs mt-1 text-gray-400 text-center font-medium tracking-wide">
+                          This meeting has concluded.
+                        </p>
+                      )}
+                    </>
+                  );
+                })() : !auctionData.isEnded ? (
                   /* Bidder buttons - active auction */
                   <>
                     <Button

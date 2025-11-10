@@ -109,14 +109,14 @@ export default function EventPostingModal({
 	const [stepNumber, setStepNumber] = useState(1);
 	const [eventData, setEventData] = useState<EventData>({
 		inviteCode: "",
-		eventName: "",
+		eventName: " test",
 		sellerName: "", // Start empty, will be filled by useEffect
-		dateOfEvent: "2025-09-27",
+		dateOfEvent: "2025-11-09",
 		startTime: "10:00",
 		endTime: "11:00",
-		closingDate: "2025-09-28",
-		closingTime: "11:00",
-		floorPrice: "0.1",
+		closingDate: "2025-11-08",
+		closingTime: "19:00",
+		floorPrice: "0.01",
 		twitterId: "", // Start empty, will be filled by useEffect
 
 		message: `1M $${getFirstName()} tokens will be created`,
@@ -913,15 +913,23 @@ export default function EventPostingModal({
 				// Convert duration from blocks to minutes for backend
 				// Assuming 2 second block time: 1 block = 2 seconds, 1 minute = 30 blocks
 				const durationInMinutes = Math.floor(durationInBlocks / 30);
-				
+
 				const auctionData = {
 					title: eventData.eventName,
 					description: `${eventData.eventName} - ${eventData.sellerName}`,
-					duration: 30, // Send in minutes, not blocks
+					duration: durationInMinutes, // ✅ FIXED: Use calculated duration instead of hardcoded 30
 					reservePrice: parseFloat(eventData.floorPrice),
 					meetingDuration: meetingDurationMinutes,
-					host: account.embedded.wallets[0].address,
-					transactionHash: actualTransactionHash
+					creatorWallet: account.embedded.wallets[0].address, // ✅ FIXED: Changed from 'host' to 'creatorWallet' to match backend
+					transactionHash: actualTransactionHash,
+					// NEW: Additional fields for complete auction data
+					twitterId: twitterId,
+					sellerName: eventData.sellerName,
+					profilePicture: twitterData?.profileImageUrl || "/assets/home-page/person.png",
+					// ✅ FIXED: Convert timestamps to ISO date strings for API validation
+					eventDate: new Date(eventDateTimestamp * 1000).toISOString(),
+					eventStartTime: new Date(eventStartTimestamp * 1000).toISOString(),
+					eventEndTime: new Date(eventEndTimestamp * 1000).toISOString()
 				};
 
 				console.log('🔍 Auction data being sent:', auctionData);
@@ -1387,6 +1395,29 @@ export default function EventPostingModal({
 							<p className="text-gray-300 text-sm md:text-base">{eventData.message}</p>
 						</div>
 
+						{/* Google Calendar Sync Button */}
+						<div className="flex justify-center h-12 md:h-14">
+							<button
+								onClick={() => {
+									const { smartOpenGoogleCalendar } = require('@/lib/utils/google-calendar');
+									smartOpenGoogleCalendar({
+										title: eventData.eventName || 'Event',
+										description: `${eventData.eventName} - Hosted by ${eventData.sellerName}\n\nFloor Price: ${eventData.floorPrice} USDC\nBidding closes: ${eventData.closingDate} at ${eventData.closingTime}`,
+										location: 'Virtual Meeting',
+										startDate: eventData.dateOfEvent,
+										startTime: eventData.startTime,
+										endDate: eventData.dateOfEvent,
+										endTime: eventData.endTime,
+									});
+								}}
+								className="flex rounded-full items-center space-x-2 px-6 py-2 bg-white/10 hover:bg-white/20 text-white transition-all duration-300 border border-white/20 hover:border-white/30"
+							>
+								<svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+									<path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM9 14H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2zm-8 4H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2z"/>
+								</svg>
+								<span className="text-sm md:text-base font-medium rounded-full">Add to Google Calendar</span>
+							</button>
+						</div>
 
 						<div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3">
 							<FormButton

@@ -374,20 +374,27 @@ export class ApiService {
     meetingDuration: number;
     creatorWallet: string;
     transactionHash: string;
+    // NEW: Additional optional fields
+    twitterId?: string;
+    sellerName?: string;
+    profilePicture?: string;
+    eventDate?: number;
+    eventStartTime?: number;
+    eventEndTime?: number;
   }): Promise<{ success: boolean; auction?: AuctionData; error?: string }> {
     try {
       console.log('🔄 Attempting to record auction creation in backend...', auctionData);
-      
+
       const result = await this.request('/api/auctions/created', {
         method: 'POST',
         body: JSON.stringify(auctionData)
       });
-      
+
       console.log('✅ Auction creation recorded successfully in backend:', result);
       return result as { success: boolean; auction?: AuctionData; error?: string };
     } catch (error) {
       console.error('❌ Failed to record auction creation in backend:', error);
-      
+
       // Return error instead of fallback to make the issue visible
       return {
         success: false,

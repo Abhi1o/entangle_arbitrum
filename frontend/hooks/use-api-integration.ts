@@ -164,7 +164,7 @@ export const useApiIntegration = () => {
     // Check if this is a post-blockchain recording (transaction already completed)
     if (auctionData.transactionHash && auctionData.transactionHash !== 'pending') {
       console.log('🔄 Recording already completed blockchain transaction in backend...');
-      
+
       // Only record in backend database since blockchain transaction is already done
       const backendResult = await recordAuctionCreation({
         title: auctionData.title,
@@ -172,8 +172,15 @@ export const useApiIntegration = () => {
         duration: auctionData.duration,
         reservePrice: auctionData.reservePrice,
         meetingDuration: auctionData.meetingDuration,
-        creatorWallet: auctionData.host,
-        transactionHash: auctionData.transactionHash
+        creatorWallet: auctionData.creatorWallet || auctionData.host, // Support both field names
+        transactionHash: auctionData.transactionHash,
+        // NEW: Include additional fields if present
+        twitterId: auctionData.twitterId,
+        sellerName: auctionData.sellerName,
+        profilePicture: auctionData.profilePicture,
+        eventDate: auctionData.eventDate,
+        eventStartTime: auctionData.eventStartTime,
+        eventEndTime: auctionData.eventEndTime
       });
 
       if (backendResult?.success) {
@@ -219,8 +226,15 @@ export const useApiIntegration = () => {
         duration: auctionData.duration,
         reservePrice: auctionData.reservePrice,
         meetingDuration: auctionData.meetingDuration,
-        creatorWallet: auctionData.host,
-        transactionHash: blockchainResult.transactionHash || 'pending'
+        creatorWallet: auctionData.creatorWallet || auctionData.host, // Support both field names
+        transactionHash: blockchainResult.transactionHash || 'pending',
+        // NEW: Include additional fields if present
+        twitterId: auctionData.twitterId,
+        sellerName: auctionData.sellerName,
+        profilePicture: auctionData.profilePicture,
+        eventDate: auctionData.eventDate,
+        eventStartTime: auctionData.eventStartTime,
+        eventEndTime: auctionData.eventEndTime
       });
 
       if (backendResult?.success) {

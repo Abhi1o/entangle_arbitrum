@@ -45,10 +45,10 @@ const Hero = () => {
               </p>
 
               {isLoggedIn ? (
-                <div className="mt-6 space-y-4">
+                <div className="mt-8 space-y-4">
                   <Link
                     href="/market-place"
-                    className="bg-action-primary inline-flex items-center rounded-full px-4 md:px-9 py-2 md:py-5 text-sm md:text-base font-medium text-black transition-transform hover:scale-105"
+                    className="bg-action-primary inline-flex items-center rounded-full px-4 md:px-9 py-2 md:py-4 text-sm md:text-base font-medium text-black transition-transform hover:scale-105"
                   >
                     Go to app
                   </Link>

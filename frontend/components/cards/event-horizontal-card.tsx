@@ -137,7 +137,7 @@ export default function EventHorizontalCard({
   };
 
   return (
-    <div className="relative group cursor-pointer overflow-hidden">
+    <div className="relative group  overflow-hidden">
       {/* Futuristic Card Container */}
       <div
         className={`
@@ -146,7 +146,6 @@ export default function EventHorizontalCard({
         backdrop-blur-xl
         border border-white/10
         shadow-2xl shadow-black/50
-        before:absolute before:inset-0 before:rounded-[25px]  
       `}
       >
         {/* Compact Layout - Profile Row at Top, Content Below */}
@@ -196,7 +195,7 @@ export default function EventHorizontalCard({
                 <RiVerifiedBadgeFill className="w-4 h-4 text-blue-400" />
                 </div>
                 <div className="flex items-center gap-2 justify-end">
-                <button
+                <motion.button
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -206,10 +205,10 @@ export default function EventHorizontalCard({
                       "noopener,noreferrer"
                     );
                   }}
-                  className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors duration-200 cursor-pointer p-0.5 rounded-full hover:bg-white/10"
+                  className="flex items-center gap-1.5 text-gray-400 hover:text-white cursor-pointer p-2 rounded-full transition-colors duration-200"
                 >
                   <FaXTwitter className="w-4 h-4" />
-                </button>
+                </motion.button>
                 </div>
               </div>
               {/* Twitter ID below username */}
