@@ -31,6 +31,42 @@ frontend/
 └── types/                # TypeScript type definitions
 ```
 
+## ⚙️ Environment Configuration
+
+This project uses a centralized environment configuration system for better type safety and validation.
+
+### Quick Setup
+
+1. **Copy the environment template:**
+   ```bash
+   cp .env.example .env.local
+   ```
+
+2. **Configure your variables:**
+   Edit `.env.local` and set your values (see file for detailed documentation)
+
+3. **Verify configuration:**
+   ```bash
+   npm run verify-env
+   ```
+
+### Required Variables
+
+- `NEXT_PUBLIC_PARA_API_KEY` - Para SDK API key
+- `NEXT_PUBLIC_BACKEND_URL` - Backend API URL
+- `NEXT_PUBLIC_AVALANCHE_RPC_URL` - Avalanche RPC endpoint
+- `NEXT_PUBLIC_FUJI_RPC_URL` - Fuji testnet RPC endpoint
+- `NEXT_PUBLIC_BETA_CONTRACT_ADDRESS` - Auction contract address
+- `NEXT_PUBLIC_BETA_CREATOR_TOKEN` - Creator token contract
+- `NEXT_PUBLIC_BETA_POOL_MANAGER` - Pool manager contract
+
+### Documentation
+
+For complete environment variable documentation, see:
+- **[Environment Variables Guide](docs/ENVIRONMENT_VARIABLES.md)** - Comprehensive documentation
+- **[.env.local](.env.local)** - Inline documentation with examples
+- **[.env.example](.env.example)** - Template for new developers
+
 ## 🚀 Key Features
 
 ### 🔐 Authentication & Wallet Integration

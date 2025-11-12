@@ -47,8 +47,10 @@ class CreatorMeetingService {
       console.log(`🔍 CreatorMeetingService: Checking meeting access for creator, auction ${auctionId}...`);
 
       const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const { env } = require('./env-config');
+      const backendUrl = env.getBackendUrl();
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/access-creator`, {
+      const response = await fetch(`${backendUrl}/api/meetings/access-creator`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -107,7 +109,10 @@ class CreatorMeetingService {
       const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
 
       // Try to get meeting from scheduled meetings endpoint
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/scheduled/${auctionId}`, {
+      const { env } = require('./env-config');
+      const backendUrl = env.getBackendUrl();
+      
+      const response = await fetch(`${backendUrl}/api/meetings/scheduled/${auctionId}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

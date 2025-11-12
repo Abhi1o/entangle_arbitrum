@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, memo } from 'react';
 import { formatEther } from 'viem';
 import { MeetingAuctionService } from '@/lib/contract';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,9 @@ interface AuctionCardProps {
   onUpdate?: () => void;
 }
 
-export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, onUpdate }) => {
+// Memoize component to prevent unnecessary re-renders
+// Requirement: 7.2 - Add React.memo to expensive components
+export const AuctionCard: React.FC<AuctionCardProps> = memo(({ auctionId, service, onUpdate }) => {
   const [auction, setAuction] = useState<any>(null);
   const [bidAmount, setBidAmount] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,12 +26,9 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
   const [currentUser, setCurrentUser] = useState<string>('');
   const { toast } = useToast();
 
-  useEffect(() => {
-    loadAuction();
-    getCurrentUser();
-  }, [auctionId]);
-
-  const getCurrentUser = async () => {
+  // Memoize functions to prevent recreation
+  // Requirement: 7.2 - Optimize with useCallback
+  const getCurrentUser = useCallback(async () => {
     // Only run on client side to prevent hydration mismatches
     if (typeof window !== 'undefined' && window.ethereum) {
       try {
@@ -41,9 +40,9 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
         console.error('Error getting current user:', error);
       }
     }
-  };
+  }, []);
 
-  const loadAuction = async () => {
+  const loadAuction = useCallback(async () => {
     try {
       const auctionData = await service.getAuction(BigInt(auctionId));
       setAuction(auctionData);
@@ -56,9 +55,16 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     } catch (error) {
       console.error('Error loading auction:', error);
     }
-  };
+  }, [auctionId, currentUser, service]);
 
-  const placeBid = async () => {
+  // Effect with optimized dependencies
+  // Requirement: 7.4 - Optimize dependency arrays
+  useEffect(() => {
+    loadAuction();
+    getCurrentUser();
+  }, [loadAuction, getCurrentUser]);
+
+  const placeBid = useCallback(async () => {
     if (!bidAmount || parseFloat(bidAmount) <= 0) {
       toast({
         title: "Invalid bid amount",
@@ -113,9 +119,9 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     } finally {
       setLoading(false);
     }
-  };
+  }, [auctionId, bidAmount, service, toast, loadAuction, onUpdate]);
 
-  const withdrawBid = async () => {
+  const withdrawBid = useCallback(async () => {
     setLoading(true);
     try {
       const tx = await service.withdrawBid(BigInt(auctionId));
@@ -134,9 +140,9 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     } finally {
       setLoading(false);
     }
-  };
+  }, [auctionId, service, toast, loadAuction, onUpdate]);
 
-  const endAuction = async () => {
+  const endAuction = useCallback(async () => {
     setLoading(true);
     try {
       // Direct contract call - host signs transaction
@@ -156,7 +162,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
     } finally {
       setLoading(false);
     }
-  };
+  }, [auctionId, service, toast, loadAuction, onUpdate]);
 
   if (!auction) {
     return (
@@ -292,4 +298,8 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ auctionId, service, on
       </CardContent>
     </Card>
   );
-};
+});
+
+// Add display name for debugging
+// Requirement: 7.2 - React.memo for expensive components
+AuctionCard.displayName = 'AuctionCard';

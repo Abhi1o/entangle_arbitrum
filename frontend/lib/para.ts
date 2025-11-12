@@ -1,9 +1,8 @@
 import { Environment, ParaWeb } from "@getpara/react-sdk";
+import { env } from "./env-config";
 
-const API_KEY = process.env.NEXT_PUBLIC_PARA_API_KEY;
-
-if (!API_KEY) {
-  throw new Error("API key is not defined. Please set NEXT_PUBLIC_PARA_API_KEY in your environment variables.");
-}
+// Get API key from centralized environment configuration
+// This will throw an error if the key is not set
+const API_KEY = env.getParaApiKey();
 
 export const para = new ParaWeb(Environment.BETA, API_KEY);

@@ -1,8 +1,7 @@
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import { motion } from "framer-motion";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
-import { HiOutlineSlash } from "react-icons/hi2";
 import { FaXTwitter } from "react-icons/fa6";
 import Link from "next/link";
 
@@ -32,7 +31,9 @@ interface TrendingCardProps {
   auctionId?: number;
 }
 
-const TrendingCard = ({
+// Memoize component to prevent unnecessary re-renders
+// Requirement: 7.2 - Add React.memo to expensive components
+const TrendingCard = memo(({
   profileImage,
   name,
   username,
@@ -42,20 +43,12 @@ const TrendingCard = ({
   floorPrice,
   currentBid,
   timeRemaining = "2h 15m",
-  bidCount = 0,
   status = "active",
-  category = "Meeting",
-  verified = false,
-  followers = 0,
-  posts = 0,
   onBid,
-  bidderCount = 0,
   endTime,
-  startTime,
   auctionId,
 }: TrendingCardProps) => {
   const [imageError, setImageError] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
   const [timeLeft, setTimeLeft] = useState(timeRemaining);
   const [isEnded, setIsEnded] = useState(false);
   
@@ -81,8 +74,6 @@ const TrendingCard = ({
         (timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)
       );
       const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
-
       let timeString = "";
       if (days > 0) {
         timeString = `${days}d ${hours}h ${minutes}m`;
@@ -462,6 +453,10 @@ const TrendingCard = ({
 
   // Otherwise, return the card content directly
   return <CardContent />;
-};
+});
+
+// Add display name for debugging
+// Requirement: 7.2 - React.memo for expensive components
+TrendingCard.displayName = 'TrendingCard';
 
 export default TrendingCard;

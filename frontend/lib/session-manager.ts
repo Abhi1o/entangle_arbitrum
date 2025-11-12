@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { apiService, AuthResponse } from './api-service';
+import { errorLogger, performanceMonitor, logWarning } from './error-logger';
 
 export interface SessionData {
   session: string;
@@ -28,14 +29,36 @@ export interface BackendSessionResponse {
   note?: string;
 }
 
+/**
+ * Error types for better error handling and recovery
+ */
+export class SessionError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public recoverable: boolean = true,
+    public originalError?: any
+  ) {
+    super(message);
+    this.name = 'SessionError';
+  }
+}
+
 class SessionManager {
   private static instance: SessionManager;
   private readonly STORAGE_KEY = 'para_session_data';
   private readonly TOKEN_KEY = 'auth_token';
   private readonly VERIFICATION_CODE_KEY = 'para_verification_code';
-  private readonly BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5009';
+  private readonly BACKEND_URL: string;
+  
+  // Request deduplication
+  private pendingRequests = new Map<string, Promise<any>>();
 
-  private constructor() {}
+  private constructor() {
+    // Import here to avoid circular dependencies
+    const { env } = require('./env-config');
+    this.BACKEND_URL = env.getBackendUrl();
+  }
 
   public static getInstance(): SessionManager {
     if (!SessionManager.instance) {
@@ -46,184 +69,214 @@ class SessionManager {
 
   /**
    * Complete authentication flow with Para wallet
+   * Simplified with better error handling and request deduplication
+   * 
+   * @param paraClient - Para SDK client instance
+   * @param walletAddress - User's wallet address
+   * @returns Authentication response or null on failure
    */
   async authenticateWithPara(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
+    // Request deduplication - prevent multiple simultaneous auth attempts
+    const requestKey = `auth:${walletAddress}`;
+    if (this.pendingRequests.has(requestKey)) {
+      logWarning('Reusing pending authentication request', 'SessionManager', {
+        operation: 'authenticateWithPara',
+        walletAddress,
+      });
+      return this.pendingRequests.get(requestKey)!;
+    }
+
+    const authPromise = performanceMonitor.measure(
+      'para-authentication',
+      () => this.performAuthentication(paraClient, walletAddress),
+      { walletAddress }
+    );
+    
+    this.pendingRequests.set(requestKey, authPromise);
+
     try {
-      // Step 1: Try basic authentication with verification token
-      const basicAuthResult = await this.basicAuthentication(paraClient, walletAddress);
-      
-      if (basicAuthResult?.success && basicAuthResult.token) {
-        console.log('🎯 SessionManager: Basic auth successful, storing token...');
-        this.setAuthToken(basicAuthResult.token);
+      const result = await authPromise;
+      return result;
+    } finally {
+      this.pendingRequests.delete(requestKey);
+    }
+  }
+
+  /**
+   * Internal method to perform the actual authentication
+   */
+  private async performAuthentication(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
+    try {
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔐 SessionManager: Starting authentication flow');
+      }
+
+      // Step 1: Try verification token authentication (faster, preferred method)
+      try {
+        const verificationToken = await paraClient.getVerificationToken();
         
-        // Verify token was stored
-        const storedToken = this.getAuthToken();
-        if (!storedToken) {
-          console.error('❌ Token storage verification failed - no token retrieved after storage');
-        } else {
-          console.log('✅ Token storage verification successful - token retrieved:', storedToken.substring(0, 20) + '...');
+        if (!verificationToken) {
+          throw new SessionError(
+            'Failed to obtain verification token from Para',
+            'VERIFICATION_TOKEN_MISSING',
+            true
+          );
         }
+
+        // Store verification code before API call
+        this.setVerificationCode(verificationToken);
+
+        const response = await apiService.paraAuth(verificationToken, walletAddress);
         
-        return basicAuthResult;
-      }
-
-      // Step 2: If basic auth fails, try full session import
-      const sessionResult = await this.fullSessionImport(paraClient);
-      
-      if (sessionResult?.success && sessionResult.token) {
-        this.setAuthToken(sessionResult.token);
-        
-        // Verify token was stored
-        const storedToken = this.getAuthToken();
-        if (!storedToken) {
-          console.error('❌ Token storage verification failed - no token retrieved after storage');
-        } else {
-          console.log('✅ Token storage verification successful - token retrieved:', storedToken.substring(0, 20) + '...');
-        }
-        
-        return sessionResult;
-      }
-
-      return null;
-    } catch (error) {
-      toast.error('Authentication failed');
-      return null;
-    }
-  }
-
-  /**
-   * Step 1: Basic authentication using verification token
-   */
-  private async basicAuthentication(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
-    try {
-      const verificationToken = await paraClient.getVerificationToken();
-      
-      // Store verification code in localStorage before making API call
-      this.setVerificationCode(verificationToken);
-      
-      const response = await apiService.paraAuth(verificationToken, walletAddress);
-      
-      if (response.success) {
-        toast.success('Basic authentication successful');
-        return response;
-      } else {
-        return null;
-      }
-    } catch (error) {
-      return null;
-    }
-  }
-
-  /**
-   * Step 2: Full session import for wallet operations
-   */
-  private async fullSessionImport(paraClient: any): Promise<BackendSessionResponse | null> {
-    try {
-      const serializedSession = await paraClient.exportSession({ excludeSigners: true });
-      
-      // Store session data locally
-      const sessionData: SessionData = {
-        session: serializedSession,
-        timestamp: Date.now(),
-      };
-      
-      this.storeSessionLocally(sessionData);
-
-      const response = await apiService.importSession(serializedSession);
-      
-      if (response.success) {
-        toast.success('Session imported successfully!');
-        return response;
-      } else {
-        return null;
-      }
-    } catch (error) {
-      return null;
-    }
-  }
-
-  /**
-   * Export session from Para client and send to backend (legacy method)
-   */
-  async exportAndSendSession(paraClient: any, excludeSigners: boolean = true): Promise<BackendSessionResponse | null> {
-    try {
-      // Export session from Para client
-      const serializedSession = await paraClient.exportSession({ excludeSigners });
-      
-      // Store session data locally
-      const sessionData: SessionData = {
-        session: serializedSession,
-        timestamp: Date.now(),
-      };
-      
-      this.storeSessionLocally(sessionData);
-
-      // Send session to backend using API service
-      const response = await apiService.importSession(serializedSession);
-      
-      if (response.success) {
-        toast.success('Session synchronized with backend successfully!');
-        if (response.token) {
+        if (response.success && response.token) {
           this.setAuthToken(response.token);
+          
+          if (process.env.NODE_ENV === 'development') {
+            console.log('✅ SessionManager: Verification token authentication successful');
+          }
+          
+          toast.success('Authentication successful');
+          return response;
         }
-        return response;
-      } else {
-        toast.error('Failed to sync session with backend');
-        return null;
+      } catch (verificationError) {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('⚠️ SessionManager: Verification token auth failed, trying session import', verificationError);
+        }
       }
-    } catch (error) {
-      toast.error('Failed to export session');
-      return null;
-    }
-  }
 
-  /**
-   * Get verification token and validate with backend (legacy method)
-   */
-  async getVerificationTokenAndValidate(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
-    try {
-      const verificationToken = await paraClient.getVerificationToken();
-      
-      // Store verification code in localStorage before making API call
-      this.setVerificationCode(verificationToken);
-      
-      const response = await apiService.paraAuth(verificationToken, walletAddress);
-      
-      if (response.success) {
-        toast.success('Session verified successfully!');
-        if (response.token) {
+      // Step 2: Fallback to full session import
+      try {
+        const serializedSession = await paraClient.exportSession({ excludeSigners: true });
+        
+        if (!serializedSession) {
+          throw new SessionError(
+            'Failed to export session from Para',
+            'SESSION_EXPORT_FAILED',
+            true
+          );
+        }
+
+        // Store session data locally
+        const sessionData: SessionData = {
+          session: serializedSession,
+          timestamp: Date.now(),
+          walletAddress,
+        };
+        this.storeSessionLocally(sessionData);
+
+        const response = await apiService.importSession(serializedSession);
+        
+        if (response.success && response.token) {
           this.setAuthToken(response.token);
+          
+          if (process.env.NODE_ENV === 'development') {
+            console.log('✅ SessionManager: Session import authentication successful');
+          }
+          
+          toast.success('Authentication successful');
+          return response;
         }
-      } else {
-        toast.error('Session verification failed');
+      } catch (sessionError) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('❌ SessionManager: Session import failed', sessionError);
+        }
+        
+        throw new SessionError(
+          'All authentication methods failed',
+          'AUTH_FAILED',
+          true,
+          sessionError
+        );
       }
-      
-      return response;
+
+      // If we reach here, both methods failed
+      throw new SessionError(
+        'Authentication failed - no valid response received',
+        'AUTH_NO_RESPONSE',
+        true
+      );
+
     } catch (error) {
-      toast.error('Failed to verify session');
+      const errorMessage = error instanceof SessionError 
+        ? error.message 
+        : 'Authentication failed. Please try again.';
+      
+      // Log error with context
+      errorLogger.logError(
+        error instanceof Error ? error : new Error(String(error)),
+        'SessionManager',
+        {
+          operation: 'performAuthentication',
+          walletAddress,
+          errorCode: error instanceof SessionError ? error.code : 'UNKNOWN',
+          recoverable: error instanceof SessionError ? error.recoverable : true,
+        }
+      );
+      
+      toast.error(errorMessage);
       return null;
     }
   }
 
+
+
   /**
-   * Verify current authentication status
+   * Verify current authentication status with request deduplication
+   * 
+   * @returns Authentication status including user data
    */
   async verifyAuthenticationStatus(): Promise<{
     isAuthenticated: boolean;
     hasWallet: boolean;
     user?: any;
   }> {
+    // Request deduplication
+    const requestKey = 'verify:status';
+    if (this.pendingRequests.has(requestKey)) {
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔄 SessionManager: Reusing pending verification request');
+      }
+      return this.pendingRequests.get(requestKey)!;
+    }
+
+    const verifyPromise = this.performVerification();
+    this.pendingRequests.set(requestKey, verifyPromise);
+
     try {
-      console.log('🔍 SessionManager: Starting authentication verification...');
+      const result = await verifyPromise;
+      return result;
+    } finally {
+      this.pendingRequests.delete(requestKey);
+    }
+  }
+
+  /**
+   * Internal method to perform the actual verification
+   */
+  private async performVerification(): Promise<{
+    isAuthenticated: boolean;
+    hasWallet: boolean;
+    user?: any;
+  }> {
+    try {
       const token = this.getAuthToken();
+      
       if (!token) {
-        console.log('⚠️ SessionManager: No token found, returning unauthenticated');
+        if (process.env.NODE_ENV === 'development') {
+          console.log('⚠️ SessionManager: No token found');
+        }
         return { isAuthenticated: false, hasWallet: false };
       }
 
-      console.log('🔍 SessionManager: Token found, calling API to verify...');
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔍 SessionManager: Verifying token with backend');
+      }
+
       const response = await apiService.verifyToken();
-      console.log('✅ SessionManager: API verification response:', response);
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('✅ SessionManager: Verification complete:', response.success);
+      }
       
       return {
         isAuthenticated: response.success,
@@ -231,158 +284,232 @@ class SessionManager {
         user: response.user
       };
     } catch (error) {
-      console.error('❌ SessionManager: Authentication verification failed:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Verification failed:', error);
+      }
+      
+      // Clear invalid token
+      this.clearAuthToken();
+      
       return { isAuthenticated: false, hasWallet: false };
     }
   }
 
   /**
    * Refresh authentication token
+   * Optimized to check existing token validity first
+   * 
+   * @param paraClient - Para SDK client instance
+   * @param walletAddress - User's wallet address
+   * @returns Authentication response or null on failure
    */
   async refreshAuthentication(paraClient: any, walletAddress: string): Promise<BackendSessionResponse | null> {
     try {
-      // Try to validate existing token first
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔄 SessionManager: Refreshing authentication');
+      }
+
+      // Check if current token is still valid
       const authStatus = await this.verifyAuthenticationStatus();
       
       if (authStatus.isAuthenticated) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('✅ SessionManager: Token still valid, no refresh needed');
+        }
         return { success: true, user: authStatus.user };
       }
 
-      // If token is invalid, re-authenticate
+      // Token invalid or expired, re-authenticate
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔐 SessionManager: Token invalid, re-authenticating');
+      }
+      
       return await this.authenticateWithPara(paraClient, walletAddress);
     } catch (error) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Refresh failed:', error);
+      }
+      
+      toast.error('Failed to refresh authentication');
       return null;
     }
   }
 
   /**
-   * Set authentication token
+   * Set authentication token with validation
+   * 
+   * @param token - JWT token to store
+   * @throws SessionError if token is invalid
    */
   setAuthToken(token: string): void {
     try {
-      if (!token || typeof token !== 'string') {
-        console.log('⚠️ Invalid token provided to setAuthToken');
-        return;
+      if (!token || typeof token !== 'string' || token.trim().length === 0) {
+        throw new SessionError(
+          'Invalid token provided',
+          'INVALID_TOKEN',
+          false
+        );
       }
       
-      console.log('🔐 Storing auth token in localStorage...');
       localStorage.setItem(this.TOKEN_KEY, token);
       
-      // Verify the token was stored correctly
-      const storedToken = localStorage.getItem(this.TOKEN_KEY);
-      if (storedToken !== token) {
-        console.error('❌ Token storage verification failed');
-      } else {
-        console.log('✅ Auth token stored successfully in localStorage');
+      if (process.env.NODE_ENV === 'development') {
+        // Verify storage
+        const storedToken = localStorage.getItem(this.TOKEN_KEY);
+        if (storedToken === token) {
+          console.log('✅ SessionManager: Token stored successfully');
+        } else {
+          console.error('❌ SessionManager: Token storage verification failed');
+        }
       }
     } catch (error) {
-      console.error('❌ Error storing auth token:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error storing token:', error);
+      }
+      
+      throw new SessionError(
+        'Failed to store authentication token',
+        'TOKEN_STORAGE_FAILED',
+        true,
+        error
+      );
     }
   }
 
   /**
-   * Get authentication token
+   * Get authentication token from storage
+   * 
+   * @returns JWT token or null if not found
    */
   getAuthToken(): string | null {
     try {
       const token = localStorage.getItem(this.TOKEN_KEY);
-      if (token) {
-        console.log('🔑 Retrieved auth token from localStorage');
-      } else {
-        console.log('⚠️ No auth token found in localStorage');
+      
+      if (process.env.NODE_ENV === 'development' && token) {
+        console.log('🔑 SessionManager: Token retrieved from storage');
       }
+      
       return token;
     } catch (error) {
-      console.error('❌ Error retrieving auth token:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error retrieving token:', error);
+      }
       return null;
     }
   }
 
   /**
-   * Clear authentication token
+   * Clear authentication token from storage
    */
   clearAuthToken(): void {
     try {
       localStorage.removeItem(this.TOKEN_KEY);
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🗑️ SessionManager: Token cleared');
+      }
     } catch (error) {
-      // Silent error handling
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error clearing token:', error);
+      }
     }
   }
 
   /**
-   * Store verification code in localStorage
-   * This method stores the verification code received from Para before hitting the import session
-   * @param verificationCode - The verification code from Para client
+   * Store verification code with validation
+   * 
+   * @param verificationCode - Verification code from Para client
+   * @throws SessionError if code is invalid
    */
   setVerificationCode(verificationCode: string): void {
     try {
-      if (!verificationCode || typeof verificationCode !== 'string') {
-        console.log('⚠️ Invalid verification code provided to setVerificationCode');
-        return;
+      if (!verificationCode || typeof verificationCode !== 'string' || verificationCode.trim().length === 0) {
+        throw new SessionError(
+          'Invalid verification code provided',
+          'INVALID_VERIFICATION_CODE',
+          false
+        );
       }
       
-      console.log('🔐 Storing verification code in localStorage...');
       localStorage.setItem(this.VERIFICATION_CODE_KEY, verificationCode);
       
-      // Verify the verification code was stored correctly
-      const storedCode = localStorage.getItem(this.VERIFICATION_CODE_KEY);
-      if (storedCode !== verificationCode) {
-        console.error('❌ Verification code storage verification failed');
-      } else {
-        console.log('✅ Verification code stored successfully in localStorage');
+      if (process.env.NODE_ENV === 'development') {
+        console.log('✅ SessionManager: Verification code stored');
       }
     } catch (error) {
-      console.error('❌ Error storing verification code:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error storing verification code:', error);
+      }
+      
+      throw new SessionError(
+        'Failed to store verification code',
+        'VERIFICATION_CODE_STORAGE_FAILED',
+        true,
+        error
+      );
     }
   }
 
   /**
-   * Get stored verification code from localStorage
-   * @returns The stored verification code or null if not found
+   * Get stored verification code
+   * 
+   * @returns Verification code or null if not found
    */
   getVerificationCode(): string | null {
     try {
       const code = localStorage.getItem(this.VERIFICATION_CODE_KEY);
-      if (code) {
-        console.log('🔑 Retrieved verification code from localStorage');
-      } else {
-        console.log('⚠️ No verification code found in localStorage');
+      
+      if (process.env.NODE_ENV === 'development' && code) {
+        console.log('🔑 SessionManager: Verification code retrieved');
       }
+      
       return code;
     } catch (error) {
-      console.error('❌ Error retrieving verification code:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error retrieving verification code:', error);
+      }
       return null;
     }
   }
 
   /**
-   * Clear stored verification code from localStorage
+   * Clear stored verification code
    */
   clearVerificationCode(): void {
     try {
       localStorage.removeItem(this.VERIFICATION_CODE_KEY);
-      console.log('✅ Verification code cleared from localStorage');
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🗑️ SessionManager: Verification code cleared');
+      }
     } catch (error) {
-      console.error('❌ Error clearing verification code:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error clearing verification code:', error);
+      }
     }
   }
 
   /**
-   * Check if verification code exists in localStorage
-   * @returns True if verification code exists, false otherwise
+   * Check if verification code exists
+   * 
+   * @returns True if code exists and is valid
    */
   hasVerificationCode(): boolean {
     try {
       const code = localStorage.getItem(this.VERIFICATION_CODE_KEY);
-      return code !== null && code.length > 0;
+      return code !== null && code.trim().length > 0;
     } catch (error) {
-      console.error('❌ Error checking verification code:', error);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error checking verification code:', error);
+      }
       return false;
     }
   }
 
   /**
    * Store session data in localStorage
+   * 
+   * @param sessionData - Session data to store
    */
   private storeSessionLocally(sessionData: SessionData): void {
     try {
@@ -393,61 +520,110 @@ class SessionManager {
       }
       
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(sessionData));
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('💾 SessionManager: Session data stored locally');
+      }
     } catch (error) {
-      // Silent error handling
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error storing session data:', error);
+      }
     }
   }
 
   /**
-   * Get stored session data from localStorage
+   * Get stored session data with validation
+   * Automatically clears expired sessions (24 hour TTL)
+   * 
+   * @returns Session data or null if not found/expired
    */
   getStoredSession(): SessionData | null {
     try {
       const stored = localStorage.getItem(this.STORAGE_KEY);
-      if (!stored) return null;
+      if (!stored) {
+        return null;
+      }
       
       const sessionData: SessionData = JSON.parse(stored);
       
-      // Check if session is still valid (24 hours)
-      const isValid = Date.now() - sessionData.timestamp < 24 * 60 * 60 * 1000;
+      // Validate session age (24 hours)
+      const SESSION_TTL = 24 * 60 * 60 * 1000;
+      const isValid = Date.now() - sessionData.timestamp < SESSION_TTL;
       
       if (!isValid) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('⏰ SessionManager: Session expired, clearing');
+        }
         this.clearStoredSession();
         return null;
       }
       
-      // Restore verification code if it exists in session data
+      // Restore verification code if present
       if (sessionData.verificationCode) {
         this.setVerificationCode(sessionData.verificationCode);
       }
       
+      if (process.env.NODE_ENV === 'development') {
+        console.log('📦 SessionManager: Valid session data retrieved');
+      }
+      
       return sessionData;
     } catch (error) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error retrieving session data:', error);
+      }
+      
+      // Clear corrupted data
+      this.clearStoredSession();
       return null;
     }
   }
 
   /**
-   * Clear stored session data
+   * Clear all stored session data
+   * Removes token, verification code, and session data
    */
   clearStoredSession(): void {
     try {
       localStorage.removeItem(this.STORAGE_KEY);
       this.clearAuthToken();
       this.clearVerificationCode();
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🗑️ SessionManager: All session data cleared');
+      }
     } catch (error) {
-      // Silent error handling
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Error clearing session data:', error);
+      }
     }
   }
 
   /**
-   * Check if backend is available
+   * Check if backend API is available
+   * 
+   * @returns True if backend is reachable
    */
   async isBackendAvailable(): Promise<boolean> {
     try {
       return await apiService.isAvailable();
     } catch (error) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ SessionManager: Backend availability check failed:', error);
+      }
       return false;
+    }
+  }
+
+  /**
+   * Clear all pending requests
+   * Useful for cleanup on logout or error recovery
+   */
+  clearPendingRequests(): void {
+    this.pendingRequests.clear();
+    
+    if (process.env.NODE_ENV === 'development') {
+      console.log('🗑️ SessionManager: Pending requests cleared');
     }
   }
 }

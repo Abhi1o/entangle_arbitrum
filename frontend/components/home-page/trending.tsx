@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback, memo } from "react";
 import Link from "next/link";
 import { MeetingAuctionService, ParaWalletError } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
@@ -62,18 +62,23 @@ interface AuctionData {
   startTimeMs?: number; // Unix timestamp in milliseconds
 }
 
-const Trending = () => {
+const Trending = memo(() => {
   const [auctions, setAuctions] = useState<AuctionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { isLoggedIn } = useAuth();
   const account = useAccount();
 
-  useEffect(() => {
-    fetchTrendingAuctions();
-  }, [isLoggedIn, account.isConnected]);
+  // Memoize account connection state to prevent unnecessary re-renders
+  // Requirement: 7.4 - Optimize dependency arrays
+  const isAccountConnected = useMemo(() => 
+    account.isConnected && account.embedded?.wallets?.length && account.embedded.wallets.length > 0,
+    [account.isConnected, account.embedded?.wallets?.length]
+  );
 
-  const fetchTrendingAuctions = async () => {
+  // Memoize fetch function to prevent recreation on every render
+  // Requirement: 7.2 - Optimize with useCallback
+  const fetchTrendingAuctions = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -82,7 +87,7 @@ const Trending = () => {
       const service = MeetingAuctionService.getInstance('FUJI');
       
       // Try to initialize with Para wallet if available, otherwise use read-only mode
-      if (account.isConnected && account.embedded?.wallets?.length && account.embedded.wallets.length > 0) {
+      if (isAccountConnected) {
         console.log('🔗 Initializing with Para wallet connection...');
         await service.initializeReadOnly();
         console.log('✅ MeetingAuctionService initialized with Para wallet context.');
@@ -239,10 +244,17 @@ const Trending = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isAccountConnected]); // Optimized dependency array
 
-  // Format auction data for TrendingCard
-  const formatAuctionForCard = (auction: AuctionData) => {
+  // Effect with optimized dependencies
+  // Requirement: 7.4 - Optimize dependency arrays
+  useEffect(() => {
+    fetchTrendingAuctions();
+  }, [fetchTrendingAuctions]);
+
+  // Memoize format function to prevent recreation
+  // Requirement: 7.2 - Optimize with useCallback
+  const formatAuctionForCard = useCallback((auction: AuctionData) => {
     // Use parsed metadata if available, otherwise fallback to generated data
     const eventName = auction.eventName || `Event #${auction.id}`;
     const sellerName = auction.sellerName || `Host ${auction.host.slice(0, 6)}...${auction.host.slice(-4)}`;
@@ -332,7 +344,7 @@ const Trending = () => {
         // TODO: Implement actual bidding functionality
       }
     };
-  };
+  }, []); // No dependencies needed as function is pure
 
   // Show loading state
   if (loading) {
@@ -463,6 +475,10 @@ const Trending = () => {
       </Container>
     </section>
   );
-};
+});
+
+// Add display name for debugging
+// Requirement: 7.2 - React.memo for expensive components
+Trending.displayName = 'Trending';
 
 export default Trending;

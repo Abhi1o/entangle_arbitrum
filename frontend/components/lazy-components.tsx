@@ -78,9 +78,11 @@ export const LazyAuctionComponents = dynamic(() => Promise.resolve({ default: ()
 
 // Wrapper for Suspense boundaries
 export const withSuspense = (Component: React.ComponentType<any>, fallback?: React.ReactNode) => {
-  return (props: any) => (
+  const WrappedComponent = (props: any) => (
     <Suspense fallback={fallback || <LoadingSpinner />}>
       <Component {...props} />
     </Suspense>
   );
+  WrappedComponent.displayName = `withSuspense(${Component.displayName || Component.name || 'Component'})`;
+  return WrappedComponent;
 };

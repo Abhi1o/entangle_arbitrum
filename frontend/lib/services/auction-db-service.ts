@@ -3,7 +3,9 @@
  * Professional service layer for fetching auction data from backend database
  */
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5009').replace(/\/$/, ''); // Remove trailing slash
+import { env } from '../env-config';
+
+const API_BASE_URL = env.getBackendUrl(); // Already normalized without trailing slash
 
 export interface DBAuction {
   id: number;

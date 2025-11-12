@@ -82,7 +82,7 @@ class NFTBurnService {
             burnableNFTs.push({
               tokenId: nft.tokenId,
               auctionId: canBurn.auctionId || '',
-              contract: nft.contract || process.env.NEXT_PUBLIC_FUJI_CONTRACT_ADDRESS || '',
+              contract: nft.contract || (() => { const { env } = require('./env-config'); return env.getBetaContractAddress(); })(),
               meetingReady: canBurn.meetingReady || false,
               imageUrl: nft.imageUrl,
               name: nft.name || `NFT #${nft.tokenId}`
@@ -216,10 +216,13 @@ class NFTBurnService {
         console.log(`🔑 NFTBurnService: Including wallet address: ${userWallet}`);
       }
 
-      console.log(`📡 NFTBurnService: Calling ${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/access-winner`);
+      const { env } = require('./env-config');
+      const backendUrl = env.getBackendUrl();
+      
+      console.log(`📡 NFTBurnService: Calling ${backendUrl}/api/meetings/access-winner`);
       console.log(`📦 NFTBurnService: Request body:`, requestBody);
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/access-winner`, {
+      const response = await fetch(`${backendUrl}/api/meetings/access-winner`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -290,8 +293,10 @@ class NFTBurnService {
       console.log(`🎥 NFTBurnService: Getting meeting access for auction ${auctionId}...`);
       
       const authToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const { env } = require('./env-config');
+      const backendUrl = env.getBackendUrl();
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}api/meetings/burn-nft-access`, {
+      const response = await fetch(`${backendUrl}/api/meetings/burn-nft-access`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -106,7 +106,8 @@ export const MigrationHelpers = {
   // Check if we should use optimized version
   shouldUseOptimized: (componentName: string): boolean => {
     // This can be controlled via environment variable or feature flag
-    return process.env.NEXT_PUBLIC_USE_OPTIMIZED_COMPONENTS === 'true';
+    const { env } = require('./env-config');
+    return env.shouldUseOptimizedComponents();
   },
 
   // Get the appropriate component (optimized or original)

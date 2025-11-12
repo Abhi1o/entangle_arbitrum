@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAccount } from '@getpara/react-sdk';
 import { ethers } from 'ethers';
-import { avalancheRpcUrl } from '@/config';
+import { env } from '@/lib/env-config';
 
 interface WalletData {
   balance: string;
@@ -224,7 +224,7 @@ export const useWalletData = () => {
       
       // Fallback to basic data if Routescan API fails
       try {
-        const avaxRpcUrl = process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL || 'https://api.avax.network/ext/bc/C/rpc';
+        const avaxRpcUrl = env.getAvalancheRpcUrl();
         const provider = new ethers.JsonRpcProvider(avaxRpcUrl);
         const balanceBigNumber = await provider.getBalance(walletAddress);
         const balanceAvax = parseFloat(ethers.formatEther(balanceBigNumber));

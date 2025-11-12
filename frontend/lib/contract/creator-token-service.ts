@@ -149,9 +149,11 @@ export class CreatorTokenService {
   private readonly POOL_MANAGER_ADDRESS: Address;
   
   private constructor() {
+    // Import here to avoid circular dependencies
+    const { env } = require('../env-config');
     // The creator token functions are part of the AUCTION contract, not a separate contract
-    this.CREATOR_TOKEN_ADDRESS = (process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '0x6fD65aE833C9679cBC571581CE0f5Cd73D565796') as Address;
-    this.POOL_MANAGER_ADDRESS = (process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '0x1b007BCf16A74322D591262d20CEfB3c1594bDBe') as Address;
+    this.CREATOR_TOKEN_ADDRESS = env.getBetaContractAddress() as Address;
+    this.POOL_MANAGER_ADDRESS = env.getBetaPoolManager() as Address;
   }
 
   /**

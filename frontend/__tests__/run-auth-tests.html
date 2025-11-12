@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication Flow Tests</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .controls {
+            padding: 30px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .status {
+            flex: 1;
+            text-align: right;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .results {
+            padding: 30px;
+        }
+
+        .test-result {
+            background: #f9f9f9;
+            border-left: 4px solid #ccc;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .test-result:hover {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .test-result.passed {
+            border-left-color: #4caf50;
+            background: #f1f8f4;
+        }
+
+        .test-result.failed {
+            border-left-color: #f44336;
+            background: #fef1f0;
+        }
+
+        .test-result.running {
+            border-left-color: #2196f3;
+            background: #e3f2fd;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .test-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .test-icon {
+            font-size: 24px;
+        }
+
+        .test-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+        }
+
+        .test-duration {
+            font-size: 14px;
+            color: #666;
+            background: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+        }
+
+        .test-message {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+            margin-top: 8px;
+        }
+
+        .summary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .summary-stats {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 20px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 48px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 30px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .empty-state-text {
+            font-size: 18px;
+        }
+
+        .console-output {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            margin: 20px 30px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+
+        .console-output::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .console-output::-webkit-scrollbar-track {
+            background: #2d2d2d;
+        }
+
+        .console-output::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 4px;
+        }
+
+        .console-line {
+            margin-bottom: 4px;
+        }
+
+        .console-line.error {
+            color: #f48771;
+        }
+
+        .console-line.success {
+            color: #89d185;
+        }
+
+        .console-line.info {
+            color: #6cb6ff;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .status {
+                text-align: left;
+            }
+
+            .summary-stats {
+                flex-direction: column;
+                gap: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 Authentication Flow Tests</h1>
+            <p>Comprehensive testing for authentication state synchronization</p>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="runAllBtn" onclick="runAllTests()">
+                ▶️ Run All Tests
+            </button>
+            <button class="btn btn-secondary" id="clearBtn" onclick="clearResults()">
+                🗑️ Clear Results
+            </button>
+            <button class="btn btn-secondary" onclick="clearStorage()">
+                🔄 Clear Storage
+            </button>
+            <button class="btn btn-secondary" onclick="toggleConsole()">
+                📋 Toggle Console
+            </button>
+            <div class="status" id="status">
+                Ready to run tests
+            </div>
+        </div>
+
+        <div class="console-output" id="console" style="display: none;"></div>
+
+        <div class="results" id="results">
+            <div class="empty-state">
+                <div class="empty-state-icon">🎯</div>
+                <div class="empty-state-text">Click "Run All Tests" to start testing</div>
+            </div>
+        </div>
+
+        <div class="summary" id="summary" style="display: none;">
+            <h2>Test Summary</h2>
+            <div class="summary-stats">
+                <div class="stat">
+                    <div class="stat-value" id="totalTests">0</div>
+                    <div class="stat-label">Total</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="passedTests">0</div>
+                    <div class="stat-label">Passed</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="failedTests">0</div>
+                    <div class="stat-label">Failed</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="successRate">0%</div>
+                    <div class="stat-label">Success Rate</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let consoleLines = [];
+        let isRunning = false;
+
+        // Override console methods to capture output
+        const originalConsoleLog = console.log;
+        const originalConsoleError = console.error;
+        const originalConsoleWarn = console.warn;
+
+        console.log = function(...args) {
+            originalConsoleLog.apply(console, args);
+            addConsoleLine(args.join(' '), 'info');
+        };
+
+        console.error = function(...args) {
+            originalConsoleError.apply(console, args);
+            addConsoleLine(args.join(' '), 'error');
+        };
+
+        console.warn = function(...args) {
+            originalConsoleWarn.apply(console, args);
+            addConsoleLine(args.join(' '), 'info');
+        };
+
+        function addConsoleLine(text, type = 'info') {
+            consoleLines.push({ text, type });
+            updateConsoleDisplay();
+        }
+
+        function updateConsoleDisplay() {
+            const consoleEl = document.getElementById('console');
+            consoleEl.innerHTML = consoleLines
+                .map(line => `<div class="console-line ${line.type}">${escapeHtml(line.text)}</div>`)
+                .join('');
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function toggleConsole() {
+            const consoleEl = document.getElementById('console');
+            consoleEl.style.display = consoleEl.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function clearStorage() {
+            if (confirm('This will clear all localStorage and sessionStorage. Continue?')) {
+                localStorage.clear();
+                sessionStorage.clear();
+                addConsoleLine('✅ Storage cleared', 'success');
+                alert('Storage cleared. You may need to reload the page.');
+            }
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">🎯</div>
+                    <div class="empty-state-text">Click "Run All Tests" to start testing</div>
+                </div>
+            `;
+            document.getElementById('summary').style.display = 'none';
+            consoleLines = [];
+            updateConsoleDisplay();
+        }
+
+        function updateStatus(text) {
+            document.getElementById('status').textContent = text;
+        }
+
+        function setRunning(running) {
+            isRunning = running;
+            document.getElementById('runAllBtn').disabled = running;
+            document.getElementById('clearBtn').disabled = running;
+        }
+
+        function displayTestResult(result, isRunning = false) {
+            const resultsEl = document.getElementById('results');
+            
+            // Remove empty state if present
+            const emptyState = resultsEl.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            const existingResult = document.getElementById(`test-${result.name.replace(/\s+/g, '-')}`);
+            
+            const resultEl = document.createElement('div');
+            resultEl.className = `test-result ${isRunning ? 'running' : result.passed ? 'passed' : 'failed'}`;
+            resultEl.id = `test-${result.name.replace(/\s+/g, '-')}`;
+            
+            const icon = isRunning ? '⏳' : result.passed ? '✅' : '❌';
+            const durationText = result.duration ? `${result.duration}ms` : '';
+            
+            resultEl.innerHTML = `
+                <div class="test-header">
+                    <span class="test-icon">${icon}</span>
+                    <span class="test-name">${result.name}</span>
+                    ${durationText ? `<span class="test-duration">${durationText}</span>` : ''}
+                </div>
+                <div class="test-message">${result.message}</div>
+            `;
+
+            if (existingResult) {
+                existingResult.replaceWith(resultEl);
+            } else {
+                resultsEl.appendChild(resultEl);
+            }
+        }
+
+        function displaySummary(results) {
+            const passed = results.filter(r => r.passed).length;
+            const failed = results.filter(r => !r.passed).length;
+            const total = results.length;
+            const successRate = total > 0 ? ((passed / total) * 100).toFixed(1) : 0;
+
+            document.getElementById('totalTests').textContent = total;
+            document.getElementById('passedTests').textContent = passed;
+            document.getElementById('failedTests').textContent = failed;
+            document.getElementById('successRate').textContent = `${successRate}%`;
+            document.getElementById('summary').style.display = 'block';
+        }
+
+        async function runAllTests() {
+            if (isRunning) return;
+
+            setRunning(true);
+            clearResults();
+            updateStatus('Running tests...');
+
+            // Check if we're on the main app page
+            if (!window.authManager) {
+                alert('⚠️ This test runner must be opened from the main application.\n\nPlease:\n1. Open your app at http://localhost:3000\n2. Open DevTools Console\n3. Run: window.open("/path/to/run-auth-tests.html")');
+                setRunning(false);
+                updateStatus('Error: authManager not found');
+                return;
+            }
+
+            try {
+                // Import and run tests
+                const { AuthFlowTester } = await import('./auth-flow-verification.ts');
+                const tester = new AuthFlowTester();
+
+                // Run tests with progress updates
+                const testNames = [
+                    'Fresh Login Flow',
+                    'Page Reload with Valid Session',
+                    'Token Expiration Scenario',
+                    'Para SDK Failure Scenario',
+                    'UI Flickering Prevention',
+                    'Initialization Timing'
+                ];
+
+                for (const testName of testNames) {
+                    displayTestResult({ name: testName, message: 'Running...', passed: false }, true);
+                }
+
+                await tester.runAllTests();
+                const results = tester.getResults();
+
+                // Display results
+                results.forEach(result => displayTestResult(result, false));
+                displaySummary(results);
+
+                const passed = results.filter(r => r.passed).length;
+                const total = results.length;
+                updateStatus(`Tests complete: ${passed}/${total} passed`);
+
+            } catch (error) {
+                console.error('Test execution failed:', error);
+                updateStatus('Error running tests');
+                alert(`Error: ${error.message}\n\nMake sure you're running this from the main application.`);
+            } finally {
+                setRunning(false);
+            }
+        }
+
+        // Instructions for running from main app
+        console.log(`
+╔════════════════════════════════════════════════════════════════╗
+║                                                                ║
+║  🧪 Authentication Flow Test Runner                           ║
+║                                                                ║
+║  To run tests:                                                 ║
+║  1. Make sure you're on the main app (localhost:3000)        ║
+║  2. Open this file in a new tab                               ║
+║  3. Click "Run All Tests"                                     ║
+║                                                                ║
+║  Or run from console:                                         ║
+║  > const tester = new AuthFlowTester();                       ║
+║  > await tester.runAllTests();                                ║
+║                                                                ║
+╚════════════════════════════════════════════════════════════════╝
+        `);
+    </script>
+</body>
+</html>

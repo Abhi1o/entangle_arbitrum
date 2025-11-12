@@ -1,5 +1,6 @@
 import { avalancheFuji, avalanche } from 'viem/chains';
 import type { Address, Chain } from 'viem';
+import { env } from '../env-config';
 
 /**
  * Network configuration interface
@@ -36,9 +37,9 @@ export type SupportedNetwork = 'FUJI' | 'MAINNET' | 'AVALANCHE';
 export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
   FUJI: {
     chain: avalancheFuji,
-    contractAddress: (process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '0x9171Cf8E1d3c7EBf7bf8866CcD2c8C58512A3Be8') as Address,
-    rpcUrl: process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc',
-    explorer: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL || 'https://testnet.snowtrace.io',
+    contractAddress: env.getBetaContractAddress() as Address,
+    rpcUrl: env.getFujiRpcUrl(),
+    explorer: env.getFujiExplorerUrl(),
     nativeCurrency: {
       name: 'Avalanche',
       symbol: 'AVAX',
@@ -47,9 +48,9 @@ export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
   },
   MAINNET: {
     chain: avalanche,
-    contractAddress: process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS as Address,
-    rpcUrl: process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL || '',
-    explorer: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL || '',
+    contractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    rpcUrl: env.getAvalancheRpcUrl(),
+    explorer: env.getAvalancheExplorerUrl(),
     nativeCurrency: {
       name: 'Avalanche',
       symbol: 'AVAX',
@@ -58,9 +59,9 @@ export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
   },
   AVALANCHE: {
     chain: avalanche,
-    contractAddress: process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS as Address,
-    rpcUrl: process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL || '',
-    explorer: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL || '',
+    contractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    rpcUrl: env.getAvalancheRpcUrl(),
+    explorer: env.getAvalancheExplorerUrl(),
     nativeCurrency: {
       name: 'Avalanche',
       symbol: 'AVAX',
@@ -94,16 +95,16 @@ export function getCurrentNetwork(): SupportedNetwork {
  */
 export const CREATOR_TOKEN_CONFIG: Record<SupportedNetwork, CreatorTokenConfig> = {
   FUJI: {
-    auctionContractAddress: (process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '0x6fD65aE833C9679cBC571581CE0f5Cd73D565796') as Address,
-    poolManagerAddress: (process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '0x1b007BCf16A74322D591262d20CEfB3c1594bDBe') as Address
+    auctionContractAddress: env.getBetaContractAddress() as Address,
+    poolManagerAddress: env.getBetaPoolManager() as Address
   },
   MAINNET: {
-    auctionContractAddress: process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS as Address,
-    poolManagerAddress: process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER as Address
+    auctionContractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    poolManagerAddress: (process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER || env.getBetaPoolManager()) as Address
   },
   AVALANCHE: {
-    auctionContractAddress: process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS as Address,
-    poolManagerAddress: process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER as Address
+    auctionContractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    poolManagerAddress: (process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER || env.getBetaPoolManager()) as Address
   }
 } as const;
 

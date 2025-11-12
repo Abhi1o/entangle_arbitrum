@@ -1,51 +1,100 @@
 /**
- * 🚀 PROFESSIONAL AUTHENTICATION MANAGER
+ * 🚀 ENHANCED AUTHENTICATION MANAGER
  * 
- * This is the SINGLE source of truth for authentication state.
- * It performs authentication checks ONLY ONCE and caches the result.
+ * Streamlined authentication flow with improved initialization, error handling,
+ * and integration with MetadataService for user data management.
  * 
- * CRITICAL FEATURES:
- * - Single authentication check on app initialization
- * - Cached authentication state across the entire app
- * - No redundant API calls on page navigation
- * - Professional token management with JWT validation
- * - Automatic token refresh before expiration
+ * FEATURES:
+ * - Single entry point initialization with atomic state updates
+ * - Integrated MetadataService for Twitter profile fetching
+ * - Optimized periodic token verification (every 5 minutes)
+ * - Specific error types for better error handling
+ * - Development-only state transition logging
+ * - Eliminated race conditions and redundant checks
+ * 
+ * Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 2.3, 2.4, 3.3, 3.4, 6.1, 6.2, 7.2, 9.3
  */
 
 import { apiService } from './api-service';
 import SessionManager from './session-manager';
+import { metadataService, TwitterUserData } from './metadata-service';
+import { errorLogger, performanceMonitor, logWarning, logInfo } from './error-logger';
+import { tokenRotationManager, tokenStorageAuditor } from './security-utils';
+
+// ============================================================================
+// TYPE DEFINITIONS
+// ============================================================================
 
 export interface AuthState {
-  // Wallet state
+  // Wallet connection state
   isWalletConnected: boolean;
   walletAddress: string | null;
   userInfo: any;
-  walletType: string | null;
+  walletType: string | null; // Flexible to support various wallet types (EMBEDDED, EXTERNAL, EVM, SOLANA, etc.)
   
   // Backend authentication state
   isAuthenticated: boolean;
   user: any;
   token: string | null;
   
-  // System state
+  // Initialization state
   isInitialized: boolean;
+  isInitializing: boolean;
+  
+  // Service availability
   isApiAvailable: boolean;
   lastCheck: number;
   
-  // Metadata
-  twitterData: any;
+  // User metadata
+  twitterData: TwitterUserData | null;
 }
+
+/**
+ * Authentication error types for better error handling
+ * Requirement: 6.1, 6.2
+ */
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public recoverable: boolean = true
+  ) {
+    super(message);
+    this.name = 'AuthError';
+  }
+}
+
+export class ParaError extends AuthError {
+  constructor(message: string, public originalError?: any) {
+    super(message, 'PARA_ERROR', true);
+  }
+}
+
+export class BackendError extends AuthError {
+  constructor(message: string, public statusCode?: number) {
+    super(message, 'BACKEND_ERROR', true);
+  }
+}
+
+export class TokenError extends AuthError {
+  constructor(message: string) {
+    super(message, 'TOKEN_ERROR', true);
+  }
+}
+
+// ============================================================================
+// AUTHENTICATION MANAGER CLASS
+// ============================================================================
 
 class AuthManager {
   private static instance: AuthManager;
   private state: AuthState;
   private listeners: Set<(state: AuthState) => void> = new Set();
   private sessionManager: SessionManager;
-  private isChecking = false;
+  private initializationLock = false; // Prevents race conditions
   private tokenVerificationInterval: NodeJS.Timeout | null = null;
-  private readonly TOKEN_CHECK_INTERVAL = 2
-   * 60 * 1000; // 2 minutes in milliseconds
-  private paraClient: any = null; // Store Para client for token refresh
+  private readonly TOKEN_CHECK_INTERVAL = 5 * 60 * 1000; // 5 minutes
+  private paraClient: any = null;
   
   private constructor() {
     this.sessionManager = SessionManager.getInstance();
@@ -58,11 +107,75 @@ class AuthManager {
       user: null,
       token: null,
       isInitialized: false,
+      isInitializing: false,
       isApiAvailable: false,
       lastCheck: 0,
       twitterData: null
     };
+    
+    // Initialize token rotation callback (Requirement 8.2)
+    this.initializeTokenRotation();
+    
+    // Run security audit in development (Requirement 8.1)
+    if (process.env.NODE_ENV === 'development') {
+      this.runSecurityAudit();
+    }
   }
+  
+  /**
+   * Initialize token rotation strategy
+   * Requirement: 8.2
+   */
+  private initializeTokenRotation(): void {
+    tokenRotationManager.setRotationCallback(async () => {
+      try {
+        // Use Para client to get new verification token
+        if (!this.paraClient || !this.state.walletAddress) {
+          return null;
+        }
+        
+        const result = await this.sessionManager.authenticateWithPara(
+          this.paraClient,
+          this.state.walletAddress
+        );
+        
+        return result?.token || null;
+      } catch (error) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('❌ Token rotation failed:', error);
+        }
+        return null;
+      }
+    });
+  }
+  
+  /**
+   * Run security audit on token storage
+   * Requirement: 8.1
+   */
+  private runSecurityAudit(): void {
+    try {
+      const auditResult = tokenStorageAuditor.auditTokenStorage();
+      
+      if (!auditResult.passed) {
+        console.group('🔒 Security Audit Results');
+        console.warn('Security issues detected:');
+        auditResult.issues.forEach(issue => {
+          console.warn(`[${issue.severity.toUpperCase()}] ${issue.message}`);
+          console.log(`  → ${issue.recommendation}`);
+        });
+        console.groupEnd();
+      } else {
+        console.log('✅ Security audit passed');
+      }
+    } catch (error) {
+      console.error('❌ Security audit failed:', error);
+    }
+  }
+  
+  // ============================================================================
+  // SINGLETON PATTERN
+  // ============================================================================
   
   public static getInstance(): AuthManager {
     if (!AuthManager.instance) {
@@ -71,47 +184,115 @@ class AuthManager {
     return AuthManager.instance;
   }
   
-  /**
-   * Get current authentication state
-   */
+  // ============================================================================
+  // STATE MANAGEMENT
+  // ============================================================================
+  
   public getState(): AuthState {
     return { ...this.state };
   }
   
-  /**
-   * Subscribe to authentication state changes
-   */
   public subscribe(listener: (state: AuthState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
   
   /**
-   * Update state and notify listeners
+   * Atomic state update with notification
+   * Requirement: 2.4
    */
   private updateState(updates: Partial<AuthState>): void {
-    this.state = { ...this.state, ...updates };
+    const previousState = { ...this.state };
+    this.state = Object.assign({}, this.state, updates);
+    
+    // Development-only state transition logging
+    // Requirement: 9.3
+    if (process.env.NODE_ENV === 'development') {
+      this.logStateTransition(previousState, this.state, updates);
+    }
+    
+    // Notify all subscribers within 100ms (synchronous)
+    // Requirement: 2.3
     this.listeners.forEach(listener => listener(this.state));
   }
   
   /**
-   * Check if token is valid and not expired
+   * Log state transitions in development mode
+   * Requirement: 9.3
+   */
+  private logStateTransition(
+    previousState: AuthState,
+    newState: AuthState,
+    updates: Partial<AuthState>
+  ): void {
+    const changedKeys = Object.keys(updates);
+    if (changedKeys.length === 0) return;
+    
+    console.group('🔄 AuthManager State Transition');
+    console.log('Changed fields:', changedKeys.join(', '));
+    
+    changedKeys.forEach(key => {
+      const typedKey = key as keyof AuthState;
+      const oldValue = previousState[typedKey];
+      const newValue = newState[typedKey];
+      
+      if (oldValue !== newValue) {
+        console.log(`  ${key}:`, oldValue, '→', newValue);
+      }
+    });
+    
+    console.groupEnd();
+  }
+  
+  // ============================================================================
+  // TOKEN VALIDATION
+  // ============================================================================
+  
+  /**
+   * Simplified token validation logic
+   * Requirement: 3.3, 8.2
    */
   private isTokenValid(token: string): boolean {
+    if (!token || typeof token !== 'string') {
+      return false;
+    }
+    
     try {
       const parts = token.split('.');
-      if (parts.length !== 3) return false;
+      if (parts.length !== 3) {
+        throw new TokenError('Invalid token format');
+      }
       
       const payload = JSON.parse(atob(parts[1]));
+      
+      if (!payload.exp) {
+        throw new TokenError('Token missing expiration');
+      }
+      
       const now = Math.floor(Date.now() / 1000);
-      return payload.exp > now;
-    } catch {
+      const isValid = payload.exp > now;
+      
+      if (!isValid && process.env.NODE_ENV === 'development') {
+        console.log('⚠️ Token expired:', new Date(payload.exp * 1000).toISOString());
+      }
+      
+      return isValid;
+    } catch (error) {
+      if (process.env.NODE_ENV === 'development' && error instanceof AuthError) {
+        console.error('❌ Token validation error:', error.message);
+      }
       return false;
     }
   }
   
+  // ============================================================================
+  // AUTHENTICATION INITIALIZATION (SINGLE ENTRY POINT)
+  // ============================================================================
+  
   /**
-   * SMART AUTHENTICATION CHECK - Only fetches when needed
+   * Single entry point for authentication initialization
+   * Eliminates race conditions and redundant checks
+   * Requirements: 1.1, 1.2, 1.3, 2.1, 2.4, 6.1, 6.2
    */
   public async initializeAuth(
     walletConnected: boolean,
@@ -120,21 +301,34 @@ class AuthManager {
     walletType: string | null,
     paraClient: any
   ): Promise<void> {
-    // Prevent multiple simultaneous checks
-    if (this.isChecking) {
+    // Prevent race conditions with initialization lock
+    // Requirement: 2.4
+    if (this.initializationLock) {
+      logWarning('Initialization already in progress, skipping', 'AuthManager', {
+        operation: 'initializeAuth',
+        walletAddress: walletAddress || undefined,
+      });
       return;
     }
 
-    this.isChecking = true;
-    this.updateState({ isInitialized: false });
+    this.initializationLock = true;
+    this.updateState({ isInitializing: true, isInitialized: false });
+
+    // Start performance monitoring
+    const endTimer = performanceMonitor.startTimer('auth-initialization');
 
     try {
-      console.log('🚀 AuthManager: Starting SMART authentication check...');
-
-      // Store Para client for future token refreshes
+      logInfo('Starting authentication initialization', 'AuthManager', {
+        operation: 'initializeAuth',
+        walletConnected,
+        walletAddress: walletAddress || undefined,
+      });
+      
+      // Store Para client reference
       this.paraClient = paraClient;
-
-      // Update wallet state
+      
+      // Update wallet connection state atomically
+      // Requirement: 2.4
       this.updateState({
         isWalletConnected: walletConnected,
         walletAddress,
@@ -142,425 +336,509 @@ class AuthManager {
         walletType
       });
       
-      // Check API availability (only once)
-      const isApiAvailable = await apiService.isAvailable();
+      // Check API availability
+      // Requirement: 3.4
+      const isApiAvailable = await this.checkApiAvailability();
       this.updateState({ isApiAvailable });
       
       if (!isApiAvailable) {
-        console.log('⚠️ AuthManager: API not available, skipping authentication');
-        this.updateState({ isInitialized: true });
+        if (process.env.NODE_ENV === 'development') {
+          console.log('⚠️ AuthManager: Backend API not available, operating in degraded mode');
+        }
         return;
       }
       
-      // Check if we have cached data first
-      const cachedTwitterData = this.getCachedTwitterData();
-      const existingToken = this.sessionManager.getAuthToken();
+      // Attempt to restore existing session
+      // Requirement: 1.2
+      const sessionRestored = await this.restoreExistingSession();
       
-      if (existingToken && this.isTokenValid(existingToken)) {
-        console.log('✅ AuthManager: Valid token found, checking if expired...');
-        
-        // Check if token is close to expiration (within 1 hour)
-        const tokenPayload = JSON.parse(atob(existingToken.split('.')[1]));
-        const now = Math.floor(Date.now() / 1000);
-        const timeUntilExpiry = tokenPayload.exp - now;
-        
-        if (timeUntilExpiry > 3600) { // More than 1 hour left
-          console.log('✅ AuthManager: Token still valid, using cached authentication');
-          
-          // Use cached data - no API calls needed
-          this.updateState({
-            isAuthenticated: true,
-            user: this.getCachedUserData(),
-            token: existingToken,
-            twitterData: cachedTwitterData,
-            lastCheck: Date.now()
-          });
-          
-          console.log('✅ AuthManager: Using cached data - no API calls made');
-        } else {
-          console.log('⚠️ AuthManager: Token expiring soon, refreshing...');
-          await this.refreshTokenOnly();
-        }
-      } else if (existingToken) {
-        console.log('⚠️ AuthManager: Token expired, refreshing...');
-        await this.refreshTokenOnly();
-      } else if (walletConnected && walletAddress && paraClient) {
-        console.log('🔐 AuthManager: No token found, performing first-time authentication...');
+      if (!sessionRestored && walletConnected && walletAddress && paraClient) {
+        // No valid session, perform first-time authentication
+        // Requirement: 1.1
         await this.performFirstTimeAuth(paraClient, walletAddress);
       }
       
-      console.log('✅ AuthManager: Smart authentication check complete');
-
+      // Load cached Twitter data immediately for faster UI
+      // Requirement: 7.2
+      const cachedTwitterData = metadataService.getCachedTwitterData();
+      if (cachedTwitterData) {
+        this.updateState({ twitterData: cachedTwitterData });
+      }
+      
       // Start periodic token verification if authenticated
+      // Requirement: 1.5, 3.3
       if (this.state.isAuthenticated) {
         this.startPeriodicTokenVerification();
+        
+        // Refresh Twitter metadata in background if cache is stale
+        // Requirement: 4.4
+        if (!metadataService.isTwitterCacheValid() && paraClient) {
+          this.refreshTwitterMetadata(paraClient);
+        }
       }
-
+      
+      logInfo('Authentication initialization complete', 'AuthManager', {
+        operation: 'initializeAuth',
+        isAuthenticated: this.state.isAuthenticated,
+      });
+      
+      // Mark performance timer as successful
+      endTimer(true, { isAuthenticated: this.state.isAuthenticated });
+      
     } catch (error) {
-      console.error('❌ AuthManager: Initialization failed:', error);
+      // Improved error handling with specific error types
+      // Requirement: 6.1, 6.2
+      errorLogger.logError(
+        error instanceof Error ? error : new Error(String(error)),
+        'AuthManager',
+        {
+          operation: 'initializeAuth',
+          walletAddress: walletAddress || undefined,
+          walletConnected,
+        }
+      );
+      
+      this.handleInitializationError(error);
+      
+      // Mark performance timer as failed
+      endTimer(false, { error: error instanceof Error ? error.message : String(error) });
     } finally {
-      this.isChecking = false;
-      this.updateState({ isInitialized: true });
+      this.initializationLock = false;
+      this.updateState({ isInitialized: true, isInitializing: false });
     }
   }
   
   /**
-   * Get cached Twitter data from localStorage
+   * Check API availability with error handling
+   * Requirement: 3.4
    */
-  private getCachedTwitterData(): any {
+  private async checkApiAvailability(): Promise<boolean> {
     try {
-      if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem('para_user_metadata');
-        if (cached) {
-          const data = JSON.parse(cached);
-          return data.twitterData || null;
-        }
-      }
+      return await apiService.isAvailable();
     } catch (error) {
-      console.log('⚠️ AuthManager: Failed to get cached Twitter data:', error);
-    }
-    return null;
-  }
-  
-  /**
-   * Get cached user data from localStorage
-   */
-  private getCachedUserData(): any {
-    try {
-      if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem('para_user_metadata');
-        if (cached) {
-          const data = JSON.parse(cached);
-          return data.user || null;
-        }
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: API availability check failed:', error);
       }
-    } catch (error) {
-      console.log('⚠️ AuthManager: Failed to get cached user data:', error);
+      return false;
     }
-    return null;
   }
   
   /**
-   * Refresh token only (no Twitter data fetching)
+   * Restore existing session from cache
+   * Requirement: 1.2, 3.3
    */
-  private async refreshTokenOnly(): Promise<void> {
+  private async restoreExistingSession(): Promise<boolean> {
     try {
-      console.log('🔄 AuthManager: Refreshing token only...');
-
-      // Try to validate existing token first
+      const existingToken = this.sessionManager.getAuthToken();
+      
+      if (!existingToken) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('⚠️ AuthManager: No existing token found');
+        }
+        return false;
+      }
+      
+      // Simplified token validation
+      // Requirement: 3.3
+      if (!this.isTokenValid(existingToken)) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('⚠️ AuthManager: Existing token is invalid or expired');
+        }
+        this.sessionManager.clearAuthToken();
+        return false;
+      }
+      
+      // Verify token with backend
       const authStatus = await apiService.getAuthStatus();
-
+      
       if (authStatus.isAuthenticated) {
         this.updateState({
           isAuthenticated: true,
           user: authStatus.user,
+          token: existingToken,
           lastCheck: Date.now()
         });
-        console.log('✅ AuthManager: Token refreshed successfully');
-      } else {
-        console.log('⚠️ AuthManager: Token refresh failed, need full authentication');
-      }
-    } catch (error) {
-      console.error('❌ AuthManager: Token refresh failed:', error);
-    }
-  }
-
-  /**
-   * Periodic token verification - checks token every 5 minutes
-   * Calls /api/auth/verify endpoint and refreshes if needed
-   * Runs silently without affecting the UI
-   */
-  private async verifyTokenPeriodically(): Promise<void> {
-    try {
-      // Silent background check - no console logs unless there's an issue
-
-      // Check if we have a token
-      const existingToken = this.sessionManager.getAuthToken();
-      if (!existingToken) {
-        // No token - stop periodic verification silently
-        this.stopPeriodicTokenVerification();
-        return;
-      }
-
-      // Call /api/auth/verify endpoint silently
-      const verifyResponse = await apiService.verifyToken();
-
-      if (verifyResponse.success) {
-        // Token is still valid - update state silently
-        this.updateState({
-          isAuthenticated: true,
-          user: verifyResponse.user,
-          lastCheck: Date.now()
-        });
-      } else {
-        // Token is invalid or expired, refresh silently
-        console.log('🔄 AuthManager: Token expired, refreshing silently...');
-        await this.refreshTokenWithParaAuth();
-      }
-    } catch (error: any) {
-      // Handle 403 Forbidden and other errors
-      if (error?.message?.includes('403') || error?.message?.includes('Forbidden') || error?.message?.includes('invalid') || error?.message?.includes('expired')) {
-        console.log('🔄 AuthManager: Token invalid (403), refreshing silently...');
-        await this.refreshTokenWithParaAuth();
-      } else {
-        // Other errors - log but continue silently
-        console.warn('⚠️ AuthManager: Silent token verification error (will retry in 5 min):', error?.message);
-      }
-    }
-  }
-
-  /**
-   * Refresh token by calling /api/auth/para-auth with Para client
-   * This is called silently in the background every 5 minutes
-   */
-  private async refreshTokenWithParaAuth(): Promise<void> {
-    try {
-      if (!this.state.isWalletConnected || !this.state.walletAddress) {
-        // Wallet not connected - stop verification silently
-        this.stopPeriodicTokenVerification();
-        return;
-      }
-
-      if (!this.paraClient) {
-        // Para client not available - user needs to reconnect wallet
-        // Don't clear authentication state immediately, just log a warning
-        console.warn('⚠️ AuthManager: Para client not available, user may need to reconnect wallet');
-        return;
-      }
-
-      // Call /api/auth/para-auth to get new bearer token silently
-      // The authenticateWithPara method will get the verification token internally
-      const result = await this.sessionManager.authenticateWithPara(this.paraClient, this.state.walletAddress);
-
-      if (result?.success && result.token) {
-        // Token refresh successful - update state silently
-        this.updateState({
-          isAuthenticated: true,
-          user: result.user,
-          token: result.token,
-          lastCheck: Date.now()
-        });
-
-        // Update localStorage with new token
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('auth_token', result.token);
+        
+        if (process.env.NODE_ENV === 'development') {
+          console.log('✅ AuthManager: Session restored from cache');
         }
-
-        console.log('✅ AuthManager: Token refreshed silently in background');
-      } else {
-        // Token refresh failed - keep trying in next interval
-        console.warn('⚠️ AuthManager: Silent token refresh failed (will retry in 5 min)');
+        
+        return true;
       }
-    } catch (error: any) {
-      // Don't clear authentication state on error - just log and retry in next interval
-      console.warn('⚠️ AuthManager: Silent token refresh error (will retry in 5 min):', error?.message);
-    }
-  }
-
-  /**
-   * Start periodic token verification (every 5 minutes)
-   * Runs silently in the background without affecting the UI
-   */
-  private startPeriodicTokenVerification(): void {
-    // Clear any existing interval
-    this.stopPeriodicTokenVerification();
-
-    console.log('🕐 AuthManager: Starting periodic token verification (every 5 minutes)');
-
-    // Set up interval for periodic checks
-    this.tokenVerificationInterval = setInterval(() => {
-      this.verifyTokenPeriodically();
-    }, this.TOKEN_CHECK_INTERVAL);
-
-    // Run first check after 5 minutes (don't run immediately to avoid conflicts with initialization)
-    // This ensures silent background operation without UI interruption
-  }
-
-  /**
-   * Stop periodic token verification
-   */
-  private stopPeriodicTokenVerification(): void {
-    if (this.tokenVerificationInterval) {
-      console.log('🛑 AuthManager: Stopping periodic token verification');
-      clearInterval(this.tokenVerificationInterval);
-      this.tokenVerificationInterval = null;
+      
+      // Token invalid on backend, clear it
+      this.sessionManager.clearAuthToken();
+      return false;
+      
+    } catch (error) {
+      if (error instanceof BackendError) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('❌ AuthManager: Backend error during session restore:', error.message);
+        }
+      }
+      return false;
     }
   }
   
   /**
-   * Perform first-time authentication (fetch everything)
+   * Handle initialization errors with specific error types
+   * Requirement: 6.1, 6.2
+   */
+  private handleInitializationError(error: any): void {
+    if (error instanceof ParaError) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: Para SDK error:', error.message);
+      }
+    } else if (error instanceof BackendError) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: Backend error:', error.message, `(Status: ${error.statusCode})`);
+      }
+    } else if (error instanceof TokenError) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: Token error:', error.message);
+      }
+    } else {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: Initialization failed:', error);
+      }
+    }
+  }
+  
+  // ============================================================================
+  // FIRST-TIME AUTHENTICATION
+  // ============================================================================
+  
+  /**
+   * Perform first-time authentication with Para
+   * Requirement: 1.1, 3.1, 6.1
    */
   private async performFirstTimeAuth(paraClient: any, walletAddress: string): Promise<void> {
     try {
-      console.log('🔐 AuthManager: Performing first-time authentication...');
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔐 AuthManager: Performing first-time authentication...');
+      }
       
       const result = await this.sessionManager.authenticateWithPara(paraClient, walletAddress);
       
-      if (result?.success && result.token) {
-        this.updateState({
-          isAuthenticated: true,
-          user: result.user,
-          token: result.token,
-          lastCheck: Date.now()
-        });
+      if (!result?.success || !result.token) {
+        throw new BackendError('Authentication failed: No token received');
+      }
+      
+      // Update state atomically
+      // Requirement: 2.4
+      this.updateState({
+        isAuthenticated: true,
+        user: result.user,
+        token: result.token,
+        lastCheck: Date.now()
+      });
+      
+      if (process.env.NODE_ENV === 'development') {
         console.log('✅ AuthManager: First-time authentication successful');
-        
-        // Fetch user metadata (Twitter data) only on first login
-        await this.fetchUserMetadata(paraClient);
       }
+      
+      // Fetch Twitter metadata using MetadataService
+      // Requirement: 4.1, 4.2
+      await this.fetchTwitterMetadata(paraClient);
+      
     } catch (error) {
-      console.error('❌ AuthManager: First-time authentication failed:', error);
+      if (error instanceof BackendError) {
+        throw error;
+      }
+      throw new ParaError('First-time authentication failed', error);
     }
   }
   
+  // ============================================================================
+  // TWITTER METADATA INTEGRATION
+  // ============================================================================
+  
   /**
-   * Fetch user metadata (Twitter data) - only called once after successful authentication
+   * Fetch Twitter metadata using MetadataService
+   * Integrated MetadataService for better separation of concerns
+   * Requirements: 4.1, 4.2, 4.3, 7.1
    */
-  private async fetchUserMetadata(paraClient: any): Promise<void> {
+  private async fetchTwitterMetadata(paraClient: any): Promise<void> {
     try {
-      console.log('🐦 AuthManager: Fetching user metadata...');
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🐦 AuthManager: Fetching Twitter metadata...');
+      }
       
-      const linkedAccountsData = await paraClient.getLinkedAccounts({ withMetadata: true });
+      // Use MetadataService for Twitter data fetching
+      // Requirement: 4.1, 4.2
+      const twitterData = await metadataService.fetchTwitterMetadata(paraClient);
       
-      if (linkedAccountsData) {
-        // Extract Twitter username
-        let twitterUsername: string | null = null;
-        
-        try {
-          const linkedData = linkedAccountsData as any;
-          
-          if (linkedData && typeof linkedData === 'object') {
-            // Structure 1: Direct linked array
-            if (linkedData.linked && Array.isArray(linkedData.linked)) {
-              const twitterAccount = linkedData.linked.find((acc: any) => 
-                acc.type === 'TWITTER' || acc.provider === 'TWITTER'
-              );
-              if (twitterAccount) {
-                twitterUsername = twitterAccount.username || twitterAccount.displayName || twitterAccount.name;
-              }
-            }
-            
-            // Structure 2: Nested accounts
-            if (!twitterUsername && linkedData.accounts && Array.isArray(linkedData.accounts)) {
-              const twitterAccount = linkedData.accounts.find((acc: any) => 
-                acc.type === 'TWITTER' || acc.provider === 'TWITTER'
-              );
-              if (twitterAccount) {
-                twitterUsername = twitterAccount.username || twitterAccount.displayName || twitterAccount.name;
-              }
-            }
-            
-            // Structure 3: Direct properties
-            if (!twitterUsername && linkedData.twitter) {
-              twitterUsername = linkedData.twitter.username || linkedData.twitter.displayName;
-            }
-          }
-        } catch (error) {
-          console.error('Error extracting Twitter username:', error);
-        }
-        
-        // Fetch Twitter user data if username found
-        let twitterData: any = null;
-        if (twitterUsername) {
-          try {
-            const cleanUsername = twitterUsername.replace('@', '');
-            const response = await fetch(`https://entangle-twitter.vercel.app/api/twitter/user/${cleanUsername}`);
-            
-            if (response.ok) {
-              const apiResponse = await response.json();
-              
-              if (apiResponse.success && apiResponse.user) {
-                const twitterApiData = apiResponse.user;
-                const profileImageUrl = twitterApiData.profileImageUrl?.replace('_normal', '_400x400') || twitterApiData.profileImageUrl;
-                
-                twitterData = {
-                  username: cleanUsername,
-                  displayName: twitterApiData.name,
-                  profileImageUrl: profileImageUrl,
-                  followersCount: twitterApiData.followersCount,
-                  followingCount: twitterApiData.followingCount,
-                  tweetCount: twitterApiData.tweetCount,
-                  bio: twitterApiData.bio,
-                  verified: twitterApiData.verified,
-                  twitterId: twitterApiData.id,
-                  source: twitterApiData.source,
-                  timestamp: apiResponse.timestamp,
-                  rawJson: apiResponse
-                };
-              }
-            }
-          } catch (error) {
-            console.error('Error fetching Twitter data:', error);
-          }
-        }
-        
-        // Store metadata
-        const userData = {
-          linkedAccounts: [{
-            type: 'linked_accounts',
-            metadata: linkedAccountsData,
-            timestamp: Date.now()
-          }],
-          twitterData,
-          lastUpdated: Date.now(),
-          userId: this.state.userInfo
-        };
-        
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('para_user_metadata', JSON.stringify(userData));
-          
-          window.dispatchEvent(new CustomEvent('para_user_metadata_updated', {
-            detail: { success: true, data: userData }
-          }));
-        }
-        
+      if (twitterData) {
         this.updateState({ twitterData });
-        console.log('✅ AuthManager: User metadata fetched and stored');
+        
+        if (process.env.NODE_ENV === 'development') {
+          console.log('✅ AuthManager: Twitter metadata fetched successfully');
+        }
+      } else {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('⚠️ AuthManager: No Twitter data available');
+        }
       }
     } catch (error) {
-      console.error('❌ AuthManager: Failed to fetch user metadata:', error);
+      // Non-blocking error - Twitter data is optional
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: Failed to fetch Twitter metadata:', error);
+      }
     }
   }
   
   /**
-   * SMART REFRESH - Only refreshes when token is actually expired
+   * Refresh Twitter metadata in background
+   * Requirement: 4.4, 7.2
+   */
+  private async refreshTwitterMetadata(paraClient: any): Promise<void> {
+    try {
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔄 AuthManager: Refreshing Twitter metadata in background...');
+      }
+      
+      const twitterData = await metadataService.fetchTwitterMetadata(paraClient);
+      
+      if (twitterData) {
+        this.updateState({ twitterData });
+      }
+    } catch (error) {
+      // Silent failure for background refresh
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: Background Twitter refresh failed:', error);
+      }
+    }
+  }
+  
+  // ============================================================================
+  // PERIODIC TOKEN VERIFICATION (OPTIMIZED)
+  // ============================================================================
+  
+  /**
+   * Start optimized periodic token verification
+   * Requirement: 1.5, 3.3, 7.2
+   */
+  private startPeriodicTokenVerification(): void {
+    // Stop any existing interval to prevent duplicates
+    this.stopPeriodicTokenVerification();
+    
+    if (process.env.NODE_ENV === 'development') {
+      console.log('🕐 AuthManager: Starting periodic token verification (every 5 minutes)');
+    }
+    
+    this.tokenVerificationInterval = setInterval(() => {
+      this.verifyTokenPeriodically();
+    }, this.TOKEN_CHECK_INTERVAL);
+  }
+  
+  /**
+   * Stop periodic token verification
+   * Requirement: 1.5
+   */
+  private stopPeriodicTokenVerification(): void {
+    if (this.tokenVerificationInterval) {
+      clearInterval(this.tokenVerificationInterval);
+      this.tokenVerificationInterval = null;
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🛑 AuthManager: Stopped periodic token verification');
+      }
+    }
+  }
+  
+  /**
+   * Optimized periodic token verification with rotation
+   * Reduces redundant checks and improves error handling
+   * Requirements: 1.5, 3.3, 6.1, 7.2, 8.2
+   */
+  private async verifyTokenPeriodically(): Promise<void> {
+    try {
+      // Quick check: if no token, stop verification
+      const existingToken = this.sessionManager.getAuthToken();
+      if (!existingToken) {
+        this.stopPeriodicTokenVerification();
+        return;
+      }
+      
+      // Check if token needs rotation (Requirement 8.2)
+      if (tokenRotationManager.needsRotation(existingToken)) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('🔄 AuthManager: Token due for rotation...');
+        }
+        const newToken = await tokenRotationManager.rotateToken(existingToken);
+        if (newToken) {
+          this.sessionManager.setAuthToken(newToken);
+          this.updateState({ token: newToken, lastCheck: Date.now() });
+          return;
+        }
+      }
+      
+      // Optimized: Check token validity locally first before API call
+      // Requirement: 7.2
+      if (!this.isTokenValid(existingToken)) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('🔄 AuthManager: Token expired locally, refreshing...');
+        }
+        await this.refreshTokenWithParaAuth();
+        return;
+      }
+      
+      // Verify with backend only if local validation passes
+      // Requirement: 3.3
+      const verifyResponse = await apiService.verifyToken();
+
+      if (verifyResponse.success) {
+        // Update state only if user data changed
+        // Requirement: 7.2
+        if (JSON.stringify(this.state.user) !== JSON.stringify(verifyResponse.user)) {
+          this.updateState({
+            isAuthenticated: true,
+            user: verifyResponse.user,
+            lastCheck: Date.now()
+          });
+        } else {
+          // Just update lastCheck without triggering full state update
+          this.state.lastCheck = Date.now();
+        }
+      } else {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('🔄 AuthManager: Backend token verification failed, refreshing...');
+        }
+        await this.refreshTokenWithParaAuth();
+      }
+    } catch (error: any) {
+      // Improved error handling with specific error types
+      // Requirement: 6.1, 6.2
+      if (error?.message?.includes('403') || error?.message?.includes('Forbidden')) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('🔄 AuthManager: Token forbidden, refreshing...');
+        }
+        await this.refreshTokenWithParaAuth();
+      } else if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AuthManager: Periodic verification error:', error);
+      }
+    }
+  }
+  
+  /**
+   * Refresh token with Para authentication
+   * Requirement: 3.3, 6.1
+   */
+  private async refreshTokenWithParaAuth(): Promise<void> {
+    try {
+      // Validate prerequisites
+      if (!this.state.isWalletConnected || !this.state.walletAddress || !this.paraClient) {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('⚠️ AuthManager: Cannot refresh token - missing wallet or Para client');
+        }
+        return;
+      }
+
+      const result = await this.sessionManager.authenticateWithPara(
+        this.paraClient,
+        this.state.walletAddress
+      );
+
+      if (!result?.success || !result.token) {
+        throw new BackendError('Token refresh failed: No token received');
+      }
+
+      // Update state atomically
+      // Requirement: 2.4
+      this.updateState({
+        isAuthenticated: true,
+        user: result.user,
+        token: result.token,
+        lastCheck: Date.now()
+      });
+
+      if (process.env.NODE_ENV === 'development') {
+        console.log('✅ AuthManager: Token refreshed successfully');
+      }
+    } catch (error: any) {
+      if (error instanceof BackendError) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('❌ AuthManager: Token refresh failed:', error.message);
+        }
+      } else if (process.env.NODE_ENV === 'development') {
+        console.warn('⚠️ AuthManager: Token refresh error:', error?.message);
+      }
+    }
+  }
+  
+  // ============================================================================
+  // PUBLIC API METHODS
+  // ============================================================================
+  
+  /**
+   * Refresh authentication state
+   * Requirement: 1.3, 3.3
    */
   public async refreshAuth(): Promise<boolean> {
     if (!this.state.isWalletConnected || !this.state.walletAddress) {
       return false;
     }
     
-    try {
-      // Check if token needs refresh
-      if (this.state.token && this.isTokenValid(this.state.token)) {
-        console.log('✅ AuthManager: Token is still valid, no refresh needed');
-        return true;
-      }
-      
-      console.log('🔄 AuthManager: Token expired, refreshing...');
-      
-      // Only refresh token, don't fetch Twitter data again
-      await this.refreshTokenOnly();
-      
-      return this.state.isAuthenticated;
-      
-    } catch (error) {
-      console.error('❌ AuthManager: Token refresh failed:', error);
-      return false;
-    }
+    return await performanceMonitor.measure(
+      'auth-refresh',
+      async () => {
+        try {
+          // Check local token validity first
+          // Requirement: 7.2
+          if (this.state.token && this.isTokenValid(this.state.token)) {
+            return true;
+          }
+          
+          // Verify with backend
+          const authStatus = await apiService.getAuthStatus();
+          if (authStatus.isAuthenticated) {
+            this.updateState({
+              isAuthenticated: true,
+              user: authStatus.user
+            });
+            return true;
+          }
+        } catch (error) {
+          errorLogger.logError(
+            error instanceof Error ? error : new Error(String(error)),
+            'AuthManager',
+            {
+              operation: 'refreshAuth',
+              walletAddress: this.state.walletAddress || undefined,
+            }
+          );
+        }
+        
+        return false;
+      },
+      { walletAddress: this.state.walletAddress || undefined }
+    );
   }
   
   /**
-   * Logout and clear all authentication data
+   * Logout and cleanup
+   * Clears all sensitive data securely
+   * Requirements: 1.4, 8.3
    */
   public logout(): void {
-    console.log('🚪 AuthManager: Logging out...');
-
-    // Stop periodic token verification
+    if (process.env.NODE_ENV === 'development') {
+      console.log('🚪 AuthManager: Logging out...');
+    }
+    
+    // Stop periodic verification
     this.stopPeriodicTokenVerification();
-
+    
+    // Clear session data (Requirement 8.3)
     this.sessionManager.clearStoredSession();
-
+    
+    // Clear metadata cache
+    metadataService.clearCache();
+    
+    // Clear API cache to prevent data leakage
+    apiService.clearCache();
+    
+    // Reset state atomically
+    // Requirement: 2.4
     this.updateState({
       isWalletConnected: false,
       walletAddress: null,
@@ -569,34 +847,42 @@ class AuthManager {
       isAuthenticated: false,
       user: null,
       token: null,
-      twitterData: null,
-      lastCheck: 0
+      twitterData: null
     });
-
-    console.log('✅ AuthManager: Logout complete');
+    
+    if (process.env.NODE_ENV === 'development') {
+      console.log('✅ AuthManager: Logout complete - all sensitive data cleared');
+    }
   }
   
   /**
-   * Get authentication token
+   * Get current authentication token
+   * Requirement: 3.3
    */
   public getAuthToken(): string | null {
     return this.sessionManager.getAuthToken();
   }
   
   /**
-   * Check if user is fully authenticated (wallet + backend)
+   * Check if user is fully authenticated
+   * Requirement: 2.1
    */
   public isFullyAuthenticated(): boolean {
     return this.state.isWalletConnected && this.state.isAuthenticated;
   }
   
   /**
-   * Check if authentication is ready (initialized)
+   * Check if AuthManager is ready
+   * Requirement: 2.1
    */
   public isReady(): boolean {
     return this.state.isInitialized;
   }
 }
 
-// Export singleton instance
+// ============================================================================
+// EXPORTS
+// ============================================================================
+
 export const authManager = AuthManager.getInstance();
+export default AuthManager;

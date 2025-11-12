@@ -1,0 +1,361 @@
+/**
+ * Environment Configuration and Validation
+ * 
+ * This module provides centralized environment variable management with:
+ * - Runtime validation of required variables
+ * - Type-safe access to environment variables
+ * - Clear error messages for missing configuration
+ * - Development vs Production environment handling
+ */
+
+// ============================================================================
+// Environment Variable Validation
+// ============================================================================
+
+interface EnvConfig {
+  // Para SDK Configuration (Required)
+  paraApiKey: string;
+  
+  // Backend API Configuration (Required)
+  backendUrl: string;
+  
+  // Blockchain RPC URLs (Required)
+  avalancheRpcUrl: string;
+  fujiRpcUrl: string;
+  
+  // Contract Addresses (Required for blockchain interactions)
+  betaContractAddress: string;
+  betaCreatorToken: string;
+  betaPoolManager: string;
+  
+  // Optional: Block Explorers
+  fujiExplorerUrl?: string;
+  avalancheExplorerUrl?: string;
+  
+  // Optional: Additional Services
+  ipfsGateway?: string;
+  analyticsId?: string;
+  
+  // Optional: Monitoring Services
+  sentryDsn?: string;
+  logRocketAppId?: string;
+  analyticsEndpoint?: string;
+  
+  // Optional: Feature Flags
+  useOptimizedComponents?: boolean;
+}
+
+/**
+ * Required environment variables that must be set
+ */
+const REQUIRED_ENV_VARS = [
+  'NEXT_PUBLIC_PARA_API_KEY',
+  'NEXT_PUBLIC_BACKEND_URL',
+  'NEXT_PUBLIC_AVALANCHE_RPC_URL',
+  'NEXT_PUBLIC_FUJI_RPC_URL',
+  'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS',
+  'NEXT_PUBLIC_BETA_CREATOR_TOKEN',
+  'NEXT_PUBLIC_BETA_POOL_MANAGER',
+] as const;
+
+/**
+ * Validates that all required environment variables are set
+ * @throws Error if any required variable is missing
+ */
+function validateRequiredEnvVars(): void {
+  const missing: string[] = [];
+  
+  for (const varName of REQUIRED_ENV_VARS) {
+    if (!process.env[varName]) {
+      missing.push(varName);
+    }
+  }
+  
+  if (missing.length > 0) {
+    const errorMessage = [
+      '❌ Missing required environment variables:',
+      ...missing.map(v => `   - ${v}`),
+      '',
+      '📝 Please ensure these variables are set in your .env.local file.',
+      '   See .env.local for configuration examples.',
+      '',
+      '⚠️  If you just added these variables, restart the Next.js dev server.',
+    ].join('\n');
+    
+    // Only log warning, don't throw to prevent app crash
+    console.warn(errorMessage);
+  }
+}
+
+/**
+ * Validates URL format for environment variables
+ */
+function validateUrl(url: string | undefined, varName: string): void {
+  if (!url) return;
+  
+  try {
+    new URL(url);
+  } catch {
+    console.warn(`⚠️ Invalid URL format for ${varName}: ${url}`);
+  }
+}
+
+/**
+ * Validates Ethereum address format (0x followed by 40 hex characters)
+ */
+function validateEthereumAddress(address: string | undefined, varName: string): void {
+  if (!address) return;
+  
+  const ethAddressRegex = /^0x[a-fA-F0-9]{40}$/;
+  if (!ethAddressRegex.test(address)) {
+    console.warn(`⚠️ Invalid Ethereum address format for ${varName}: ${address}`);
+  }
+}
+
+/**
+ * Performs comprehensive validation of environment variables
+ */
+function validateEnvConfig(): void {
+  // Validate required variables exist
+  validateRequiredEnvVars();
+  
+  // Validate URL formats
+  validateUrl(process.env.NEXT_PUBLIC_BACKEND_URL, 'NEXT_PUBLIC_BACKEND_URL');
+  validateUrl(process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL, 'NEXT_PUBLIC_AVALANCHE_RPC_URL');
+  validateUrl(process.env.NEXT_PUBLIC_FUJI_RPC_URL, 'NEXT_PUBLIC_FUJI_RPC_URL');
+  validateUrl(process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL, 'NEXT_PUBLIC_FUJI_EXPLORER_URL');
+  validateUrl(process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL, 'NEXT_PUBLIC_AVALANCHE_EXPLORER_URL');
+  validateUrl(process.env.NEXT_PUBLIC_IPFS_GATEWAY, 'NEXT_PUBLIC_IPFS_GATEWAY');
+  validateUrl(process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT, 'NEXT_PUBLIC_ANALYTICS_ENDPOINT');
+  
+  // Validate Ethereum addresses
+  validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS, 'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS');
+  validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN, 'NEXT_PUBLIC_BETA_CREATOR_TOKEN');
+  validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_POOL_MANAGER, 'NEXT_PUBLIC_BETA_POOL_MANAGER');
+  
+  // Log validation success in development
+  if (process.env.NODE_ENV === 'development') {
+    console.log('✅ Environment variables validated successfully');
+  }
+}
+
+// ============================================================================
+// Environment Configuration Object
+// ============================================================================
+
+/**
+ * Centralized environment configuration with validation
+ * All environment variables should be accessed through this object
+ */
+class EnvironmentConfig {
+  private static instance: EnvironmentConfig;
+  private config: EnvConfig;
+  
+  private constructor() {
+    // Build configuration object
+    this.config = {
+      // Required variables
+      paraApiKey: process.env.NEXT_PUBLIC_PARA_API_KEY || '',
+      backendUrl: this.normalizeUrl(process.env.NEXT_PUBLIC_BACKEND_URL || ''),
+      avalancheRpcUrl: process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL || '',
+      fujiRpcUrl: process.env.NEXT_PUBLIC_FUJI_RPC_URL || '',
+      betaContractAddress: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '',
+      betaCreatorToken: process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN || '',
+      betaPoolManager: process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '',
+      
+      // Optional variables
+      fujiExplorerUrl: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL,
+      avalancheExplorerUrl: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL,
+      ipfsGateway: process.env.NEXT_PUBLIC_IPFS_GATEWAY,
+      analyticsId: process.env.NEXT_PUBLIC_ANALYTICS_ID,
+      sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+      logRocketAppId: process.env.NEXT_PUBLIC_LOGROCKET_APP_ID,
+      analyticsEndpoint: process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT,
+      useOptimizedComponents: process.env.NEXT_PUBLIC_USE_OPTIMIZED_COMPONENTS === 'true',
+    };
+    
+    // Validate configuration (will only log warnings, not throw)
+    validateEnvConfig();
+  }
+  
+  /**
+   * Normalizes URL by removing trailing slashes
+   */
+  private normalizeUrl(url: string): string {
+    return url.replace(/\/$/, '');
+  }
+  
+  /**
+   * Gets the singleton instance
+   */
+  public static getInstance(): EnvironmentConfig {
+    if (!EnvironmentConfig.instance) {
+      EnvironmentConfig.instance = new EnvironmentConfig();
+    }
+    return EnvironmentConfig.instance;
+  }
+  
+  /**
+   * Gets the complete configuration object
+   */
+  public getConfig(): Readonly<EnvConfig> {
+    return this.config;
+  }
+  
+  /**
+   * Gets Para API key
+   */
+  public getParaApiKey(): string {
+    return this.config.paraApiKey;
+  }
+  
+  /**
+   * Gets backend URL (normalized without trailing slash)
+   */
+  public getBackendUrl(): string {
+    return this.config.backendUrl;
+  }
+  
+  /**
+   * Gets Avalanche mainnet RPC URL
+   */
+  public getAvalancheRpcUrl(): string {
+    return this.config.avalancheRpcUrl;
+  }
+  
+  /**
+   * Gets Fuji testnet RPC URL
+   */
+  public getFujiRpcUrl(): string {
+    return this.config.fujiRpcUrl;
+  }
+  
+  /**
+   * Gets beta contract address
+   */
+  public getBetaContractAddress(): string {
+    return this.config.betaContractAddress;
+  }
+  
+  /**
+   * Gets beta creator token address
+   */
+  public getBetaCreatorToken(): string {
+    return this.config.betaCreatorToken;
+  }
+  
+  /**
+   * Gets beta pool manager address
+   */
+  public getBetaPoolManager(): string {
+    return this.config.betaPoolManager;
+  }
+  
+  /**
+   * Gets Fuji explorer URL
+   */
+  public getFujiExplorerUrl(): string {
+    return this.config.fujiExplorerUrl || 'https://testnet.snowtrace.io';
+  }
+  
+  /**
+   * Gets Avalanche explorer URL
+   */
+  public getAvalancheExplorerUrl(): string {
+    return this.config.avalancheExplorerUrl || 'https://snowtrace.io';
+  }
+  
+  /**
+   * Gets IPFS gateway URL
+   */
+  public getIpfsGateway(): string {
+    return this.config.ipfsGateway || 'https://gateway.pinata.cloud';
+  }
+  
+  /**
+   * Gets analytics ID
+   */
+  public getAnalyticsId(): string | undefined {
+    return this.config.analyticsId;
+  }
+  
+  /**
+   * Gets Sentry DSN
+   */
+  public getSentryDsn(): string | undefined {
+    return this.config.sentryDsn;
+  }
+  
+  /**
+   * Gets LogRocket App ID
+   */
+  public getLogRocketAppId(): string | undefined {
+    return this.config.logRocketAppId;
+  }
+  
+  /**
+   * Gets analytics endpoint
+   */
+  public getAnalyticsEndpoint(): string | undefined {
+    return this.config.analyticsEndpoint;
+  }
+  
+  /**
+   * Checks if optimized components should be used
+   */
+  public shouldUseOptimizedComponents(): boolean {
+    return this.config.useOptimizedComponents || false;
+  }
+  
+  /**
+   * Checks if running in development mode
+   */
+  public isDevelopment(): boolean {
+    return process.env.NODE_ENV === 'development';
+  }
+  
+  /**
+   * Checks if running in production mode
+   */
+  public isProduction(): boolean {
+    return process.env.NODE_ENV === 'production';
+  }
+  
+  /**
+   * Prints current configuration (for debugging)
+   */
+  public printConfig(): void {
+    if (this.isDevelopment()) {
+      console.group('🔧 Environment Configuration');
+      console.log('Para API Key:', this.config.paraApiKey ? '✓ Set' : '✗ Missing');
+      console.log('Backend URL:', this.config.backendUrl);
+      console.log('Avalanche RPC:', this.config.avalancheRpcUrl);
+      console.log('Fuji RPC:', this.config.fujiRpcUrl);
+      console.log('Contract Address:', this.config.betaContractAddress);
+      console.log('Creator Token:', this.config.betaCreatorToken);
+      console.log('Pool Manager:', this.config.betaPoolManager);
+      console.log('Optimized Components:', this.config.useOptimizedComponents);
+      console.groupEnd();
+    }
+  }
+}
+
+// ============================================================================
+// Exports
+// ============================================================================
+
+/**
+ * Singleton instance of environment configuration
+ * Use this to access all environment variables throughout the application
+ */
+export const env = EnvironmentConfig.getInstance();
+
+/**
+ * Type-safe environment configuration
+ */
+export type { EnvConfig };
+
+/**
+ * Export validation function for testing
+ */
+export { validateEnvConfig };

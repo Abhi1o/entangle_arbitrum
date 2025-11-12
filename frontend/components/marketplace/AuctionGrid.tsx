@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, memo } from 'react';
 import { AuctionCard } from '@/components/auction/AuctionCard';
 import { AuctionData } from '@/lib/api-service';
 import { useAuctionApi } from '@/lib/api-service';
@@ -14,7 +14,9 @@ interface AuctionGridProps {
   showUserAuctions?: boolean;
 }
 
-export const AuctionGrid: React.FC<AuctionGridProps> = ({
+// Memoize component to prevent unnecessary re-renders
+// Requirement: 7.2 - Add React.memo to expensive components
+export const AuctionGrid: React.FC<AuctionGridProps> = memo(({
   className = "",
   showUserAuctions = false
 }) => {
@@ -25,7 +27,9 @@ export const AuctionGrid: React.FC<AuctionGridProps> = ({
 
   const { getActiveAuctions, getUserAuctions } = useAuctionApi();
 
-  const fetchAuctions = async () => {
+  // Memoize fetch function to prevent recreation
+  // Requirement: 7.2 - Optimize with useCallback
+  const fetchAuctions = useCallback(async () => {
     try {
       setError(null);
       const result = showUserAuctions ? await getUserAuctions() : await getActiveAuctions();
@@ -42,26 +46,30 @@ export const AuctionGrid: React.FC<AuctionGridProps> = ({
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [showUserAuctions, getActiveAuctions, getUserAuctions]); // Optimized dependencies
 
-  const handleRefresh = async () => {
+  // Memoize handlers to prevent recreation
+  // Requirement: 7.2 - Optimize with useCallback
+  const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     await fetchAuctions();
-  };
+  }, [fetchAuctions]);
 
-  const handlePlaceBid = (auctionId: string) => {
+  const handlePlaceBid = useCallback((auctionId: string) => {
     console.log('Place bid for auction:', auctionId);
     // TODO: Implement bid placement logic
-  };
+  }, []);
 
-  const handleViewDetails = (auctionId: string) => {
+  const handleViewDetails = useCallback((auctionId: string) => {
     console.log('View details for auction:', auctionId);
     // TODO: Navigate to auction details page
-  };
+  }, []);
 
+  // Optimized effect with proper dependencies
+  // Requirement: 7.4 - Optimize dependency arrays
   useEffect(() => {
     fetchAuctions();
-  }, [showUserAuctions]);
+  }, [fetchAuctions]);
 
   if (loading) {
     return (
@@ -164,7 +172,11 @@ export const AuctionGrid: React.FC<AuctionGridProps> = ({
       </div>
     </div>
   );
-};
+});
+
+// Add display name for debugging
+// Requirement: 7.2 - React.memo for expensive components
+AuctionGrid.displayName = 'AuctionGrid';
 
 export default AuctionGrid;
 

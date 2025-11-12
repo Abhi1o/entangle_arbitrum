@@ -3,186 +3,214 @@
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ChevronDown, LogOut, Wallet, User, Settings, Copy, ExternalLink, RefreshCw, Shield } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChevronDown, LogOut, User, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useCallback, useState, useEffect, useRef } from "react";
-import { useLogout, useAccount, useModal, ModalStep } from "@getpara/react-sdk";
-import { useWalletData } from "@/hooks/use-wallet-data";
+import { useCallback, useState, useEffect, useMemo, memo } from "react";
+import { useLogout, useAccount, useModal } from "@getpara/react-sdk";
+import type { ModalStep } from "@getpara/react-sdk";
+import { metadataService } from "@/lib/metadata-service";
+import type { TwitterUserData, WalletData } from "@/lib/metadata-service";
 import { useAuth } from "@/hooks/use-auth";
-import { useCachedUserMetadata } from "@/components/auth";
 
-function FundingButtons() {
-  const { openModal, isOpen } = useModal();
-  const [pendingStep, setPendingStep] = useState<ModalStep | null>(null);
-  const wasOpenRef = useRef(false);
+/**
+ * FundingButtons Component
+ * Provides Add Funds and Withdraw buttons with Para modal integration
+ * Memoized to prevent unnecessary re-renders
+ */
+const FundingButtons = memo(() => {
+  const { openModal } = useModal();
+  const account = useAccount();
 
-  // Handle navigation to specific step once modal is open
-  useEffect(() => {
-    if (isOpen && !wasOpenRef.current && pendingStep) {
-      // Modal just opened, now navigate to the desired step
-      const timer = setTimeout(() => {
-        try {
-          openModal({ step: pendingStep });
-          setPendingStep(null);
-        } catch (error) {
-          console.error('Error navigating to modal step:', error);
-          // Fallback: just keep the modal open if navigation fails
-          setPendingStep(null);
-        }
-      }, 100); // Increased delay to ensure full initialization
-      
-      return () => clearTimeout(timer);
+  // Check if wallet is ready before opening modal
+  const isWalletReady = useCallback(() => {
+    const isReady = !!(
+      account?.isConnected &&
+      account?.embedded?.wallets &&
+      Array.isArray(account.embedded.wallets) &&
+      account.embedded.wallets.length > 0
+    );
+    
+    if (!isReady) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('⚠️ Wallet not ready for funding operations');
+      }
+      toast.error('Wallet is not ready. Please wait a moment and try again.');
     }
     
-    wasOpenRef.current = isOpen;
-  }, [isOpen, pendingStep, openModal]);
+    return isReady;
+  }, [account]);
 
+  // Add Funds - Open Para modal with ADD_FUNDS_BUY step
   const handleAddFunds = useCallback(() => {
-    try {
-      if (!isOpen) {
-        // Modal is closed, so we need to open it first then navigate
-        setPendingStep(ModalStep.ADD_FUNDS_BUY);
-        openModal();
-      } else {
-        // Modal is already open, navigate directly with a small delay for safety
-        setTimeout(() => {
-          try {
-            openModal({ step: ModalStep.ADD_FUNDS_BUY });
-          } catch (error) {
-            console.error('Error opening Add Funds:', error);
-            // If navigation fails, just ensure modal is open
-            openModal();
-          }
-        }, 10);
-      }
-    } catch (error) {
-      console.error('Error in handleAddFunds:', error);
-      toast.error('Unable to open Add Funds. Please try again.');
-    }
-  }, [isOpen, openModal]);
+    if (!isWalletReady()) return;
 
-  const handleWithdraw = useCallback(() => {
     try {
-      if (!isOpen) {
-        // Modal is closed, so we need to open it first then navigate
-        setPendingStep(ModalStep.ADD_FUNDS_WITHDRAW);
-        openModal();
-      } else {
-        // Modal is already open, navigate directly with a small delay for safety
-        setTimeout(() => {
-          try {
-            openModal({ step: ModalStep.ADD_FUNDS_WITHDRAW });
-          } catch (error) {
-            console.error('Error opening Withdraw:', error);
-            // If navigation fails, just ensure modal is open
-            openModal();
-          }
-        }, 10);
-      }
+      openModal({ step: "ADD_FUNDS_BUY" as ModalStep });
     } catch (error) {
-      console.error('Error in handleWithdraw:', error);
-      toast.error('Unable to open Withdraw. Please try again.');
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ Error opening Add Funds modal:', error);
+      }
+      toast.error('Unable to open Add Funds. Showing wallet options instead.');
+      try {
+        openModal();
+      } catch (fallbackError) {
+        toast.error('Unable to open wallet modal. Please try again.');
+      }
     }
-  }, [isOpen, openModal]);
+  }, [openModal, isWalletReady]);
+
+  // Withdraw Funds - Open Para modal with ADD_FUNDS_WITHDRAW step
+  const handleWithdraw = useCallback(() => {
+    if (!isWalletReady()) return;
+
+    try {
+      openModal({ step: "ADD_FUNDS_WITHDRAW" as ModalStep });
+    } catch (error) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ Error opening Withdraw modal:', error);
+      }
+      toast.error('Unable to open Withdraw. Showing wallet options instead.');
+      try {
+        openModal();
+      } catch (fallbackError) {
+        toast.error('Unable to open wallet modal. Please try again.');
+      }
+    }
+  }, [openModal, isWalletReady]);
 
   return (
     <div className="px-4 pt-5">
       <div className="grid grid-cols-2 gap-4 w-full">
         <button
-          onClick={() => openModal({ step: ModalStep.ACCOUNT_MAIN as ModalStep })}
-
+          onClick={handleAddFunds}
           className="w-full h-16 rounded-xl bg-[#FEDE9D] text-black hover:bg-[#e3c589] transition-colors flex flex-col items-center justify-center"
         >
           <span className="text-sm font-semibold">Add Funds</span>
-          {/* <span className="text-[10px] opacity-70">On-ramp</span> */}
         </button>
+
         <button
           onClick={handleWithdraw}
           className="w-full h-16 rounded-xl hover:bg-[#1f1f1f] transition-colors flex flex-col items-center justify-center border border-[#FEDE9D]"
         >
           <span className="text-sm font-semibold">Withdraw</span>
-          {/* <span className="text-[10px] opacity-70">Off-ramp</span> */}
         </button>
       </div>
     </div>
   );
-}
+});
 
+FundingButtons.displayName = 'FundingButtons';
+
+/**
+ * UserAccountMenu Component
+ * Enhanced with MetadataService integration, loading skeletons, and optimized re-renders
+ * Requirements: 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 5.4, 5.5, 7.3, 7.4
+ */
 const UserAccountMenu = () => {
-  const { openModal, closeModal, isOpen } = useModal();
+  const { openModal } = useModal();
   const { logout, isPending: isLoggingOut } = useLogout();
-  const { walletData, isLoading, lastUpdated, fetchWalletData } = useWalletData();
   const auth = useAuth() as any;
-  const { isLoggedIn, walletAddress, backendSession } = auth;
+  const { isLoggedIn, walletAddress } = auth;
   const account = useAccount();
-  const [copiedAddress, setCopiedAddress] = useState(false);
-  const [twitterDataVersion, setTwitterDataVersion] = useState(0);
-  const { twitterData, isCacheValid, cachedData, rawTwitterJson } = useCachedUserMetadata();
-
-  // Get Twitter data with fallback to localStorage
-  const getTwitterData = () => {
-    if (twitterData) {
-      return twitterData;
-    }
-    
-    // Fallback: try to get from localStorage directly
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('para_user_metadata');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed?.twitterData) {
-            return parsed.twitterData;
-          }
-        }
-      } catch (error) {
-        // Silent error handling
-      }
-    }
-    
-    return null;
-  };
-
-  const currentTwitterData = getTwitterData();
   
-  // Re-run getTwitterData when version changes
-  useEffect(() => {
-    getTwitterData();
-  }, [twitterDataVersion]);
+  // State management
+  const [twitterData, setTwitterData] = useState<TwitterUserData | null>(null);
+  const [walletData, setWalletData] = useState<WalletData | null>(null);
+  const [isLoadingTwitter, setIsLoadingTwitter] = useState(false);
+  const [isLoadingWallet, setIsLoadingWallet] = useState(false);
+  const [twitterError, setTwitterError] = useState<string | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
 
-  // Refresh Twitter data when component mounts or when hook data changes
+  // Fetch Twitter data using MetadataService
+  const fetchTwitterData = useCallback(async () => {
+    // First, try to get cached data
+    const cached = metadataService.getCachedTwitterData();
+    if (cached) {
+      setTwitterData(cached);
+      
+      // If cache is valid, don't fetch again
+      if (metadataService.isTwitterCacheValid()) {
+        return;
+      }
+    }
+    
+    // Fetch fresh data if cache is stale or missing
+    setIsLoadingTwitter(true);
+    setTwitterError(null);
+    
+    try {
+      const paraClient = (auth as any).paraClient || (window as any).paraClient;
+      if (!paraClient) {
+        throw new Error('Para client not available');
+      }
+      
+      const freshData = await metadataService.fetchTwitterMetadata(paraClient);
+      if (freshData) {
+        setTwitterData(freshData);
+        setTwitterError(null);
+      } else if (!cached) {
+        setTwitterError('Unable to load Twitter profile');
+      }
+    } catch (error) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ Error fetching Twitter data:', error);
+      }
+      if (!cached) {
+        setTwitterError('Failed to load Twitter profile');
+      }
+    } finally {
+      setIsLoadingTwitter(false);
+    }
+  }, [auth]);
+
+  // Fetch wallet data using MetadataService
+  const fetchWalletData = useCallback(async (forceRefresh = false) => {
+    if (!walletAddress) return;
+    
+    setIsLoadingWallet(true);
+    setWalletError(null);
+    
+    try {
+      const data = await metadataService.fetchWalletBalance(walletAddress);
+      setWalletData(data);
+      setWalletError(null);
+    } catch (error) {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ Error fetching wallet data:', error);
+      }
+      setWalletError('Failed to load wallet balance');
+    } finally {
+      setIsLoadingWallet(false);
+    }
+  }, [walletAddress]);
+
+  // Initial data fetch on mount
   useEffect(() => {
-    const refreshTwitterData = () => {
-      if (typeof window !== 'undefined') {
-        try {
-          const cached = localStorage.getItem('para_user_metadata');
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (parsed?.twitterData) {
-              setTwitterDataVersion(prev => prev + 1);
-            }
-          }
-        } catch (error) {
-          // Silent error handling
-        }
+    if (isLoggedIn && walletAddress) {
+      fetchTwitterData();
+      fetchWalletData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, walletAddress]);
+
+  // Listen for metadata updates
+  useEffect(() => {
+    const handleMetadataUpdate = () => {
+      const cached = metadataService.getCachedTwitterData();
+      if (cached) {
+        setTwitterData(cached);
       }
     };
 
-    // Refresh on mount
-    refreshTwitterData();
-
-    // Listen for custom events
-    const handleCustomEvent = () => {
-      refreshTwitterData();
-    };
-
-    window.addEventListener('para_user_metadata_updated', handleCustomEvent);
+    window.addEventListener('para_user_metadata_updated', handleMetadataUpdate);
     
     return () => {
-      window.removeEventListener('para_user_metadata_updated', handleCustomEvent);
+      window.removeEventListener('para_user_metadata_updated', handleMetadataUpdate);
     };
-  }, [twitterData, isCacheValid]);
+  }, []);
 
+  // Handlers
   const handleLogout = useCallback(() => {
     try {
       logout(
@@ -190,20 +218,18 @@ const UserAccountMenu = () => {
         {
           onSuccess: () => {
             toast.success('Successfully logged out!');
-            // Clear session data
             auth.clearSession?.();
-            // Clear any cached data
+            metadataService.clearCache();
             localStorage.clear();
             sessionStorage.clear();
-            // Refresh the page to clear any remaining state
             window.location.reload();
           },
-          onError: (error) => {
+          onError: () => {
             toast.error('Failed to logout');
           },
         }
       );
-    } catch (error) {
+    } catch {
       toast.error('Failed to logout');
     }
   }, [logout, auth]);
@@ -212,11 +238,9 @@ const UserAccountMenu = () => {
     try {
       if (walletAddress) {
         await navigator.clipboard.writeText(walletAddress);
-        setCopiedAddress(true);
-        setTimeout(() => setCopiedAddress(false), 1200);
         toast.success('Wallet address copied to clipboard!');
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to copy address');
     }
   }, [walletAddress]);
@@ -227,66 +251,34 @@ const UserAccountMenu = () => {
     }
   }, [walletAddress]);
 
-  
-
-  const handleRefresh = useCallback(() => {
+  const handleRefreshWallet = useCallback(() => {
     fetchWalletData(true);
     toast.success('Wallet data refreshed!');
   }, [fetchWalletData]);
 
-  const handleRefreshTwitterData = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('para_user_metadata');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed?.twitterData) {
-            setTwitterDataVersion(prev => prev + 1);
-            toast.success('Twitter data refreshed!');
-          } else {
-            toast.error('No Twitter data available');
-          }
-        } else {
-          toast.error('No cached data found');
-        }
-      } catch (error) {
-        toast.error('Failed to refresh Twitter data');
-      }
-    }
-  }, []);
+  const handleRefreshTwitter = useCallback(() => {
+    fetchTwitterData();
+    toast.success('Refreshing Twitter data...');
+  }, [fetchTwitterData]);
 
-  
-  // JWT issuance removed per simplified session strategy
-
+  // Memoized computed values
   const truncateAddress = useCallback((address: string) => {
     if (!address) return '';
     return `${address.slice(0, 6)}...${address.slice(-4)}`;
   }, []);
 
-  const getUserInitials = useCallback(() => {
-    if (currentTwitterData?.displayName) {
-      return currentTwitterData.displayName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
+  const getUserInitials = useMemo(() => {
+    if (twitterData?.displayName) {
+      return twitterData.displayName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
     }
-    if (currentTwitterData?.username) {
-      return currentTwitterData.username.slice(0, 2).toUpperCase();
+    if (twitterData?.username) {
+      return twitterData.username.slice(0, 2).toUpperCase();
     }
     if (walletAddress) {
       return walletAddress.slice(2, 4).toUpperCase();
     }
     return 'U';
-  }, [currentTwitterData, walletAddress]);
-
-  const formatTimeAgo = useCallback((timestamp: string) => {
-    if (!timestamp) return 'Never';
-    const date = new Date(parseInt(timestamp) * 1000);
-    const now = new Date();
-    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-    
-    if (diffInSeconds < 60) return `${diffInSeconds}s ago`;
-    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
-    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
-    return `${Math.floor(diffInSeconds / 86400)}d ago`;
-  }, []);
+  }, [twitterData, walletAddress]);
 
   if (!isLoggedIn || !walletAddress) {
     return null;
@@ -297,15 +289,20 @@ const UserAccountMenu = () => {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="flex items-center gap-2 p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full">
           <Avatar className="w-8 h-8">
-            <AvatarImage src={currentTwitterData?.profileImageUrl} alt="User" />
-            <AvatarFallback className="bg-blue-600 text-white text-xs font-bold">
-              {getUserInitials()}
-            </AvatarFallback>
+            {isLoadingTwitter ? (
+              <Skeleton className="w-8 h-8 rounded-full" />
+            ) : (
+              <>
+                <AvatarImage src={twitterData?.profileImageUrl} alt="User" />
+                <AvatarFallback className="bg-blue-600 text-white text-xs font-bold">
+                  {getUserInitials}
+                </AvatarFallback>
+              </>
+            )}
           </Avatar>
           <div className="hidden lg:flex flex-col items-start">
             <span className="text-xs text-gray-300 font-mono">
-            {truncateAddress(walletAddress)}
-         
+              {truncateAddress(walletAddress)}
             </span>
           </div>
           <ChevronDown className="w-4 h-4 text-gray-300" />
@@ -317,94 +314,108 @@ const UserAccountMenu = () => {
         <div className="p-4 border-b border-white/10">
           <div className="flex items-center gap-3">
             <Avatar className="w-11 h-11">
-              <AvatarImage src={currentTwitterData?.profileImageUrl} alt="User" />
-              <AvatarFallback className="bg-blue-600 text-white text-sm font-bold">
-                {getUserInitials()}
-              </AvatarFallback>
+              {isLoadingTwitter ? (
+                <Skeleton className="w-11 h-11 rounded-full" />
+              ) : (
+                <>
+                  <AvatarImage src={twitterData?.profileImageUrl} alt="User" />
+                  <AvatarFallback className="bg-blue-600 text-white text-sm font-bold">
+                    {getUserInitials}
+                  </AvatarFallback>
+                </>
+              )}
             </Avatar>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-semibold text-white tracking-tight">{currentTwitterData?.displayName || 'User'}</span>
-                <img src="/assets/home-page/socials/x.svg" alt="X" className="w-3 h-3 opacity-40" />
-              </div>
-              <span className="text-xs text-gray-400">{currentTwitterData?.username ? `@${currentTwitterData?.username}` : `${account.embedded?.email || 'user'}`}</span>
-              
+            <div className="flex-1 min-w-0">
+              {isLoadingTwitter ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              ) : twitterError ? (
+                <div className="space-y-1">
+                  <span className="text-base font-semibold text-white tracking-tight">User</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-red-400">{twitterError}</span>
+                    <button
+                      onClick={handleRefreshTwitter}
+                      className="text-xs text-blue-400 hover:text-blue-300"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-semibold text-white tracking-tight">
+                      {twitterData?.displayName || 'User'}
+                    </span>
+                    <img src="/assets/home-page/socials/x.svg" alt="X" className="w-3 h-3 opacity-40" />
+                  </div>
+                  <span className="text-xs text-gray-400">
+                    {twitterData?.username ? `@${twitterData.username}` : account.embedded?.email || 'user'}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
 
-
-        
-
         <FundingButtons />
 
-        {/* Real-time Wallet Balance & Account Details */}
+        {/* Wallet Balance Section */}
         <div className="p-4">
           <div className="space-y-4">
-            {/* Balance Section with Refresh */}
             <div className="relative overflow-hidden bg-white/5 hover:bg-white/10 transition-colors rounded-xl p-4 border border-white/10">
-              {/* Decorative yellow rectangle */}
               <div className="pointer-events-none absolute -top-6 -right-6 w-40 h-24 bg-[#FEDE9D]/30 rounded-xl blur-3xl"></div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs tracking-wide text-gray-300">Wallet Balance</span>
                 <div className="flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></div>
+                  {!isLoadingWallet && !walletError && (
+                    <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></div>
+                  )}
                   <button
-                    onClick={handleRefresh}
-                    disabled={isLoading}
-                    className="p-1.5 hover:bg-white/10 rounded-md transition-colors"
+                    onClick={handleRefreshWallet}
+                    disabled={isLoadingWallet}
+                    className="p-1.5 hover:bg-white/10 rounded-md transition-colors disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3 h-3 text-gray-400 ${isLoading ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-3 h-3 text-gray-400 ${isLoadingWallet ? 'animate-spin' : ''}`} />
                   </button>
                 </div>
               </div>
-              <div className="flex items-end gap-2">
-                <span className="text-3xl font-semibold text-white leading-none">
-                  {isLoading ? '—' : walletData.balance}
-                </span>
-                <span className="text-xs text-gray-400 mb-1">AVAX</span>
-              </div>
-              <div className="text-xs text-gray-400 mt-2">≈ {isLoading ? '—' : `$${walletData.balanceUSD}`} USDC</div>
-            </div>
-
-            {/* Real-time Account Details */}
-            {/* <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-300">Wallet Address</span>
-                <span
-                  className="text-xs text-gray-400 font-mono cursor-pointer relative group"
-                  onClick={handleCopyAddress}
-                >
-                  {truncateAddress(walletAddress)}
-                  <span
-                    className={`absolute left-1/2 -translate-x-1/2 top-full mt-1 px-2 py-1 rounded bg-black/80 text-white text-xs transition-opacity duration-200 pointer-events-none ${
-                      copiedAddress ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  >
-                    Copied!
-                  </span>
-                </span>
-              </div>
               
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-300">Total Transactions</span>
-                <span className="text-xs text-gray-400">{isLoading ? '...' : walletData.transactionCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-300">Last Transaction</span>
-                <span className="text-xs text-gray-400">
-                  {isLoading ? '...' : (walletData.lastTransaction ? formatTimeAgo(walletData.lastTransaction) : 'Never')}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-300">Total Gas Used</span>
-                <span className="text-xs text-gray-400">{isLoading ? '...' : `${walletData.gasUsed} AVAX`}</span>
-              </div>
-            </div> */}
+              {isLoadingWallet ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-9 w-32" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              ) : walletError ? (
+                <div className="space-y-2">
+                  <div className="text-sm text-red-400">{walletError}</div>
+                  <button
+                    onClick={() => fetchWalletData(true)}
+                    className="text-xs text-blue-400 hover:text-blue-300"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-end gap-2">
+                    <span className="text-3xl font-semibold text-white leading-none">
+                      {walletData?.balance || '0.00'}
+                    </span>
+                    <span className="text-xs text-gray-400 mb-1">AVAX</span>
+                  </div>
+                  <div className="text-xs text-gray-400 mt-2">
+                    ≈ {walletData?.balanceUSD || '0.00'} USDC
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        
         {/* Quick Actions */}
         <div className="p-2">
           <DropdownMenuItem 
@@ -414,11 +425,6 @@ const UserAccountMenu = () => {
             <User className="w-4 h-4" />
             <span>Profile</span>
           </DropdownMenuItem>
-          {isOpen && (
-            <div>
-             
-            </div>
-          )}
           <DropdownMenuItem 
             onClick={handleCopyAddress}
             className="flex items-center gap-2 p-2 text-gray-300 hover:text-white hover:bg-white/5 rounded-xl"
