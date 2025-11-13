@@ -26,6 +26,7 @@ import CancelAuctionModal from "@/components/ui/cancel-auction-modal";
 import NFTBurnModal from "@/components/modals/NFTBurnModal";
 import CreatorMeetingAccessModal from "@/components/modals/CreatorMeetingAccessModal";
 import { nftBurnService, BurnableNFT } from "@/lib/nft-burn-service";
+import MarketplaceSection from "@/components/marketplace/MarketplaceSection";
 
 // Transaction history interface
 interface BidTransaction {
@@ -1602,6 +1603,38 @@ const HostEventDetails = () => {
             )}
           </div>
         </div>
+
+        {/* Marketplace Section - Show only if auction ended and NFT exists */}
+        {auctionData.isEnded && auctionData.nftTokenId && (
+          <div className="my-6 md:my-12 w-full">
+            <center className="my-6 md:my-8">
+              <TextHeading
+                className="text-xl md:text-h2"
+                title="NFT Marketplace"
+              />
+            </center>
+            <div className="w-full flex items-center justify-center my-6 md:my-8">
+              <div className="w-[90%] md:w-[80%] max-w-6xl">
+                <MarketplaceSection
+                  tokenId={auctionData.nftTokenId.toString()}
+                  auctionId={auctionData.id.toString()}
+                  auctionEndTime={auctionData.endTime}
+                  meetingStartTime={auctionData.startTime}
+                  creatorToken={{
+                    address: (process.env.NEXT_PUBLIC_CREATOR_TOKEN_ADDRESS || '0x0000000000000000000000000000000000000000') as `0x${string}`,
+                    name: 'Creator Token',
+                    symbol: 'CREATOR',
+                    decimals: 18
+                  }}
+                  creatorAddress={auctionData.host}
+                  userAddress={account.embedded?.wallets?.[0]?.address || null}
+                  nftOwnerAddress={auctionData.highestBidder}
+                  isConnected={account.isConnected && isLoggedIn}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="my-6 md:my-12 w-full">
           <center className="my-6 md:my-8">

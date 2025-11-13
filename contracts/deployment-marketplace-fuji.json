@@ -1,0 +1,12 @@
+{
+  "marketplaceAddress": "0xC42A8d4f912f20B60de89b3F7507cACf1c3Ca9d9",
+  "nftContractAddress": "0xB5D6eaD3f2b302ab38D59617C179a2f61a4ca0EC",
+  "feeRecipient": "0xE129236aAf50E8890a3eaad082FF37232bAB37b2",
+  "network": "fuji",
+  "chainId": 43113,
+  "deployer": "0xE129236aAf50E8890a3eaad082FF37232bAB37b2",
+  "timestamp": "2025-11-12T05:27:00.372Z",
+  "transactionHash": "0x0e477743b7b04cf3ddc74632b25adb9b9caa82ab76cb740a265f2cda5a0cb69d",
+  "platformFee": "250",
+  "contractName": "NFTMarketplace"
+}

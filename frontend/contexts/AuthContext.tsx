@@ -100,7 +100,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   
   const isWalletConnected = useMemo(() => {
     if (!isHydrated) return false;
-    return account.isConnected && account.embedded.wallets?.length > 0;
+    return account.isConnected && (account.embedded.wallets?.length ?? 0) > 0;
   }, [account.isConnected, account.embedded.wallets, isHydrated]);
   
   const walletAddress = useMemo(() => {
@@ -161,7 +161,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           ...prev,
           isAuthenticated: true,
           user: result.user || null,
-          token: result.token,
+          token: result.token || null,
           isAuthenticating: false,
           lastAuthCheck: Date.now()
         }));

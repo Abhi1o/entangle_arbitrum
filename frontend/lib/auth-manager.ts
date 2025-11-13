@@ -511,6 +511,9 @@ class AuthManager {
   /**
    * Perform first-time authentication with Para
    * Requirement: 1.1, 3.1, 6.1
+   * 
+   * Enhanced with graceful fallback mode - allows app to continue
+   * even if backend authentication fails
    */
   private async performFirstTimeAuth(paraClient: any, walletAddress: string): Promise<void> {
     try {
@@ -521,7 +524,31 @@ class AuthManager {
       const result = await this.sessionManager.authenticateWithPara(paraClient, walletAddress);
       
       if (!result?.success || !result.token) {
-        throw new BackendError('Authentication failed: No token received');
+        // GRACEFUL FALLBACK: Continue without backend auth
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('⚠️ AuthManager: Backend authentication failed, continuing in wallet-only mode');
+        }
+        
+        // Update state to show wallet is connected but backend auth failed
+        this.updateState({
+          isAuthenticated: false, // Backend not authenticated
+          user: null,
+          token: null,
+          lastCheck: Date.now()
+        });
+        
+        // Still try to fetch Twitter metadata
+        try {
+          await this.fetchTwitterMetadata(paraClient);
+        } catch (metadataError) {
+          // Ignore metadata errors in fallback mode
+          if (process.env.NODE_ENV === 'development') {
+            console.warn('⚠️ AuthManager: Twitter metadata fetch failed in fallback mode');
+          }
+        }
+        
+        // Don't throw error - allow app to continue
+        return;
       }
       
       // Update state atomically
@@ -542,10 +569,20 @@ class AuthManager {
       await this.fetchTwitterMetadata(paraClient);
       
     } catch (error) {
-      if (error instanceof BackendError) {
-        throw error;
+      // GRACEFUL FALLBACK: Log error but don't crash the app
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('⚠️ AuthManager: Authentication error, continuing in wallet-only mode:', error);
       }
-      throw new ParaError('First-time authentication failed', error);
+      
+      // Update state to reflect wallet-only mode
+      this.updateState({
+        isAuthenticated: false,
+        user: null,
+        token: null,
+        lastCheck: Date.now()
+      });
+      
+      // Don't throw - allow app to continue with wallet functionality
     }
   }
   

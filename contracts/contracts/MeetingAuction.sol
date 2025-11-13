@@ -91,6 +91,10 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     uint256 public constant EXTENSION_BLOCKS = 25; // ~5 minutes
     uint256 public constant MAX_AUCTIONS_PER_TWITTER_ID = 3; // Maximum auctions per Twitter ID
     
+    // Marketplace integration
+    mapping(address => bool) public approvedMarketplaces; // Whitelisted marketplace addresses
+    uint256 public constant DEFAULT_TRADING_WINDOW = 24 hours; // Trading window duration
+    
     // Events
     event AuctionCreated(
         uint256 indexed auctionId,
@@ -159,6 +163,15 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     event RefundProcessed(uint256 indexed auctionId, address indexed bidder, uint256 amount);
     event RefundFailed(uint256 indexed auctionId, address indexed bidder, uint256 amount);
     event AuctionCountDecremented(string indexed twitterId, uint256 newCount);
+    
+    // Marketplace events
+    event TransferRestrictionViolation(
+        uint256 indexed tokenId,
+        address indexed from,
+        address indexed to,
+        string reason
+    );
+    event MarketplaceApprovalSet(address indexed marketplace, bool approved);
 
     // Constructor
     constructor() Ownable() ERC721("MeetingPass", "MEET") {}
@@ -753,6 +766,76 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
         return false;
     }
     
+    // ============================================
+    // Marketplace Integration Functions
+    // ============================================
+    
+    /**
+     * @dev Set approved marketplace address (onlyOwner)
+     * @param _marketplace The marketplace contract address
+     * @param _approved Whether the marketplace is approved
+     */
+    function setApprovedMarketplace(address _marketplace, bool _approved) 
+        external 
+        onlyOwner 
+    {
+        require(_marketplace != address(0), "Invalid marketplace address");
+        approvedMarketplaces[_marketplace] = _approved;
+        emit MarketplaceApprovalSet(_marketplace, _approved);
+    }
+    
+    /**
+     * @dev Get trading window end time for an NFT
+     * @param _tokenId The NFT token ID
+     * @return The Unix timestamp when trading window expires
+     */
+    function getTradingWindowEnd(uint256 _tokenId) 
+        public 
+        view 
+        returns (uint256) 
+    {
+        require(_exists(_tokenId), "Token does not exist");
+        
+        NFTMetadata memory metadata = nftMetadata[_tokenId];
+        Auction memory auction = auctions[metadata.auctionId];
+        
+        require(auction.ended, "Auction not ended");
+        
+        // Calculate auction end time in seconds
+        uint256 auctionEndTime = metadata.mintTimestamp;
+        
+        // Calculate 24 hours after auction end
+        uint256 tradingWindowFromAuction = auctionEndTime + DEFAULT_TRADING_WINDOW;
+        
+        // Meeting start time
+        uint256 meetingStartTime = auction.eventStartTime;
+        
+        // Return the earlier of the two times
+        if (meetingStartTime > 0 && meetingStartTime < tradingWindowFromAuction) {
+            return meetingStartTime;
+        }
+        
+        return tradingWindowFromAuction;
+    }
+    
+    /**
+     * @dev Check if NFT is within trading window
+     * @param _tokenId The NFT token ID
+     * @return True if within trading window, false otherwise
+     */
+    function isWithinTradingWindow(uint256 _tokenId) 
+        public 
+        view 
+        returns (bool) 
+    {
+        if (!_exists(_tokenId)) {
+            return false;
+        }
+        
+        uint256 windowEnd = getTradingWindowEnd(_tokenId);
+        return block.timestamp < windowEnd;
+    }
+    
     /**
      * @dev Override tokenURI to provide NFT metadata
      */
@@ -786,7 +869,7 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     }
     
     /**
-     * @dev Override transfer functions to emit tracking events
+     * @dev Override transfer functions to emit tracking events and enforce marketplace restrictions
      */
     function _beforeTokenTransfer(
         address from,
@@ -796,11 +879,29 @@ contract MeetingAuction is ReentrancyGuard, Ownable, Pausable, ERC721 {
     ) internal override {
         super._beforeTokenTransfer(from, to, tokenId, batchSize);
         
-        // Only emit for actual transfers (not minting/burning)
-        if (from != address(0) && to != address(0)) {
-            NFTMetadata memory metadata = nftMetadata[tokenId];
-            emit NFTTransferred(tokenId, from, to, metadata.auctionId);
+        // Allow minting and burning
+        if (from == address(0) || to == address(0)) {
+            return;
         }
+        
+        // Check if within trading window
+        if (isWithinTradingWindow(tokenId)) {
+            // Only allow transfers from approved marketplaces during trading window
+            if (!approvedMarketplaces[msg.sender]) {
+                emit TransferRestrictionViolation(
+                    tokenId,
+                    from,
+                    to,
+                    "Transfers restricted to approved marketplace during trading window"
+                );
+                revert("Transfers restricted to marketplace during trading window");
+            }
+        }
+        // After trading window, allow free transfers
+        
+        // Emit tracking event for actual transfers
+        NFTMetadata memory metadata = nftMetadata[tokenId];
+        emit NFTTransferred(tokenId, from, to, metadata.auctionId);
     }
     
     // Internal Helper Functions

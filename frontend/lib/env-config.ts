@@ -27,6 +27,7 @@ interface EnvConfig {
   betaContractAddress: string;
   betaCreatorToken: string;
   betaPoolManager: string;
+  nftMarketplaceAddress?: string;
   
   // Optional: Block Explorers
   fujiExplorerUrl?: string;
@@ -63,6 +64,12 @@ const REQUIRED_ENV_VARS = [
  * @throws Error if any required variable is missing
  */
 function validateRequiredEnvVars(): void {
+  // Skip validation on client-side during hydration
+  // Environment variables are embedded at build time in Next.js
+  if (typeof window !== 'undefined') {
+    return;
+  }
+  
   const missing: string[] = [];
   
   for (const varName of REQUIRED_ENV_VARS) {
@@ -153,6 +160,8 @@ class EnvironmentConfig {
   
   private constructor() {
     // Build configuration object
+    // Next.js automatically injects NEXT_PUBLIC_* variables at build time
+    // They are available via process.env in both server and client
     this.config = {
       // Required variables
       paraApiKey: process.env.NEXT_PUBLIC_PARA_API_KEY || '',
@@ -162,19 +171,21 @@ class EnvironmentConfig {
       betaContractAddress: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '',
       betaCreatorToken: process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN || '',
       betaPoolManager: process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '',
+      nftMarketplaceAddress: process.env.NEXT_PUBLIC_NFT_MARKETPLACE_ADDRESS || undefined,
       
       // Optional variables
-      fujiExplorerUrl: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL,
-      avalancheExplorerUrl: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL,
-      ipfsGateway: process.env.NEXT_PUBLIC_IPFS_GATEWAY,
-      analyticsId: process.env.NEXT_PUBLIC_ANALYTICS_ID,
-      sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-      logRocketAppId: process.env.NEXT_PUBLIC_LOGROCKET_APP_ID,
-      analyticsEndpoint: process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT,
+      fujiExplorerUrl: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL || undefined,
+      avalancheExplorerUrl: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL || undefined,
+      ipfsGateway: process.env.NEXT_PUBLIC_IPFS_GATEWAY || undefined,
+      analyticsId: process.env.NEXT_PUBLIC_ANALYTICS_ID || undefined,
+      sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
+      logRocketAppId: process.env.NEXT_PUBLIC_LOGROCKET_APP_ID || undefined,
+      analyticsEndpoint: process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT || undefined,
       useOptimizedComponents: process.env.NEXT_PUBLIC_USE_OPTIMIZED_COMPONENTS === 'true',
     };
     
     // Validate configuration (will only log warnings, not throw)
+    // Only runs on server-side
     validateEnvConfig();
   }
   
@@ -249,6 +260,13 @@ class EnvironmentConfig {
    */
   public getBetaPoolManager(): string {
     return this.config.betaPoolManager;
+  }
+  
+  /**
+   * Gets NFT marketplace address
+   */
+  public getNftMarketplaceAddress(): string | undefined {
+    return this.config.nftMarketplaceAddress;
   }
   
   /**
@@ -329,6 +347,7 @@ class EnvironmentConfig {
       console.group('🔧 Environment Configuration');
       console.log('Para API Key:', this.config.paraApiKey ? '✓ Set' : '✗ Missing');
       console.log('Backend URL:', this.config.backendUrl);
+      console.log('Raw Backend URL from process.env:', process.env.NEXT_PUBLIC_BACKEND_URL);
       console.log('Avalanche RPC:', this.config.avalancheRpcUrl);
       console.log('Fuji RPC:', this.config.fujiRpcUrl);
       console.log('Contract Address:', this.config.betaContractAddress);

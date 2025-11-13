@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marketplace Integration Tests</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .test-controls {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .results-container {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .summary-card.total {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .summary-card.passed {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .summary-card.failed {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+
+        .summary-card.duration {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .summary-card h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+
+        .summary-card .value {
+            font-size: 36px;
+            font-weight: bold;
+        }
+
+        .test-results {
+            margin-top: 20px;
+        }
+
+        .test-result {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: #f9f9f9;
+        }
+
+        .test-result.passed {
+            border-left-color: #38ef7d;
+        }
+
+        .test-result.failed {
+            border-left-color: #f45c43;
+        }
+
+        .test-result-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+
+        .test-result-icon {
+            font-size: 20px;
+        }
+
+        .test-result-name {
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+        }
+
+        .test-result-duration {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .test-result-message {
+            color: #666;
+            font-size: 14px;
+            margin-left: 30px;
+        }
+
+        .test-result-details {
+            margin-left: 30px;
+            margin-top: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #666;
+            font-family: 'Courier New', monospace;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            color: #666;
+            transition: all 0.3s ease;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab:hover {
+            color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 Marketplace Integration Tests</h1>
+            <p>Comprehensive testing suite for NFT marketplace functionality</p>
+        </div>
+
+        <div class="test-controls">
+            <button class="btn btn-primary" onclick="runAllTests()" id="runAllBtn">
+                ▶️ Run All Tests
+            </button>
+            <button class="btn btn-secondary" onclick="runServiceTests()" id="runServiceBtn">
+                🔧 Service Tests
+            </button>
+            <button class="btn btn-secondary" onclick="runUITests()" id="runUIBtn">
+                🎨 UI Tests
+            </button>
+            <button class="btn btn-secondary" onclick="clearResults()">
+                🗑️ Clear Results
+            </button>
+        </div>
+
+        <div class="results-container">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('all')">All Tests</button>
+                <button class="tab" onclick="switchTab('service')">Service Tests</button>
+                <button class="tab" onclick="switchTab('ui')">UI Tests</button>
+            </div>
+
+            <div id="allResults" class="tab-content active">
+                <div class="empty-state">
+                    <div class="empty-state-icon">🧪</div>
+                    <h3>No tests run yet</h3>
+                    <p>Click "Run All Tests" to start testing</p>
+                </div>
+            </div>
+
+            <div id="serviceResults" class="tab-content">
+                <div class="empty-state">
+                    <div class="empty-state-icon">🔧</div>
+                    <h3>No service tests run yet</h3>
+                    <p>Click "Service Tests" to start testing</p>
+                </div>
+            </div>
+
+            <div id="uiResults" class="tab-content">
+                <div class="empty-state">
+                    <div class="empty-state-icon">🎨</div>
+                    <h3>No UI tests run yet</h3>
+                    <p>Click "UI Tests" to start testing</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        let serviceTestSuite = null;
+        let uiTestSuite = null;
+
+        // Import test suites
+        async function loadTestSuites() {
+            try {
+                const serviceModule = await import('./marketplace-integration.test.ts');
+                const uiModule = await import('./marketplace-ui-components.test.ts');
+                
+                serviceTestSuite = new serviceModule.MarketplaceIntegrationTestSuite();
+                uiTestSuite = new uiModule.MarketplaceUITestSuite();
+                
+                console.log('✅ Test suites loaded successfully');
+            } catch (error) {
+                console.error('❌ Failed to load test suites:', error);
+                alert('Failed to load test suites. Make sure you are running this from a development server.');
+            }
+        }
+
+        // Run all tests
+        window.runAllTests = async function() {
+            if (!serviceTestSuite || !uiTestSuite) {
+                await loadTestSuites();
+            }
+
+            const allResultsDiv = document.getElementById('allResults');
+            allResultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div><p>Running all tests...</p></div>';
+            
+            disableButtons(true);
+
+            try {
+                const serviceSummary = await serviceTestSuite.runAllTests();
+                const uiSummary = await uiTestSuite.runAllTests();
+                
+                const combinedSummary = {
+                    total: serviceSummary.total + uiSummary.total,
+                    passed: serviceSummary.passed + uiSummary.passed,
+                    failed: serviceSummary.failed + uiSummary.failed,
+                    duration: serviceSummary.duration + uiSummary.duration,
+                    results: [...serviceSummary.results, ...uiSummary.results]
+                };
+                
+                displayResults(allResultsDiv, combinedSummary);
+            } catch (error) {
+                allResultsDiv.innerHTML = `<div class="empty-state"><div class="empty-state-icon">❌</div><h3>Test execution failed</h3><p>${error.message}</p></div>`;
+            } finally {
+                disableButtons(false);
+            }
+        };
+
+        // Run service tests only
+        window.runServiceTests = async function() {
+            if (!serviceTestSuite) {
+                await loadTestSuites();
+            }
+
+            const serviceResultsDiv = document.getElementById('serviceResults');
+            serviceResultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div><p>Running service tests...</p></div>';
+            
+            disableButtons(true);
+            switchTab('service');
+
+            try {
+                const summary = await serviceTestSuite.runAllTests();
+                displayResults(serviceResultsDiv, summary);
+            } catch (error) {
+                serviceResultsDiv.innerHTML = `<div class="empty-state"><div class="empty-state-icon">❌</div><h3>Test execution failed</h3><p>${error.message}</p></div>`;
+            } finally {
+                disableButtons(false);
+            }
+        };
+
+        // Run UI tests only
+        window.runUITests = async function() {
+            if (!uiTestSuite) {
+                await loadTestSuites();
+            }
+
+            const uiResultsDiv = document.getElementById('uiResults');
+            uiResultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div><p>Running UI tests...</p></div>';
+            
+            disableButtons(true);
+            switchTab('ui');
+
+            try {
+                const summary = await uiTestSuite.runAllTests();
+                displayResults(uiResultsDiv, summary);
+            } catch (error) {
+                uiResultsDiv.innerHTML = `<div class="empty-state"><div class="empty-state-icon">❌</div><h3>Test execution failed</h3><p>${error.message}</p></div>`;
+            } finally {
+                disableButtons(false);
+            }
+        };
+
+        // Display test results
+        function displayResults(container, summary) {
+            const successRate = ((summary.passed / summary.total) * 100).toFixed(1);
+            
+            let html = `
+                <div class="summary">
+                    <div class="summary-card total">
+                        <h3>Total Tests</h3>
+                        <div class="value">${summary.total}</div>
+                    </div>
+                    <div class="summary-card passed">
+                        <h3>Passed</h3>
+                        <div class="value">${summary.passed}</div>
+                    </div>
+                    <div class="summary-card failed">
+                        <h3>Failed</h3>
+                        <div class="value">${summary.failed}</div>
+                    </div>
+                    <div class="summary-card duration">
+                        <h3>Duration</h3>
+                        <div class="value">${summary.duration}ms</div>
+                    </div>
+                </div>
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h3 style="color: ${successRate === '100.0' ? '#38ef7d' : '#f45c43'}; font-size: 24px;">
+                        Success Rate: ${successRate}%
+                    </h3>
+                </div>
+                <div class="test-results">
+            `;
+
+            summary.results.forEach(result => {
+                const icon = result.passed ? '✅' : '❌';
+                const statusClass = result.passed ? 'passed' : 'failed';
+                const durationStr = result.duration ? `${result.duration}ms` : '';
+                
+                html += `
+                    <div class="test-result ${statusClass}">
+                        <div class="test-result-header">
+                            <span class="test-result-icon">${icon}</span>
+                            <span class="test-result-name">${result.name}</span>
+                            ${durationStr ? `<span class="test-result-duration">${durationStr}</span>` : ''}
+                        </div>
+                        <div class="test-result-message">${result.message}</div>
+                        ${result.details ? `<div class="test-result-details">${JSON.stringify(result.details, null, 2)}</div>` : ''}
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        // Switch tabs
+        window.switchTab = function(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            if (tabName === 'all') {
+                document.getElementById('allResults').classList.add('active');
+            } else if (tabName === 'service') {
+                document.getElementById('serviceResults').classList.add('active');
+            } else if (tabName === 'ui') {
+                document.getElementById('uiResults').classList.add('active');
+            }
+        };
+
+        // Clear results
+        window.clearResults = function() {
+            const emptyState = '<div class="empty-state"><div class="empty-state-icon">🧪</div><h3>No tests run yet</h3><p>Click a button to start testing</p></div>';
+            document.getElementById('allResults').innerHTML = emptyState;
+            document.getElementById('serviceResults').innerHTML = emptyState.replace('🧪', '🔧').replace('No tests', 'No service tests');
+            document.getElementById('uiResults').innerHTML = emptyState.replace('🧪', '🎨').replace('No tests', 'No UI tests');
+        };
+
+        // Disable/enable buttons
+        function disableButtons(disabled) {
+            document.querySelectorAll('.btn').forEach(btn => {
+                btn.disabled = disabled;
+            });
+        }
+
+        // Load test suites on page load
+        loadTestSuites();
+    </script>
+</body>
+</html>

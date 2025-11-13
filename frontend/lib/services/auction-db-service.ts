@@ -7,6 +7,12 @@ import { env } from '../env-config';
 
 const API_BASE_URL = env.getBackendUrl(); // Already normalized without trailing slash
 
+// Debug logging
+if (typeof window !== 'undefined') {
+  console.log('🔍 Auction DB Service - API_BASE_URL:', API_BASE_URL);
+  console.log('🔍 Auction DB Service - Raw env var:', process.env.NEXT_PUBLIC_BACKEND_URL);
+}
+
 export interface DBAuction {
   id: number;
   title: string;

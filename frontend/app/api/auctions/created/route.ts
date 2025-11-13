@@ -340,7 +340,7 @@ export async function GET() {
 
   return NextResponse.json({
     success: true,
-    endpoint: '/api/auctions/created',
+    endpoint: 'api/auctions/created',
     description: 'Create a new auction record',
     methods: ['POST', 'GET'],
     version: '1.0.0',

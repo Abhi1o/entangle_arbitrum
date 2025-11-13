@@ -9,6 +9,7 @@ import "@getpara/react-sdk/styles.css";
 import { ClientOnly } from "./hydration-safe";
 import { OptimizedLoading } from "../optimized-loading";
 import { errorLogger, logWarning } from "@/lib/error-logger";
+import { toast } from "sonner";
 
 // Environment-aware logging utility
 const isDevelopment = process.env.NODE_ENV === 'development';
@@ -121,7 +122,13 @@ function ParaErrorBoundary({ children }: { children: React.ReactNode }) {
         event.reason?.message?.toLowerCase().includes('para') ||
         event.reason?.message?.includes('wallets');
 
-      if (isParaError) {
+      // Ignore backend authentication errors - they're handled gracefully
+      const isBackendAuthError = 
+        event.reason?.message?.includes('Para verification failed') ||
+        event.reason?.message?.includes('Backend unavailable') ||
+        event.reason?.message?.includes('Session expired');
+
+      if (isParaError && !isBackendAuthError) {
         errorLogger.logError(
           event.reason instanceof Error ? event.reason : new Error(event.reason?.message || 'Connection failed'),
           'ParaErrorBoundary',
@@ -133,6 +140,19 @@ function ParaErrorBoundary({ children }: { children: React.ReactNode }) {
         
         setErrorMessage(event.reason?.message || 'Connection failed');
         setHasError(true);
+        event.preventDefault();
+      } else if (isBackendAuthError) {
+        // Log as warning only, don't show error modal
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('⚠️ Backend authentication failed, continuing in wallet-only mode');
+        }
+        
+        // Show a friendly notification instead of error modal
+        toast.info('Wallet connected', {
+          description: 'Some features may be limited. Backend authentication will retry automatically.',
+          duration: 5000,
+        });
+        
         event.preventDefault();
       }
     };

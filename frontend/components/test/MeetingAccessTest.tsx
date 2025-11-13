@@ -272,7 +272,7 @@ export default function MeetingAccessTest() {
           </Button>
           
           <Button
-            onClick={testMeetingAccess}
+            onClick={() => testMeetingAccess()}
             disabled={testing}
             variant="outline"
           >
