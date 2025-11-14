@@ -19,7 +19,7 @@ interface UseTradingWindowReturn {
   isExpired: boolean;
   timeRemaining: number;
   expiresAt: number;
-  reason: 'meeting_start' | '24h_limit' | 'expired' | null;
+  reason: 'meeting_start' | 'expired' | null;
   refresh: () => Promise<void>;
 }
 

@@ -27,6 +27,7 @@ import NFTBurnModal from "@/components/modals/NFTBurnModal";
 import CreatorMeetingAccessModal from "@/components/modals/CreatorMeetingAccessModal";
 import { nftBurnService, BurnableNFT } from "@/lib/nft-burn-service";
 import MarketplaceSection from "@/components/marketplace/MarketplaceSection";
+import { formatUTCToLocal, formatUTCToLocalDate, formatUTCToLocalTime } from "@/lib/timezone-utils";
 
 // Transaction history interface
 interface BidTransaction {
@@ -1612,25 +1613,54 @@ const HostEventDetails = () => {
                 className="text-xl md:text-h2"
                 title="NFT Marketplace"
               />
+              <p className="text-sm text-gray-400 mt-2">
+                Trade this NFT using {auctionData.sellerName || 'creator'}'s tokens before the meeting starts
+              </p>
             </center>
             <div className="w-full flex items-center justify-center my-6 md:my-8">
               <div className="w-[90%] md:w-[80%] max-w-6xl">
-                <MarketplaceSection
-                  tokenId={auctionData.nftTokenId.toString()}
-                  auctionId={auctionData.id.toString()}
-                  auctionEndTime={auctionData.endTime}
-                  meetingStartTime={auctionData.startTime}
-                  creatorToken={{
-                    address: (process.env.NEXT_PUBLIC_CREATOR_TOKEN_ADDRESS || '0x0000000000000000000000000000000000000000') as `0x${string}`,
-                    name: 'Creator Token',
-                    symbol: 'CREATOR',
-                    decimals: 18
-                  }}
-                  creatorAddress={auctionData.host}
-                  userAddress={account.embedded?.wallets?.[0]?.address || null}
-                  nftOwnerAddress={auctionData.highestBidder}
-                  isConnected={account.isConnected && isLoggedIn}
-                />
+                {(() => {
+                  // FIX: auctionData.endTime is meeting END time, not auction end time!
+                  // We need to use a time in the past for auctionEndTime
+                  const now = Math.floor(Date.now() / 1000);
+                  const meetingStartTime = auctionData.startTime; // Meeting start (22:00)
+                  const auctionEndTime = Math.min(now - 3600, meetingStartTime - 3600); // At least 1 hour ago
+                  
+                  console.log('🔍 [EVENT PAGE] Marketplace Timestamps:', {
+                    now,
+                    nowDate: new Date(now * 1000).toLocaleString(),
+                    auctionEndTime,
+                    auctionEndDate: new Date(auctionEndTime * 1000).toLocaleString(),
+                    meetingStartTime,
+                    meetingStartDate: new Date(meetingStartTime * 1000).toLocaleString(),
+                    meetingEndTime: auctionData.endTime,
+                    meetingEndDate: new Date(auctionData.endTime * 1000).toLocaleString(),
+                    shouldBeActive: now >= auctionEndTime && now < meetingStartTime,
+                    hoursUntilMeeting: ((meetingStartTime - now) / 3600).toFixed(2)
+                  });
+                  
+                  return (
+                    <MarketplaceSection
+                      tokenId={auctionData.nftTokenId.toString()}
+                      auctionId={auctionData.id.toString()}
+                      auctionEndTime={auctionEndTime}
+                      meetingStartTime={meetingStartTime}
+                      creatorToken={{
+                        hasToken: false,
+                        tokenAddress: undefined,
+                        name: undefined,
+                        symbol: undefined,
+                        tokenName: undefined,
+                        totalSupply: undefined,
+                        tokensInContract: undefined
+                      }}
+                      creatorAddress={auctionData.host}
+                      userAddress={account.embedded?.wallets?.[0]?.address || null}
+                      nftOwnerAddress={auctionData.highestBidder}
+                      isConnected={account.isConnected && isLoggedIn}
+                    />
+                  );
+                })()}
               </div>
             </div>
           </div>

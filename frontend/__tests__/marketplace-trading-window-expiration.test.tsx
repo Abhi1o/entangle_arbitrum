@@ -55,7 +55,7 @@ jest.mock('@/hooks/use-marketplace-data', () => ({
         expiresAt: options.auctionEndTime,
         isActive: isActive,
         timeRemaining: Math.max(0, (options.auctionEndTime - now) * 1000),
-        reason: isActive ? '24h_limit' : 'expired'
+        reason: isActive ? 'meeting_start' : 'expired'
       },
       userTokenBalance: '100',
       isLoading: false,
@@ -237,7 +237,7 @@ describe('MarketplaceSection - Trading Window Expiration', () => {
     expect(screen.getByText(/The trading window for this NFT has expired/)).toBeInTheDocument();
   });
 
-  it('should show appropriate message when 24-hour limit is reached', () => {
+  it('should show trading active when auction ended more than 24 hours ago but meeting not started', () => {
     const now = Math.floor(Date.now() / 1000);
     const auctionEndTime = now - (25 * 60 * 60); // 25 hours ago
     const meetingStartTime = now + (24 * 60 * 60); // Meeting is tomorrow
@@ -250,8 +250,8 @@ describe('MarketplaceSection - Trading Window Expiration', () => {
       />
     );
 
-    // Should show expired message (24-hour window passed)
-    expect(screen.getByText('Trading Closed')).toBeInTheDocument();
+    // Should show trading active (no 24-hour limit, only meeting start matters)
+    expect(screen.queryByText('Trading Closed')).not.toBeInTheDocument();
   });
 
   it('should not show marketplace when user is not connected', () => {

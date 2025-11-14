@@ -55,6 +55,7 @@ export {
   getNetworkConfig,
   getCurrentNetwork,
   validateNetworkConfig,
+  isWebSocketAvailable,
   type SupportedNetwork,
   type NetworkConfig
 } from './config';

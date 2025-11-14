@@ -302,8 +302,8 @@ export class ErrorLogger {
     if (this.config.sentryDsn && typeof window !== 'undefined') {
       try {
         // @ts-ignore - Sentry may not be typed
-        if (window.Sentry) {
-          window.Sentry.captureException(new Error(log.message), {
+        if ((window as any).Sentry) {
+          (window as any).Sentry.captureException(new Error(log.message), {
             level: log.level,
             tags: {
               component: log.component,
@@ -321,8 +321,8 @@ export class ErrorLogger {
     if (this.config.logRocketAppId && typeof window !== 'undefined') {
       try {
         // @ts-ignore - LogRocket may not be typed
-        if (window.LogRocket) {
-          window.LogRocket.captureException(new Error(log.message), {
+        if ((window as any).LogRocket) {
+          (window as any).LogRocket.captureException(new Error(log.message), {
             tags: {
               component: log.component,
             },

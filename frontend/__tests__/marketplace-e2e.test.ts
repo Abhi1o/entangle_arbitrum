@@ -94,7 +94,7 @@ class MockDataGenerator {
       expiresAt,
       isActive,
       timeRemaining: isActive ? 86400000 : 0,
-      reason: isActive ? '24h_limit' : 'expired'
+      reason: isActive ? 'meeting_start' : 'expired'
     };
   }
 }

@@ -9,6 +9,7 @@ export interface NetworkConfig {
   chain: Chain;
   contractAddress: Address;
   rpcUrl: string;
+  wsUrl?: string; // Optional WebSocket URL for real-time event listening
   explorer: string;
   nativeCurrency: {
     name: string;
@@ -39,6 +40,7 @@ export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
     chain: avalancheFuji,
     contractAddress: env.getBetaContractAddress() as Address,
     rpcUrl: env.getFujiRpcUrl(),
+    wsUrl: env.getFujiWsUrl(),
     explorer: env.getFujiExplorerUrl(),
     nativeCurrency: {
       name: 'Avalanche',
@@ -50,6 +52,7 @@ export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
     chain: avalanche,
     contractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
     rpcUrl: env.getAvalancheRpcUrl(),
+    wsUrl: env.getAvalancheWsUrl(),
     explorer: env.getAvalancheExplorerUrl(),
     nativeCurrency: {
       name: 'Avalanche',
@@ -61,6 +64,7 @@ export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
     chain: avalanche,
     contractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
     rpcUrl: env.getAvalancheRpcUrl(),
+    wsUrl: env.getAvalancheWsUrl(),
     explorer: env.getAvalancheExplorerUrl(),
     nativeCurrency: {
       name: 'Avalanche',
@@ -117,6 +121,26 @@ export function getCreatorTokenConfig(network: SupportedNetwork): CreatorTokenCo
     throw new Error(`Unsupported network: ${network}`);
   }
   return config;
+}
+
+/**
+ * Check if WebSocket is available for a network
+ * @param network - The network to check
+ * @returns true if WebSocket URL is configured and WebSocket is enabled
+ * 
+ * Mixed Transport Mode (Requirements: 10.4):
+ * - Each network can have different transport configuration
+ * - One network can use WebSocket while another uses HTTP
+ * - Transport selection is independent per network
+ */
+export function isWebSocketAvailable(network: SupportedNetwork): boolean {
+  const config = CONTRACT_CONFIG[network];
+  return !!(
+    config &&
+    config.wsUrl &&
+    config.wsUrl.length > 0 &&
+    env.isWebSocketEnabled()
+  );
 }
 
 /**

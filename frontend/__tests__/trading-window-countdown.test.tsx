@@ -137,18 +137,18 @@ describe('TradingWindowDisplay Countdown', () => {
     expect(screen.getByText(/Trading closes when meeting starts/)).toBeInTheDocument();
   });
 
-  it('should display 24h limit reason correctly', () => {
+  it('should display meeting start reason correctly', () => {
     const now = Math.floor(Date.now() / 1000);
     const expiresAt = now + (1 * 60 * 60); // 1 hour
 
     render(
       <TradingWindowDisplay
         expiresAt={expiresAt}
-        reason="24h_limit"
+        reason="meeting_start"
       />
     );
 
-    expect(screen.getByText(/Trading closes 24 hours after auction end/)).toBeInTheDocument();
+    expect(screen.getByText(/Trading closes when meeting starts/)).toBeInTheDocument();
   });
 
   it('should format time correctly for different durations', () => {

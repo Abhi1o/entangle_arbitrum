@@ -19,7 +19,8 @@ import TradeHistoryTable from './TradeHistoryTable';
 import MarketDataDisplay from './MarketDataDisplay';
 import BatchWithdrawModal from './BatchWithdrawModal';
 import TransactionStateManager from './TransactionStateManager';
-import MarketplaceService, {
+import {
+  MarketplaceService,
   type Offer,
   type CreatorTokenInfo,
   MarketplaceError
@@ -51,7 +52,26 @@ export default function MarketplaceSection({
   nftOwnerAddress,
   isConnected
 }: MarketplaceSectionProps) {
-  // Use performance-optimized marketplace data hook
+  // Creator token info - fetch this first
+  const [creatorTokenInfo, setCreatorTokenInfo] = useState<CompleteCreatorInfo | null>(null);
+  const [isLoadingTokenInfo, setIsLoadingTokenInfo] = useState(true);
+  
+  // Use fetched creator token info if available, otherwise use prop
+  // This ensures we always have the most accurate token data
+  const activeCreatorToken = useMemo(() => {
+    console.log('🔍 [activeCreatorToken] Computing...');
+    console.log('🔍 [activeCreatorToken] creatorTokenInfo:', creatorTokenInfo);
+    console.log('🔍 [activeCreatorToken] creatorToken prop:', creatorToken);
+    
+    if (creatorTokenInfo && creatorTokenInfo.hasToken) {
+      console.log('✅ [activeCreatorToken] Using fetched creatorTokenInfo');
+      return creatorTokenInfo;
+    }
+    console.log('⚠️ [activeCreatorToken] Using creatorToken prop (fallback)');
+    return creatorToken;
+  }, [creatorTokenInfo, creatorToken]);
+
+  // Use performance-optimized marketplace data hook with active creator token
   const {
     listing,
     offers,
@@ -71,17 +91,13 @@ export default function MarketplaceSection({
     tokenId,
     auctionEndTime,
     meetingStartTime,
-    creatorToken,
+    creatorToken: activeCreatorToken,
     userAddress,
     isConnected,
     enableCache: true,
     enableRealtime: true,
     autoRefresh: false // Manual refresh on user actions
   });
-
-  // Creator token info
-  const [creatorTokenInfo, setCreatorTokenInfo] = useState<CompleteCreatorInfo | null>(null);
-  const [isLoadingTokenInfo, setIsLoadingTokenInfo] = useState(true);
   
   // User role (memoized)
   const isOwner = useMemo(() => {
@@ -152,6 +168,12 @@ export default function MarketplaceSection({
         setCreatorTokenInfo(info);
         
         console.log('✅ Creator token info loaded:', info);
+        
+        // Refresh balance with the correct token address
+        if (info.tokenAddress) {
+          console.log('🔄 Refreshing balance with correct token address:', info.tokenAddress);
+          refreshBalance();
+        }
       } catch (error) {
         console.error('Failed to fetch creator token info:', error);
         // Don't show error toast, just log it
@@ -161,7 +183,7 @@ export default function MarketplaceSection({
     };
 
     fetchCreatorTokenInfo();
-  }, [creatorAddress]);
+  }, [creatorAddress, refreshBalance]);
 
   // Show error toast if data fetch fails
   useEffect(() => {
@@ -173,13 +195,13 @@ export default function MarketplaceSection({
 
   // Handler functions with transaction state management
   const handleCreateListing = async (price: string) => {
-    if (!marketplaceService || !tradingWindow) return;
+    if (!marketplaceService || !tradingWindow || !creatorToken.tokenAddress) return;
 
     const receipt = await transactionState.execute(
       () => marketplaceService.createListing(
         tokenId,
         price,
-        creatorToken.address,
+        creatorToken.tokenAddress as `0x${string}`,
         tradingWindow.expiresAt
       ),
       {
@@ -230,13 +252,13 @@ export default function MarketplaceSection({
   };
 
   const handleMakeOffer = async (amount: string) => {
-    if (!marketplaceService || !tradingWindow) return;
+    if (!marketplaceService || !tradingWindow || !creatorToken.tokenAddress) return;
 
     const receipt = await transactionState.execute(
       () => marketplaceService.makeOffer(
         tokenId,
         amount,
-        creatorToken.address,
+        creatorToken.tokenAddress as `0x${string}`,
         tradingWindow.expiresAt
       ),
       {
@@ -425,7 +447,7 @@ export default function MarketplaceSection({
             <AlertCircle className="w-12 h-12 mx-auto mb-3 text-destructive" />
             <h3 className="text-lg font-semibold mb-2">Trading Closed</h3>
             <p className="text-sm text-muted-foreground">
-              The trading window for this NFT has expired. The meeting has started or the 24-hour trading period has ended.
+              The trading window for this NFT has expired. The meeting has started.
             </p>
           </div>
         </CardContent>
@@ -650,7 +672,7 @@ export default function MarketplaceSection({
         <MarketDataDisplay
           tradeHistory={tradeHistory}
           offers={offers}
-          creatorToken={creatorToken}
+          creatorToken={activeCreatorToken}
         />
       )}
 
@@ -659,7 +681,7 @@ export default function MarketplaceSection({
         {/* Listing Display */}
         <ListingDisplay
           listing={listing}
-          creatorToken={creatorToken}
+          creatorToken={activeCreatorToken}
           isOwner={isOwner}
           onBuyNow={() => setIsBuyNowModalOpen(true)}
           onCancelListing={handleCancelListing}
@@ -669,7 +691,7 @@ export default function MarketplaceSection({
         {/* Offers Display */}
         <OffersDisplay
           offers={offers}
-          creatorToken={creatorToken}
+          creatorToken={activeCreatorToken}
           isOwner={isOwner}
           userAddress={userAddress}
           onAcceptOffer={(offerId) => {
@@ -717,7 +739,7 @@ export default function MarketplaceSection({
       {tradeHistory.length > 0 && (
         <TradeHistoryTable
           trades={tradeHistory}
-          creatorToken={creatorToken}
+          creatorToken={activeCreatorToken}
           onLoadMore={loadMoreHistory}
           hasMore={hasMoreHistory}
           isLoadingMore={isRefreshing}
@@ -729,7 +751,7 @@ export default function MarketplaceSection({
         isOpen={isListForSaleModalOpen}
         onClose={() => setIsListForSaleModalOpen(false)}
         tokenId={tokenId}
-        creatorToken={creatorToken}
+        creatorToken={activeCreatorToken}
         currentOffers={offers}
         onSubmit={handleCreateListing}
         isSubmitting={transactionState.isLoading}
@@ -739,7 +761,7 @@ export default function MarketplaceSection({
         isOpen={isMakeOfferModalOpen}
         onClose={() => setIsMakeOfferModalOpen(false)}
         tokenId={tokenId}
-        creatorToken={creatorToken}
+        creatorToken={activeCreatorToken}
         userBalance={userTokenBalance}
         onSubmit={handleMakeOffer}
         onGetTokens={handleGetTokens}
@@ -750,7 +772,7 @@ export default function MarketplaceSection({
         isOpen={isBuyNowModalOpen}
         onClose={() => setIsBuyNowModalOpen(false)}
         listing={listing}
-        creatorToken={creatorToken}
+        creatorToken={activeCreatorToken}
         userBalance={userTokenBalance}
         onSubmit={handleBuyNow}
         onGetTokens={handleGetTokens}
@@ -764,7 +786,7 @@ export default function MarketplaceSection({
           setSelectedOffer(null);
         }}
         offer={selectedOffer}
-        creatorToken={creatorToken}
+        creatorToken={activeCreatorToken}
         onSubmit={handleAcceptOffer}
         isSubmitting={transactionState.isLoading}
       />

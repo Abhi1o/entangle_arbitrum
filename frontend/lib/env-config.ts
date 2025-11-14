@@ -23,6 +23,10 @@ interface EnvConfig {
   avalancheRpcUrl: string;
   fujiRpcUrl: string;
   
+  // WebSocket RPC URLs (Optional - for real-time event listening)
+  avalancheWsUrl?: string;
+  fujiWsUrl?: string;
+  
   // Contract Addresses (Required for blockchain interactions)
   betaContractAddress: string;
   betaCreatorToken: string;
@@ -44,6 +48,7 @@ interface EnvConfig {
   
   // Optional: Feature Flags
   useOptimizedComponents?: boolean;
+  enableWebSocket?: boolean;
 }
 
 /**
@@ -108,6 +113,25 @@ function validateUrl(url: string | undefined, varName: string): void {
 }
 
 /**
+ * Validates WebSocket URL format (must start with ws:// or wss://)
+ */
+function validateWebSocketUrl(url: string | undefined, varName: string): void {
+  if (!url) return;
+  
+  if (!url.startsWith('ws://') && !url.startsWith('wss://')) {
+    console.warn(`⚠️ Invalid WebSocket URL format for ${varName}: ${url}`);
+    console.warn(`   WebSocket URLs must start with 'ws://' or 'wss://'`);
+    return;
+  }
+  
+  try {
+    new URL(url);
+  } catch {
+    console.warn(`⚠️ Invalid WebSocket URL format for ${varName}: ${url}`);
+  }
+}
+
+/**
  * Validates Ethereum address format (0x followed by 40 hex characters)
  */
 function validateEthereumAddress(address: string | undefined, varName: string): void {
@@ -134,6 +158,10 @@ function validateEnvConfig(): void {
   validateUrl(process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL, 'NEXT_PUBLIC_AVALANCHE_EXPLORER_URL');
   validateUrl(process.env.NEXT_PUBLIC_IPFS_GATEWAY, 'NEXT_PUBLIC_IPFS_GATEWAY');
   validateUrl(process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT, 'NEXT_PUBLIC_ANALYTICS_ENDPOINT');
+  
+  // Validate WebSocket URL formats
+  validateWebSocketUrl(process.env.NEXT_PUBLIC_AVALANCHE_WS_URL, 'NEXT_PUBLIC_AVALANCHE_WS_URL');
+  validateWebSocketUrl(process.env.NEXT_PUBLIC_FUJI_WS_URL, 'NEXT_PUBLIC_FUJI_WS_URL');
   
   // Validate Ethereum addresses
   validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS, 'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS');
@@ -173,6 +201,10 @@ class EnvironmentConfig {
       betaPoolManager: process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '',
       nftMarketplaceAddress: process.env.NEXT_PUBLIC_NFT_MARKETPLACE_ADDRESS || undefined,
       
+      // WebSocket URLs (optional)
+      avalancheWsUrl: process.env.NEXT_PUBLIC_AVALANCHE_WS_URL || undefined,
+      fujiWsUrl: process.env.NEXT_PUBLIC_FUJI_WS_URL || undefined,
+      
       // Optional variables
       fujiExplorerUrl: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL || undefined,
       avalancheExplorerUrl: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL || undefined,
@@ -182,6 +214,7 @@ class EnvironmentConfig {
       logRocketAppId: process.env.NEXT_PUBLIC_LOGROCKET_APP_ID || undefined,
       analyticsEndpoint: process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT || undefined,
       useOptimizedComponents: process.env.NEXT_PUBLIC_USE_OPTIMIZED_COMPONENTS === 'true',
+      enableWebSocket: process.env.NEXT_PUBLIC_ENABLE_WEBSOCKET === 'true',
     };
     
     // Validate configuration (will only log warnings, not throw)
@@ -239,6 +272,52 @@ class EnvironmentConfig {
    */
   public getFujiRpcUrl(): string {
     return this.config.fujiRpcUrl;
+  }
+  
+  /**
+   * Gets Avalanche mainnet WebSocket URL
+   */
+  public getAvalancheWsUrl(): string | undefined {
+    return this.config.avalancheWsUrl;
+  }
+  
+  /**
+   * Gets Fuji testnet WebSocket URL
+   */
+  public getFujiWsUrl(): string | undefined {
+    return this.config.fujiWsUrl;
+  }
+  
+  /**
+   * Checks if WebSocket is enabled
+   */
+  public isWebSocketEnabled(): boolean {
+    return this.config.enableWebSocket || false;
+  }
+  
+  /**
+   * Gets WebSocket URL for a specific network
+   * @param network - 'AVALANCHE' or 'FUJI'
+   * @returns WebSocket URL if available, undefined otherwise
+   */
+  public getWebSocketUrl(network: 'AVALANCHE' | 'FUJI'): string | undefined {
+    if (!this.isWebSocketEnabled()) {
+      return undefined;
+    }
+    
+    return network === 'AVALANCHE' 
+      ? this.config.avalancheWsUrl 
+      : this.config.fujiWsUrl;
+  }
+  
+  /**
+   * Checks if WebSocket is available for a specific network
+   * @param network - 'AVALANCHE' or 'FUJI'
+   * @returns true if WebSocket URL is configured and enabled
+   */
+  public hasWebSocketUrl(network: 'AVALANCHE' | 'FUJI'): boolean {
+    const wsUrl = this.getWebSocketUrl(network);
+    return wsUrl !== undefined && wsUrl.length > 0;
   }
   
   /**
@@ -350,6 +429,9 @@ class EnvironmentConfig {
       console.log('Raw Backend URL from process.env:', process.env.NEXT_PUBLIC_BACKEND_URL);
       console.log('Avalanche RPC:', this.config.avalancheRpcUrl);
       console.log('Fuji RPC:', this.config.fujiRpcUrl);
+      console.log('Avalanche WebSocket:', this.config.avalancheWsUrl || '✗ Not configured');
+      console.log('Fuji WebSocket:', this.config.fujiWsUrl || '✗ Not configured');
+      console.log('WebSocket Enabled:', this.config.enableWebSocket);
       console.log('Contract Address:', this.config.betaContractAddress);
       console.log('Creator Token:', this.config.betaCreatorToken);
       console.log('Pool Manager:', this.config.betaPoolManager);

@@ -124,7 +124,7 @@ export default function TestTradingWindowPage() {
           </h2>
           <TradingWindowDisplay
             expiresAt={expiresAt}
-            reason="24h_limit"
+            reason="meeting_start"
             onExpire={handleExpire}
           />
         </div>

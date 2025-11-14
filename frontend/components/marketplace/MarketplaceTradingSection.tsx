@@ -118,9 +118,7 @@ export default function MarketplaceTradingSection({
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Trading Closed</AlertTitle>
           <AlertDescription>
-            {reason === 'meeting_start' 
-              ? 'The meeting has started. Trading is no longer available for this NFT.'
-              : 'The 24-hour trading window has expired. Trading is no longer available for this NFT.'}
+            The meeting has started. Trading is no longer available for this NFT.
           </AlertDescription>
         </Alert>
       )}

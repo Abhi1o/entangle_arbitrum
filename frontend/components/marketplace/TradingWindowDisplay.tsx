@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 interface TradingWindowDisplayProps {
   expiresAt: number; // Unix timestamp in seconds
   meetingStartTime?: number; // Unix timestamp in seconds
-  reason?: 'meeting_start' | '24h_limit' | 'expired';
+  reason?: 'meeting_start' | 'expired'; // Only meeting_start limitation now
   onExpire?: () => void;
 }
 
@@ -117,19 +117,10 @@ export default function TradingWindowDisplay({
 
   const getStatusDescription = (): string => {
     if (isExpired) {
-      if (reason === 'meeting_start') {
-        return 'Meeting has started - trading is now closed';
-      }
-      return 'Trading window has expired';
+      return 'Meeting has started - trading is now closed';
     }
     
-    if (reason === 'meeting_start') {
-      return 'Trading closes when meeting starts';
-    }
-    if (reason === '24h_limit') {
-      return 'Trading closes 24 hours after auction end';
-    }
-    return 'Time remaining to trade this NFT';
+    return 'Trading closes when meeting starts';
   };
 
   const getIcon = () => {

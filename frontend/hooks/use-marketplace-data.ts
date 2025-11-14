@@ -15,16 +15,24 @@
  */
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import MarketplaceService, {
+import {
+  MarketplaceService,
   type Listing,
   type Offer,
   type TradeHistory,
   type TradingWindow,
-  type CreatorTokenInfo,
   type MarketplaceEventHandler
 } from '@/lib/marketplace-service';
 import { getMarketplaceCache, type CacheKey, DEFAULT_TTL } from '@/lib/utils/marketplace-cache';
 import { debounce } from '@/lib/utils/debounce';
+
+interface CreatorTokenInfo {
+  hasToken: boolean;
+  tokenAddress?: string;
+  name?: string;
+  symbol?: string;
+  tokenName?: string;
+}
 
 interface UseMarketplaceDataOptions {
   tokenId: string;
@@ -104,14 +112,30 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
   // Initialize marketplace service
   useEffect(() => {
     const initService = async () => {
+      console.log('🔧 [useMarketplaceData] Starting service initialization...');
       try {
+        console.log('🔧 [useMarketplaceData] Getting MarketplaceService instance...');
         const service = MarketplaceService.getInstance();
+        console.log('🔧 [useMarketplaceData] Service instance obtained:', !!service);
+        console.log('🔧 [useMarketplaceData] Is initialized?', service.isInitialized());
+        
         if (!service.isInitialized()) {
+          console.log('🔧 [useMarketplaceData] Calling service.initialize()...');
           await service.initialize();
+          console.log('✅ [useMarketplaceData] Service initialized successfully');
+        } else {
+          console.log('✅ [useMarketplaceData] Service already initialized');
         }
+        
         marketplaceService.current = service;
+        console.log('✅ [useMarketplaceData] marketplaceService.current set:', !!marketplaceService.current);
       } catch (error) {
-        console.error('Failed to initialize marketplace service:', error);
+        console.error('❌ [useMarketplaceData] Failed to initialize marketplace service:', error);
+        console.error('❌ [useMarketplaceData] Error details:', {
+          message: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+          error
+        });
         setData(prev => ({ ...prev, error: error as Error, isLoading: false }));
       }
     };
@@ -232,18 +256,11 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
     }
 
     try {
-      // Get auction contract address from environment
-      const auctionContractAddress = (process.env.NEXT_PUBLIC_FUJI_CONTRACT_ADDRESS || process.env.NEXT_PUBLIC_CONTRACT_ADDRESS) as `0x${string}`;
-      
-      if (!auctionContractAddress) {
-        console.error('❌ Auction contract address not configured');
-        return null;
-      }
-
       // Fetch from blockchain using the correct method signature
       const window = await marketplaceService.current.getTradingWindow(
         tokenId,
-        auctionContractAddress
+        auctionEndTime || 0,
+        meetingStartTime || 0
       );
       
       // Cache the result with shorter TTL since it's time-sensitive
@@ -256,38 +273,63 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
       console.error('❌ Failed to fetch trading window:', error);
       return null;
     }
-  }, [tokenId, enableCache]);
+  }, [tokenId, auctionEndTime, meetingStartTime, enableCache]);
 
   /**
    * Fetch user token balance with caching
    */
   const fetchBalance = useCallback(async (useCache: boolean = true): Promise<string> => {
-    if (!marketplaceService.current || !userAddress || !isConnected) return '0';
+    console.log('🔍 [fetchBalance] START');
+    console.log('🔍 [fetchBalance] marketplaceService exists:', !!marketplaceService.current);
+    console.log('🔍 [fetchBalance] userAddress:', userAddress);
+    console.log('🔍 [fetchBalance] isConnected:', isConnected);
+    console.log('🔍 [fetchBalance] creatorToken:', creatorToken);
+    console.log('🔍 [fetchBalance] creatorToken.tokenAddress:', creatorToken.tokenAddress);
 
-    const cacheKey: CacheKey = `balance:${userAddress}:${creatorToken.address}`;
+    if (!marketplaceService.current || !userAddress || !isConnected) {
+      console.warn('⚠️ [fetchBalance] Early return - missing requirements');
+      return '0';
+    }
+
+    // Use tokenAddress from CreatorTokenInfo (not .address)
+    const tokenAddress = creatorToken.tokenAddress;
+    if (!tokenAddress) {
+      console.warn('⚠️ [fetchBalance] No token address found in creatorToken');
+      console.warn('⚠️ [fetchBalance] creatorToken object:', JSON.stringify(creatorToken, null, 2));
+      return '0';
+    }
+
+    console.log('✅ [fetchBalance] Token address found:', tokenAddress);
+
+    const cacheKey: CacheKey = `balance:${userAddress}:${tokenAddress}`;
 
     // Check cache first
     if (useCache && enableCache) {
       const cached = cache.current.get<string>(cacheKey);
       if (cached) {
-        console.log('📦 Using cached balance data');
+        console.log('📦 [fetchBalance] Using cached balance data:', cached);
         return cached;
       }
     }
 
+    console.log('🔄 [fetchBalance] Fetching from blockchain...');
+
     // Fetch from blockchain
     const balance = await marketplaceService.current.checkCreatorTokenBalance(
       userAddress as `0x${string}`,
-      creatorToken.address
+      tokenAddress as `0x${string}`
     );
     
+    console.log('✅ [fetchBalance] Balance received:', balance);
+
     // Cache the result
     if (enableCache) {
       cache.current.set(cacheKey, balance, DEFAULT_TTL.BALANCE);
+      console.log('💾 [fetchBalance] Balance cached');
     }
 
     return balance;
-  }, [userAddress, isConnected, creatorToken.address, enableCache]);
+  }, [userAddress, isConnected, creatorToken.tokenAddress, enableCache]);
 
   /**
    * Batch fetch all marketplace data
@@ -454,10 +496,15 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
   }, [tokenId, enableRealtime, clearCache, debouncedRefresh]);
 
   /**
-   * Initial data fetch
+   * Initial data fetch - runs after service is initialized
    */
   useEffect(() => {
-    fetchAllData(true);
+    if (marketplaceService.current) {
+      console.log('🔄 [useMarketplaceData] Fetching initial marketplace data...');
+      fetchAllData(true).then(() => {
+        console.log('✅ [useMarketplaceData] Initial data fetch complete');
+      });
+    }
   }, [fetchAllData]);
 
   /**

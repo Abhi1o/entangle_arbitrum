@@ -105,7 +105,8 @@ export const useTrendingCreators = (limit: number = 7): UseTrendingCreatorsRetur
         '0x0cb9d7191c9dd544a9994dce38211bfb7097307e',
         '0xf19c7d8895cedfa4a1826b4445da4ae86181ad93',
         '0x61ce0afc9fdef4b3248dcbaceb69373037c8a98a',
-        '0x01dc1d7701bfb6143eb885c8d57f8fddfdd1e256'
+        '0x01dc1d7701bfb6143eb885c8d57f8fddfdd1e256',
+        '0x3278d696c4a2e86e6c4a07a158f5cc79fb3a4165'
       ];
       
       console.log(`🔍 Checking ${knownCreatorAddresses.length} known creator addresses...`);

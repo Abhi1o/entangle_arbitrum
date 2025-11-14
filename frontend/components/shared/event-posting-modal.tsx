@@ -518,6 +518,17 @@ export default function EventPostingModal({
 			}
 		}
 
+		// Validate that meeting starts AFTER auction ends
+		if (eventData.closingDate && eventData.closingTime && eventData.dateOfEvent && eventData.startTime) {
+			const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
+			const meetingStartDate = new Date(`${eventData.dateOfEvent}T${eventData.startTime}`);
+			
+			if (meetingStartDate <= auctionEndDate) {
+				newErrors.startTime = "Meeting must start after the auction ends";
+				newErrors.dateOfEvent = "Meeting date/time must be after auction closing time";
+			}
+		}
+
 		setErrors(newErrors);
 		return Object.keys(newErrors).length === 0;
 	};
@@ -857,15 +868,12 @@ export default function EventPostingModal({
 			updateProgress("Transaction Preparation", 70, "Preparing blockchain transaction parameters...");
 			toast.info('Creating auction on blockchain...');
 
-			// Convert dates to Unix timestamps for contract (ensure event is in the future)
-			const eventDateObj = new Date(eventData.dateOfEvent);
-			const currentTime = Math.floor(Date.now() / 1000);
-			const eventDateTimestamp = Math.max(
-				Math.floor(eventDateObj.getTime() / 1000), 
-				currentTime + 86400 // At least 1 day in the future
-			);
+			// Convert dates to Unix timestamps for contract
 			const eventStartTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.startTime}`).getTime() / 1000);
 			const eventEndTimestamp = Math.floor(new Date(`${eventData.dateOfEvent}T${eventData.endTime}`).getTime() / 1000);
+			
+			// Use the meeting start time as the event date (this is when the meeting actually happens)
+			const eventDateTimestamp = eventStartTimestamp;
 
 			// Stage 4: Transaction Signing (80%)
 			updateProgress("Transaction Signing", 80, "Signing transaction with your wallet...");
