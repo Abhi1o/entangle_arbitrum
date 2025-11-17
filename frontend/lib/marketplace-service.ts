@@ -64,6 +64,40 @@ import {
 import { getConnectionPool, type ConnectionPool } from './connection-pool';
 
 // ============================================================================
+// ERC20 ABI FOR TOKEN APPROVALS
+// ============================================================================
+
+const ERC20_ABI = [
+  {
+    name: 'approve',
+    type: 'function',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'amount', type: 'uint256' }
+    ],
+    outputs: [{ name: '', type: 'bool' }]
+  },
+  {
+    name: 'allowance',
+    type: 'function',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'spender', type: 'address' }
+    ],
+    outputs: [{ name: '', type: 'uint256' }]
+  },
+  {
+    name: 'balanceOf',
+    type: 'function',
+    stateMutability: 'view',
+    inputs: [{ name: 'account', type: 'address' }],
+    outputs: [{ name: 'balance', type: 'uint256' }]
+  }
+] as const;
+
+// ============================================================================
 // TYPE DEFINITIONS
 // ============================================================================
 
@@ -139,6 +173,7 @@ export class MarketplaceService {
   private _isInitialized: boolean = false;
 
   // Para integration
+  private paraClient: any = null;
   private accountData: any = null;
   private paraEthersSigner: ParaEthersSigner | null = null;
 
@@ -204,7 +239,7 @@ export class MarketplaceService {
    * Initialize the marketplace service
    * Requirements: 2.1, 2.2, 2.3
    */
-  public async initialize(): Promise<void> {
+  public async initialize(paraClient?: any, accountData?: any): Promise<void> {
     if (this._isInitialized) {
       console.log('✅ MarketplaceService already initialized');
       return;
@@ -212,6 +247,8 @@ export class MarketplaceService {
 
     console.log('🚀 Initializing MarketplaceService with WebSocket support...');
     console.log('🔍 [initialize] Network:', this.network);
+    console.log('🔍 [initialize] Para client provided:', !!paraClient);
+    console.log('🔍 [initialize] Account data provided:', !!accountData);
 
     try {
       // Try to get pooled connection first
@@ -239,11 +276,17 @@ export class MarketplaceService {
         hasRpcUrl: !!config?.rpcUrl,
         config: config
       });
-      this.marketplaceAddress = config.contractAddress as Address;
+      // Use the marketplace contract address, not the auction contract address
+      const marketplaceAddr = env.getNftMarketplaceAddress();
+      if (!marketplaceAddr) {
+        throw new Error('NFT Marketplace address not configured. Please set NEXT_PUBLIC_NFT_MARKETPLACE_ADDRESS in .env.local');
+      }
+      this.marketplaceAddress = marketplaceAddr as Address;
 
       console.log('🔧 Network config:', {
         network: this.network,
         marketplaceAddress: this.marketplaceAddress,
+        auctionContractAddress: config.contractAddress,
         rpcUrl: config.rpcUrl,
         wsUrl: config.wsUrl
       });
@@ -270,6 +313,32 @@ export class MarketplaceService {
       // Set up connection event handlers
       // Requirements: 6.1, 6.2, 6.3
       this.setupConnectionEventHandlers();
+
+      // Initialize Para wallet for transactions if provided
+      if (paraClient && accountData?.embedded?.wallets?.[0]) {
+        console.log('🔧 Initializing Para wallet integration...');
+        this.paraClient = paraClient;
+        this.accountData = accountData;
+        
+        try {
+          const walletAddress = accountData.embedded.wallets[0].address as Address;
+          const walletId = accountData.embedded.wallets[0].id;
+          
+          // Create ethers provider for Para integration (SAME AS AUCTION SERVICE)
+          const ethersProvider = new ethers.JsonRpcProvider(config.rpcUrl);
+          
+          // Create ParaEthersSigner (SAME AS AUCTION SERVICE)
+          this.paraEthersSigner = new ParaEthersSigner(paraClient, ethersProvider, walletId);
+          
+          console.log('✅ ParaEthersSigner created for wallet:', walletAddress);
+          console.log('✅ Wallet ID:', walletId);
+        } catch (walletError) {
+          console.error('⚠️ Failed to create ParaEthersSigner:', walletError);
+          console.log('⚠️ Continuing in read-only mode');
+        }
+      } else {
+        console.log('⚠️ No Para wallet provided - read-only mode');
+      }
 
       this._isInitialized = true;
       console.log('✅ MarketplaceService initialized successfully');
@@ -785,59 +854,611 @@ export class MarketplaceService {
     price: string,
     creatorToken: Address,
     expiresAt: number
-  ): Promise<any> {
+  ): Promise<TransactionReceipt> {
     this.ensureInitialized();
+
+    if (!this.walletClient) {
+      throw new Error('Wallet not connected. Please connect your Para wallet to create listings.');
+    }
+
+    if (!this.marketplaceAddress) {
+      throw new Error('Marketplace contract not initialized');
+    }
 
     try {
       console.log('📝 Creating listing:', { tokenId, price, creatorToken, expiresAt });
 
       const priceWei = parseUnits(price, 18);
 
-      // Encode function data
-      const data = encodeFunctionData({
+      // Step 1: Send createListing transaction
+      console.log('📝 Sending createListing transaction...');
+      
+      const hash = await this.walletClient.writeContract({
+        address: this.marketplaceAddress,
         abi: NFT_MARKETPLACE_ABI as any,
         functionName: 'createListing',
-        args: [BigInt(tokenId), priceWei, creatorToken, BigInt(expiresAt)]
+        args: [BigInt(tokenId), priceWei, creatorToken, BigInt(expiresAt)],
+        chain: undefined
+      } as any);
+
+      console.log('⏳ Waiting for createListing transaction:', hash);
+      
+      // Step 2: Wait for confirmation
+      const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+        hash,
+        confirmations: 1
       });
 
-      // This is a placeholder - actual transaction sending would need wallet integration
-      console.log('✅ Listing data prepared:', data);
+      if (receipt.status === 'reverted') {
+        throw new Error('Create listing transaction failed');
+      }
 
-      return { success: true, data };
-    } catch (error) {
+      console.log('✅ Listing created successfully:', receipt);
+      
+      // Step 3: Emit monitoring event (if available)
+      try {
+        const monitoringService = getMonitoringService();
+        if (monitoringService && typeof (monitoringService as any).recordTransaction === 'function') {
+          (monitoringService as any).recordTransaction('createListing', receipt);
+        }
+      } catch (monitorError) {
+        console.warn('⚠️ Failed to record monitoring event:', monitorError);
+      }
+
+      return receipt;
+
+    } catch (error: any) {
       console.error('❌ Failed to create listing:', error);
+      
+      // Parse error for user-friendly messages
+      if (error.message?.includes('user rejected') || error.message?.includes('User denied')) {
+        throw new Error('Transaction was cancelled by user');
+      } else if (error.message?.includes('Wallet not connected')) {
+        throw new Error('Please connect your Para wallet to create listings');
+      } else if (error.message?.includes('not owner')) {
+        throw new Error('You must own this NFT to create a listing');
+      }
+      
       throw error;
     }
   }
 
   /**
-   * Make an offer
+   * Make an offer - USING PARA WALLET WITH ETHERS (SAME AS AUCTION SERVICE)
    */
   public async makeOffer(
     tokenId: string,
     amount: string,
     creatorToken: Address,
     expiresAt: number
-  ): Promise<any> {
+  ): Promise<TransactionReceipt> {
+    console.log('🔍 [makeOffer] START');
+    console.log('🔍 [makeOffer] Parameters:', { tokenId, amount, creatorToken, expiresAt });
+    
     this.ensureInitialized();
+    console.log('✅ [makeOffer] Service initialized');
+
+    if (!this.paraEthersSigner) {
+      console.error('❌ [makeOffer] ParaEthersSigner not available');
+      throw new Error('Wallet not connected. Please connect your Para wallet to make offers.');
+    }
+    console.log('✅ [makeOffer] ParaEthersSigner available');
+
+    if (!this.marketplaceAddress) {
+      console.error('❌ [makeOffer] Marketplace address not set');
+      throw new Error('Marketplace contract not initialized');
+    }
+    console.log('✅ [makeOffer] Marketplace address:', this.marketplaceAddress);
 
     try {
-      console.log('💡 Making offer:', { tokenId, amount, creatorToken, expiresAt });
+      console.log('💡 [makeOffer] Starting offer creation process');
+      console.log('💡 [makeOffer] Token ID:', tokenId);
+      console.log('💡 [makeOffer] Amount:', amount);
+      console.log('💡 [makeOffer] Creator Token:', creatorToken);
+      console.log('💡 [makeOffer] Expires At:', expiresAt, '(', new Date(expiresAt * 1000).toISOString(), ')');
 
       const amountWei = parseUnits(amount, 18);
+      console.log('💰 [makeOffer] Amount in Wei:', amountWei.toString());
+      
+      const walletAddress = this.accountData?.embedded?.wallets?.[0]?.address as Address;
+      console.log('👛 [makeOffer] Wallet address:', walletAddress);
 
-      // Encode function data
-      const data = encodeFunctionData({
+      // Step 1: Check current token allowance
+      console.log('🔍 [makeOffer] STEP 1: Checking token allowance...');
+      console.log('🔍 [makeOffer] Token address:', creatorToken);
+      console.log('🔍 [makeOffer] Spender (marketplace):', this.marketplaceAddress);
+      
+      const currentAllowance = await this.publicClient!.readContract({
+        address: creatorToken,
+        abi: ERC20_ABI,
+        functionName: 'allowance',
+        args: [walletAddress, this.marketplaceAddress!]
+      }) as bigint;
+
+      console.log('📊 [makeOffer] Current allowance (Wei):', currentAllowance.toString());
+      console.log('📊 [makeOffer] Current allowance (formatted):', formatUnits(currentAllowance, 18));
+      console.log('📊 [makeOffer] Required amount (Wei):', amountWei.toString());
+      console.log('📊 [makeOffer] Needs approval:', currentAllowance < amountWei);
+
+      // Step 2: Approve tokens if needed - USING ETHERS WITH PARA SIGNER
+      if (currentAllowance < amountWei) {
+        console.log('🔐 [makeOffer] STEP 2: Approving tokens for marketplace...');
+        console.log('🔐 [makeOffer] Approval details:', {
+          token: creatorToken,
+          spender: this.marketplaceAddress,
+          amount: amountWei.toString()
+        });
+        
+        try {
+          // Create ERC20 contract with ParaEthersSigner (SAME AS AUCTION SERVICE)
+          const erc20Contract = new ethers.Contract(
+            creatorToken,
+            ERC20_ABI,
+            this.paraEthersSigner
+          );
+          
+          console.log('🔐 [makeOffer] Calling approve on ERC20 contract...');
+          const approveTx = await erc20Contract.approve(this.marketplaceAddress, amountWei);
+          console.log('✅ [makeOffer] Approval transaction sent:', approveTx.hash);
+          console.log('⏳ [makeOffer] Waiting for approval confirmation...');
+          
+          const approveReceipt = await approveTx.wait();
+          console.log('📋 [makeOffer] Approval receipt:', {
+            status: approveReceipt.status,
+            blockNumber: approveReceipt.blockNumber,
+            gasUsed: approveReceipt.gasUsed?.toString()
+          });
+          
+          if (approveReceipt.status !== 1) {
+            console.error('❌ [makeOffer] Approval transaction reverted');
+            throw new Error('Token approval transaction failed');
+          }
+          
+          console.log('✅ [makeOffer] Tokens approved successfully');
+        } catch (approveError) {
+          console.error('❌ [makeOffer] Approval failed:', approveError);
+          throw approveError;
+        }
+      } else {
+        console.log('✅ [makeOffer] Sufficient allowance already exists, skipping approval');
+      }
+
+      // Step 3: Make offer transaction - USING ETHERS WITH PARA SIGNER
+      console.log('📝 [makeOffer] STEP 3: Sending makeOffer transaction...');
+      console.log('📝 [makeOffer] Transaction details:', {
+        contract: this.marketplaceAddress,
+        function: 'makeOffer',
+        args: {
+          tokenId: tokenId,
+          amount: amountWei.toString(),
+          creatorToken: creatorToken,
+          expiresAt: expiresAt
+        }
+      });
+      
+      try {
+        // Create marketplace contract with ParaEthersSigner (SAME AS AUCTION SERVICE)
+        const marketplaceContract = new ethers.Contract(
+          this.marketplaceAddress,
+          NFT_MARKETPLACE_ABI,
+          this.paraEthersSigner
+        );
+        
+        console.log('📝 [makeOffer] Calling makeOffer on marketplace contract...');
+        const tx = await marketplaceContract.makeOffer(
+          BigInt(tokenId),
+          amountWei,
+          creatorToken,
+          BigInt(expiresAt)
+        );
+        
+        console.log('✅ [makeOffer] Transaction sent:', tx.hash);
+        console.log('⏳ [makeOffer] Waiting for transaction confirmation...');
+      
+        // Step 4: Wait for confirmation
+        const receipt = await tx.wait();
+
+        console.log('📋 [makeOffer] Transaction receipt:', {
+          status: receipt.status,
+          blockNumber: receipt.blockNumber,
+          gasUsed: receipt.gasUsed?.toString(),
+          transactionHash: receipt.hash
+        });
+
+        if (receipt.status !== 1) {
+          console.error('❌ [makeOffer] Transaction reverted');
+          throw new Error('Make offer transaction failed');
+        }
+
+        console.log('✅ [makeOffer] Offer created successfully!');
+        console.log('✅ [makeOffer] Transaction hash:', receipt.hash);
+      
+        // Step 5: Emit monitoring event (if available)
+        try {
+          const monitoringService = getMonitoringService();
+          if (monitoringService && typeof (monitoringService as any).recordTransaction === 'function') {
+            (monitoringService as any).recordTransaction('makeOffer', receipt);
+          }
+        } catch (monitorError) {
+          console.warn('⚠️ Failed to record monitoring event:', monitorError);
+        }
+
+        // Convert ethers receipt to viem format (SAME AS AUCTION SERVICE)
+        return this.convertEthersReceiptToViem(receipt);
+      } catch (txError) {
+        console.error('❌ [makeOffer] Transaction error:', txError);
+        throw txError;
+      }
+
+    } catch (error: any) {
+      console.error('❌ [makeOffer] FAILED:', error);
+      console.error('❌ [makeOffer] Error type:', error.constructor.name);
+      console.error('❌ [makeOffer] Error message:', error.message);
+      console.error('❌ [makeOffer] Error stack:', error.stack);
+      
+      // Parse error for user-friendly messages
+      if (error.message?.includes('insufficient funds') || error.message?.includes('insufficient balance')) {
+        const friendlyError = new Error('Insufficient token balance to make this offer. Please get more tokens.');
+        console.error('❌ [makeOffer] User-friendly error:', friendlyError.message);
+        throw friendlyError;
+      } else if (error.message?.includes('user rejected') || error.message?.includes('User denied')) {
+        const friendlyError = new Error('Transaction was cancelled by user');
+        console.error('❌ [makeOffer] User-friendly error:', friendlyError.message);
+        throw friendlyError;
+      } else if (error.message?.includes('Wallet not connected')) {
+        const friendlyError = new Error('Please connect your Para wallet to make offers');
+        console.error('❌ [makeOffer] User-friendly error:', friendlyError.message);
+        throw friendlyError;
+      } else if (error.message?.includes('Token approval')) {
+        const friendlyError = new Error('Failed to approve tokens. Please try again.');
+        console.error('❌ [makeOffer] User-friendly error:', friendlyError.message);
+        throw friendlyError;
+      } else if (error.message?.includes('Make offer transaction failed')) {
+        const friendlyError = new Error('Failed to create offer. Please check your balance and try again.');
+        console.error('❌ [makeOffer] User-friendly error:', friendlyError.message);
+        throw friendlyError;
+      }
+      
+      console.error('❌ [makeOffer] Throwing original error');
+      throw error;
+    }
+  }
+
+  /**
+   * Buy NFT from listing
+   * NOTE: This method requires the listing object to check token approval
+   */
+  public async buyNow(listingId: string, listing?: any): Promise<TransactionReceipt> {
+    console.log('🔍 [buyNow] START');
+    console.log('🔍 [buyNow] Listing ID:', listingId);
+    
+    this.ensureInitialized();
+
+    if (!this.walletClient) {
+      console.error('❌ [buyNow] Wallet client not available');
+      throw new Error('Wallet not connected. Please connect your Para wallet to buy NFTs.');
+    }
+
+    if (!this.marketplaceAddress) {
+      console.error('❌ [buyNow] Marketplace address not set');
+      throw new Error('Marketplace contract not initialized');
+    }
+
+    try {
+      console.log('🛒 [buyNow] Starting purchase process');
+      
+      // If listing details provided, check token approval
+      if (listing && listing.creatorToken && listing.price) {
+        console.log('💰 [buyNow] Listing details:', {
+          price: listing.price,
+          creatorToken: listing.creatorToken
+        });
+        
+        const walletAddress = (typeof this.walletClient.account === 'string' 
+          ? this.walletClient.account 
+          : this.walletClient.account?.address) as Address;
+        
+        const priceWei = parseUnits(listing.price, 18);
+        
+        // Check token allowance
+        console.log('🔍 [buyNow] Checking token allowance...');
+        const currentAllowance = await this.publicClient!.readContract({
+          address: listing.creatorToken as Address,
+          abi: ERC20_ABI,
+          functionName: 'allowance',
+          args: [walletAddress, this.marketplaceAddress!]
+        }) as bigint;
+        
+        console.log('📊 [buyNow] Current allowance:', formatUnits(currentAllowance, 18));
+        console.log('📊 [buyNow] Required:', listing.price);
+        
+        // Approve if needed
+        if (currentAllowance < priceWei) {
+          console.log('🔐 [buyNow] Approving tokens...');
+          
+          const approveHash = await this.walletClient.writeContract({
+            address: listing.creatorToken as Address,
+            abi: ERC20_ABI,
+            functionName: 'approve',
+            args: [this.marketplaceAddress, priceWei],
+            chain: undefined
+          } as any);
+          
+          console.log('⏳ [buyNow] Waiting for approval...');
+          await this.publicClient!.waitForTransactionReceipt({ hash: approveHash });
+          console.log('✅ [buyNow] Tokens approved');
+        }
+      }
+
+      // Send buyNow transaction
+      console.log('📝 [buyNow] Sending buyNow transaction...');
+      
+      const hash = await this.walletClient.writeContract({
+        address: this.marketplaceAddress,
         abi: NFT_MARKETPLACE_ABI as any,
-        functionName: 'makeOffer',
-        args: [BigInt(tokenId), amountWei, creatorToken, BigInt(expiresAt)]
+        functionName: 'buyNow',
+        args: [BigInt(listingId)],
+        chain: undefined
+      } as any);
+
+      console.log('✅ [buyNow] Transaction sent:', hash);
+      console.log('⏳ [buyNow] Waiting for confirmation...');
+      
+      const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+        hash,
+        confirmations: 1
       });
 
-      console.log('✅ Offer data prepared:', data);
+      console.log('📋 [buyNow] Receipt:', {
+        status: receipt.status,
+        blockNumber: receipt.blockNumber
+      });
 
-      return { success: true, data };
-    } catch (error) {
-      console.error('❌ Failed to make offer:', error);
+      if (receipt.status === 'reverted') {
+        console.error('❌ [buyNow] Transaction reverted');
+        throw new Error('Buy now transaction failed');
+      }
+
+      console.log('✅ [buyNow] NFT purchased successfully!');
+
+      return receipt;
+
+    } catch (error: any) {
+      console.error('❌ [buyNow] FAILED:', error);
+      console.error('❌ [buyNow] Error message:', error.message);
+      
+      if (error.message?.includes('insufficient funds')) {
+        throw new Error('Insufficient token balance to buy this NFT.');
+      } else if (error.message?.includes('user rejected')) {
+        throw new Error('Transaction was cancelled by user');
+      }
+      
+      throw error;
+    }
+  }
+
+  /**
+   * Accept an offer
+   */
+  public async acceptOffer(tokenId: string, offerId: string): Promise<TransactionReceipt> {
+    this.ensureInitialized();
+
+    if (!this.walletClient) {
+      throw new Error('Wallet not connected. Please connect your Para wallet to accept offers.');
+    }
+
+    if (!this.marketplaceAddress) {
+      throw new Error('Marketplace contract not initialized');
+    }
+
+    try {
+      console.log('✅ Accepting offer:', { tokenId, offerId });
+
+      // Send acceptOffer transaction
+      console.log('📝 Sending acceptOffer transaction...');
+      
+      const hash = await this.walletClient.writeContract({
+        address: this.marketplaceAddress,
+        abi: NFT_MARKETPLACE_ABI as any,
+        functionName: 'acceptOffer',
+        args: [BigInt(tokenId), BigInt(offerId)],
+        chain: undefined
+      } as any);
+
+      console.log('⏳ Waiting for acceptOffer transaction:', hash);
+      
+      const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+        hash,
+        confirmations: 1
+      });
+
+      if (receipt.status === 'reverted') {
+        throw new Error('Accept offer transaction failed');
+      }
+
+      console.log('✅ Offer accepted successfully:', receipt);
+
+      return receipt;
+
+    } catch (error: any) {
+      console.error('❌ Failed to accept offer:', error);
+      
+      if (error.message?.includes('user rejected')) {
+        throw new Error('Transaction was cancelled by user');
+      } else if (error.message?.includes('not owner')) {
+        throw new Error('You must own this NFT to accept offers');
+      }
+      
+      throw error;
+    }
+  }
+
+  /**
+   * Cancel an offer
+   */
+  public async cancelOffer(tokenId: string, offerId: string): Promise<TransactionReceipt> {
+    this.ensureInitialized();
+
+    if (!this.walletClient) {
+      throw new Error('Wallet not connected. Please connect your Para wallet to cancel offers.');
+    }
+
+    if (!this.marketplaceAddress) {
+      throw new Error('Marketplace contract not initialized');
+    }
+
+    try {
+      console.log('❌ Cancelling offer:', { tokenId, offerId });
+
+      // Send cancelOffer transaction
+      console.log('📝 Sending cancelOffer transaction...');
+      
+      const hash = await this.walletClient.writeContract({
+        address: this.marketplaceAddress,
+        abi: NFT_MARKETPLACE_ABI as any,
+        functionName: 'cancelOffer',
+        args: [BigInt(tokenId), BigInt(offerId)],
+        chain: undefined
+      } as any);
+
+      console.log('⏳ Waiting for cancelOffer transaction:', hash);
+      
+      const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+        hash,
+        confirmations: 1
+      });
+
+      if (receipt.status === 'reverted') {
+        throw new Error('Cancel offer transaction failed');
+      }
+
+      console.log('✅ Offer cancelled successfully:', receipt);
+
+      return receipt;
+
+    } catch (error: any) {
+      console.error('❌ Failed to cancel offer:', error);
+      
+      if (error.message?.includes('user rejected')) {
+        throw new Error('Transaction was cancelled by user');
+      } else if (error.message?.includes('not offer owner')) {
+        throw new Error('You can only cancel your own offers');
+      }
+      
+      throw error;
+    }
+  }
+
+  /**
+   * Cancel a listing
+   */
+  public async cancelListing(listingId: string): Promise<TransactionReceipt> {
+    this.ensureInitialized();
+
+    if (!this.walletClient) {
+      throw new Error('Wallet not connected. Please connect your Para wallet to cancel listings.');
+    }
+
+    if (!this.marketplaceAddress) {
+      throw new Error('Marketplace contract not initialized');
+    }
+
+    try {
+      console.log('❌ Cancelling listing:', listingId);
+
+      // Send cancelListing transaction
+      console.log('📝 Sending cancelListing transaction...');
+      
+      const hash = await this.walletClient.writeContract({
+        address: this.marketplaceAddress,
+        abi: NFT_MARKETPLACE_ABI as any,
+        functionName: 'cancelListing',
+        args: [BigInt(listingId)],
+        chain: undefined
+      } as any);
+
+      console.log('⏳ Waiting for cancelListing transaction:', hash);
+      
+      const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+        hash,
+        confirmations: 1
+      });
+
+      if (receipt.status === 'reverted') {
+        throw new Error('Cancel listing transaction failed');
+      }
+
+      console.log('✅ Listing cancelled successfully:', receipt);
+
+      return receipt;
+
+    } catch (error: any) {
+      console.error('❌ Failed to cancel listing:', error);
+      
+      if (error.message?.includes('user rejected')) {
+        throw new Error('Transaction was cancelled by user');
+      } else if (error.message?.includes('not seller')) {
+        throw new Error('You can only cancel your own listings');
+      }
+      
+      throw error;
+    }
+  }
+
+  /**
+   * Withdraw expired offer
+   */
+  public async withdrawExpiredOffer(tokenId: string, offerId: string): Promise<TransactionReceipt> {
+    this.ensureInitialized();
+
+    if (!this.walletClient) {
+      throw new Error('Wallet not connected. Please connect your Para wallet to withdraw offers.');
+    }
+
+    if (!this.marketplaceAddress) {
+      throw new Error('Marketplace contract not initialized');
+    }
+
+    try {
+      console.log('💰 Withdrawing expired offer:', { tokenId, offerId });
+
+      // Send withdrawExpiredOffer transaction
+      console.log('📝 Sending withdrawExpiredOffer transaction...');
+      
+      const hash = await this.walletClient.writeContract({
+        address: this.marketplaceAddress,
+        abi: NFT_MARKETPLACE_ABI as any,
+        functionName: 'withdrawExpiredOffer',
+        args: [BigInt(tokenId), BigInt(offerId)],
+        chain: undefined
+      } as any);
+
+      console.log('⏳ Waiting for withdrawExpiredOffer transaction:', hash);
+      
+      const receipt = await this.publicClient!.waitForTransactionReceipt({ 
+        hash,
+        confirmations: 1
+      });
+
+      if (receipt.status === 'reverted') {
+        throw new Error('Withdraw expired offer transaction failed');
+      }
+
+      console.log('✅ Expired offer withdrawn successfully:', receipt);
+
+      return receipt;
+
+    } catch (error: any) {
+      console.error('❌ Failed to withdraw expired offer:', error);
+      
+      if (error.message?.includes('user rejected')) {
+        throw new Error('Transaction was cancelled by user');
+      } else if (error.message?.includes('not expired')) {
+        throw new Error('This offer has not expired yet');
+      } else if (error.message?.includes('not offer owner')) {
+        throw new Error('You can only withdraw your own offers');
+      }
+      
       throw error;
     }
   }
@@ -986,6 +1607,41 @@ export class MarketplaceService {
   // ============================================================================
   // HELPER METHODS
   // ============================================================================
+
+  /**
+   * Convert Ethers receipt to Viem receipt format (SAME AS AUCTION SERVICE)
+   */
+  private convertEthersReceiptToViem(ethersReceipt: any): TransactionReceipt {
+    console.log('🔍 [convertEthersReceiptToViem] Converting ethers receipt to viem format');
+    console.log('🔍 [convertEthersReceiptToViem] Ethers receipt hash:', ethersReceipt.hash);
+    
+    return {
+      transactionHash: ethersReceipt.hash as `0x${string}`,
+      status: ethersReceipt.status === 1 ? 'success' : 'reverted',
+      blockNumber: BigInt(ethersReceipt.blockNumber),
+      blockHash: ethersReceipt.blockHash as `0x${string}`,
+      contractAddress: ethersReceipt.contractAddress as `0x${string}` | null,
+      cumulativeGasUsed: BigInt(ethersReceipt.cumulativeGasUsed.toString()),
+      effectiveGasPrice: BigInt(ethersReceipt.effectiveGasPrice?.toString() || '0'),
+      from: ethersReceipt.from as `0x${string}`,
+      gasUsed: BigInt(ethersReceipt.gasUsed.toString()),
+      logs: ethersReceipt.logs.map((log: any) => ({
+        address: log.address as `0x${string}`,
+        topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+        data: log.data as `0x${string}`,
+        blockNumber: BigInt(log.blockNumber),
+        transactionHash: log.transactionHash as `0x${string}`,
+        transactionIndex: log.transactionIndex,
+        blockHash: log.blockHash as `0x${string}`,
+        logIndex: log.logIndex,
+        removed: log.removed
+      })),
+      logsBloom: ethersReceipt.logsBloom as `0x${string}`,
+      to: ethersReceipt.to as `0x${string}` | null,
+      transactionIndex: ethersReceipt.transactionIndex,
+      type: 'eip1559'
+    };
+  }
 
   /**
    * Ensure service is initialized

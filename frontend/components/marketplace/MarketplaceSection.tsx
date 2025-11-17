@@ -101,8 +101,20 @@ export default function MarketplaceSection({
   
   // User role (memoized)
   const isOwner = useMemo(() => {
-    if (!userAddress || !nftOwnerAddress) return false;
-    return userAddress.toLowerCase() === nftOwnerAddress.toLowerCase();
+    console.log('🔍 [MarketplaceSection] Checking isOwner:', {
+      userAddress,
+      nftOwnerAddress,
+      isOwner: userAddress && nftOwnerAddress && userAddress.toLowerCase() === nftOwnerAddress.toLowerCase()
+    });
+    
+    if (!userAddress || !nftOwnerAddress) {
+      console.log('⚠️ [MarketplaceSection] Missing address for owner check');
+      return false;
+    }
+    
+    const owner = userAddress.toLowerCase() === nftOwnerAddress.toLowerCase();
+    console.log('✅ [MarketplaceSection] isOwner result:', owner);
+    return owner;
   }, [userAddress, nftOwnerAddress]);
   
   // Modal states
@@ -193,15 +205,39 @@ export default function MarketplaceSection({
     }
   }, [dataError]);
 
+  // Debug: Log component state
+  useEffect(() => {
+    console.log('📊 [MarketplaceSection] Component State:', {
+      tokenId,
+      isOwner,
+      isConnected,
+      userAddress,
+      nftOwnerAddress,
+      hasListing: !!listing,
+      listingDetails: listing,
+      offersCount: offers.length,
+      marketplaceServiceInitialized: !!marketplaceService,
+      tradingWindowActive: tradingWindow?.isActive,
+      creatorTokenAddress: creatorToken.tokenAddress
+    });
+  }, [tokenId, isOwner, isConnected, userAddress, nftOwnerAddress, listing, offers, marketplaceService, tradingWindow, creatorToken]);
+
   // Handler functions with transaction state management
   const handleCreateListing = async (price: string) => {
-    if (!marketplaceService || !tradingWindow || !creatorToken.tokenAddress) return;
+    console.log('🎯 [MarketplaceSection] handleCreateListing CALLED');
+    console.log('🎯 [MarketplaceSection] Price:', price);
+    console.log('🎯 [MarketplaceSection] Active Creator Token:', activeCreatorToken);
+    
+    if (!marketplaceService || !tradingWindow || !activeCreatorToken.tokenAddress) {
+      console.error('❌ [MarketplaceSection] Missing required data for createListing');
+      return;
+    }
 
     const receipt = await transactionState.execute(
       () => marketplaceService.createListing(
         tokenId,
         price,
-        creatorToken.tokenAddress as `0x${string}`,
+        activeCreatorToken.tokenAddress as `0x${string}`,
         tradingWindow.expiresAt
       ),
       {
@@ -252,18 +288,51 @@ export default function MarketplaceSection({
   };
 
   const handleMakeOffer = async (amount: string) => {
-    if (!marketplaceService || !tradingWindow || !creatorToken.tokenAddress) return;
+    console.log('🎯 [MarketplaceSection] handleMakeOffer CALLED');
+    console.log('🎯 [MarketplaceSection] Amount:', amount);
+    console.log('🎯 [MarketplaceSection] Token ID:', tokenId);
+    console.log('🎯 [MarketplaceSection] Marketplace Service:', !!marketplaceService);
+    console.log('🎯 [MarketplaceSection] Trading Window:', tradingWindow);
+    console.log('🎯 [MarketplaceSection] Creator Token (prop):', creatorToken);
+    console.log('🎯 [MarketplaceSection] Active Creator Token:', activeCreatorToken);
+    console.log('🎯 [MarketplaceSection] Active Creator Token Address:', activeCreatorToken.tokenAddress);
+    
+    if (!marketplaceService) {
+      console.error('❌ [MarketplaceSection] Marketplace service not initialized!');
+      toast.error('Marketplace service not initialized. Please refresh the page.');
+      return;
+    }
+    
+    if (!tradingWindow) {
+      console.error('❌ [MarketplaceSection] Trading window not available!');
+      toast.error('Trading window information not available. Please refresh the page.');
+      return;
+    }
+    
+    if (!activeCreatorToken.tokenAddress) {
+      console.error('❌ [MarketplaceSection] Creator token address not available!');
+      console.error('❌ [MarketplaceSection] Active creator token object:', activeCreatorToken);
+      toast.error('Creator token address not available. Please refresh the page.');
+      return;
+    }
+    
+    console.log('✅ [MarketplaceSection] All checks passed, executing transaction...');
 
     const receipt = await transactionState.execute(
-      () => marketplaceService.makeOffer(
-        tokenId,
-        amount,
-        creatorToken.tokenAddress as `0x${string}`,
-        tradingWindow.expiresAt
-      ),
+      () => {
+        console.log('🚀 [MarketplaceSection] Calling marketplaceService.makeOffer...');
+        console.log('🚀 [MarketplaceSection] Using token address:', activeCreatorToken.tokenAddress);
+        return marketplaceService.makeOffer(
+          tokenId,
+          amount,
+          activeCreatorToken.tokenAddress as `0x${string}`,
+          tradingWindow.expiresAt
+        );
+      },
       {
         operationType: 'offer',
         onSuccess: async () => {
+          console.log('✅ [MarketplaceSection] Offer successful!');
           toast.success('Offer made successfully!');
           await Promise.all([
             refreshOffers(),
@@ -271,6 +340,7 @@ export default function MarketplaceSection({
           ]);
         },
         onError: (error) => {
+          console.error('❌ [MarketplaceSection] Offer failed:', error);
           if (error instanceof MarketplaceError) {
             toast.error(error.getUserMessage());
             const suggestedAction = error.getSuggestedAction();
@@ -293,7 +363,7 @@ export default function MarketplaceSection({
     if (!marketplaceService || !listing) return;
 
     const receipt = await transactionState.execute(
-      () => marketplaceService.buyNow(listing.listingId),
+      () => marketplaceService.buyNow(listing.listingId, listing),
       {
         operationType: 'purchase',
         onSuccess: async () => {

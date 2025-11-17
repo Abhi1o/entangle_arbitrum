@@ -98,24 +98,38 @@ export default function MakeOfferModal({
   };
 
   const handleSubmit = async () => {
+    console.log('🔵 [MakeOfferModal] handleSubmit CALLED');
+    console.log('🔵 [MakeOfferModal] Amount:', amount);
+    console.log('🔵 [MakeOfferModal] Token ID:', tokenId);
+    console.log('🔵 [MakeOfferModal] Creator Token:', creatorToken);
+    
     if (!validateAmount(amount)) {
+      console.error('❌ [MakeOfferModal] Amount validation failed');
       return;
     }
+    
+    console.log('✅ [MakeOfferModal] Amount validated, submitting...');
 
     setInternalIsSubmitting(true);
     setError('');
 
     try {
+      console.log('🚀 [MakeOfferModal] Calling onSubmit with amount:', amount);
       await onSubmit(amount);
+      console.log('✅ [MakeOfferModal] onSubmit completed successfully');
+      
       // Reset form on success (only if not using external state)
       if (!externalIsSubmitting) {
         setAmount('');
         onClose();
       }
     } catch (err: any) {
+      console.error('❌ [MakeOfferModal] onSubmit failed:', err);
+      console.error('❌ [MakeOfferModal] Error message:', err.message);
       setError(err.message || 'Failed to make offer');
     } finally {
       setInternalIsSubmitting(false);
+      console.log('🔵 [MakeOfferModal] handleSubmit completed');
     }
   };
 
