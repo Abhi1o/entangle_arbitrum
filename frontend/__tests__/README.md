@@ -28,6 +28,20 @@ Or use the interactive test runner:
 - Open `__tests__/run-marketplace-e2e-tests.html` in your browser
 - Click "Run All E2E Tests"
 
+### 1c. Run Seaport Fuji Integration Tests (New)
+
+Open your browser console on the main app and run:
+
+```javascript
+await runSeaportFujiTests();
+```
+
+Or use the interactive test runner:
+- Open `__tests__/run-seaport-fuji-tests.html` in your browser
+- Click "Run All Tests"
+
+⚠️ **Note:** These tests require actual Fuji testnet setup with deployed contracts and test accounts.
+
 ### 2. Run Authentication Tests
 
 ```javascript
@@ -55,8 +69,10 @@ Follow the step-by-step guide in [MANUAL_TESTING_GUIDE.md](./MANUAL_TESTING_GUID
 - **marketplace-integration.test.ts** - Comprehensive marketplace service integration tests
 - **marketplace-ui-components.test.ts** - UI component and user flow tests
 - **marketplace-e2e.test.ts** - End-to-end tests for complete user flows
+- **seaport-fuji-integration.test.ts** - Real Fuji testnet integration tests for Seaport
 - **run-marketplace-tests.html** - Interactive browser-based marketplace test runner
 - **run-marketplace-e2e-tests.html** - Interactive browser-based E2E test runner
+- **run-seaport-fuji-tests.html** - Interactive browser-based Fuji integration test runner
 
 ### Authentication Tests
 - **integration-test-suite.ts** - Comprehensive integration tests for auth architecture enhancement
@@ -173,6 +189,46 @@ The marketplace E2E test suite covers complete user flows:
 7. ✅ **Modal Components**
 8. ✅ **Loading and Error States**
 9. ✅ **Responsive Layout**
+
+## Seaport Fuji Integration Test Scenarios
+
+The Seaport Fuji integration test suite covers real on-chain interactions:
+
+1. ✅ **Test 18.1: End-to-End Listing Creation**
+   - Create test NFT on Fuji
+   - List NFT with creator token price
+   - Verify listing appears on-chain
+   - Verify UI updates correctly
+
+2. ✅ **Test 18.2: End-to-End Offer and Acceptance**
+   - Create offer on test NFT
+   - Verify token escrow
+   - Accept offer as NFT owner
+   - Verify NFT and token transfers
+
+3. ✅ **Test 18.3: Buy Now Flow**
+   - Create listing
+   - Execute buy now as different user
+   - Verify instant trade execution
+   - Verify platform fees collected
+
+4. ✅ **Test 18.4: Order Cancellation**
+   - Create listing and offer
+   - Cancel both orders
+   - Verify on-chain cancellation
+   - Verify UI updates
+
+5. ✅ **Test 18.5: Trading Window Enforcement**
+   - Create listing near window expiration
+   - Wait for window to expire
+   - Verify order becomes invalid
+   - Verify UI shows expired status
+
+⚠️ **Note:** These tests require:
+- Deployed contracts on Fuji testnet
+- Test accounts with Fuji AVAX
+- Test NFTs and creator tokens
+- Proper environment configuration
 
 ## Authentication Test Scenarios
 

@@ -152,10 +152,23 @@ function toast({ ...props }: Toast) {
     })
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
 
+  // Convert action object to ToastAction element if needed
+  let actionElement = props.action;
+  if (props.action && typeof props.action === 'object' && 'label' in props.action && 'onClick' in props.action) {
+    // Import ToastAction dynamically to avoid circular dependency
+    const { ToastAction } = require("@/components/ui/toast");
+    actionElement = (
+      <ToastAction altText={(props.action as any).label} onClick={(props.action as any).onClick}>
+        {(props.action as any).label}
+      </ToastAction>
+    );
+  }
+
   dispatch({
     type: "ADD_TOAST",
     toast: {
       ...props,
+      action: actionElement,
       id,
       open: true,
       onOpenChange: (open) => {

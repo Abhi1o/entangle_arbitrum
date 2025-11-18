@@ -25,6 +25,9 @@ import {
 } from '@/lib/marketplace-service';
 import { getMarketplaceCache, type CacheKey, DEFAULT_TTL } from '@/lib/utils/marketplace-cache';
 import { debounce } from '@/lib/utils/debounce';
+import { SeaportEventListener, type SeaportEventHandlers } from '@/lib/seaport-event-listener';
+import { createPublicClient, http } from 'viem';
+import { avalancheFuji } from 'viem/chains';
 
 interface CreatorTokenInfo {
   hasToken: boolean;
@@ -50,7 +53,7 @@ interface UseMarketplaceDataOptions {
 interface MarketplaceData {
   listing: Listing | null;
   offers: Offer[];
-  tradeHistory: TradeHistory[];
+  tradeHistory: (TradeHistory & { source?: 'legacy' | 'seaport' })[];
   tradingWindow: TradingWindow | null;
   userTokenBalance: string;
   isLoading: boolean;
@@ -105,11 +108,13 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
 
   // Refs
   const marketplaceService = useRef<MarketplaceService | null>(null);
+  const seaportEventListener = useRef<SeaportEventListener | null>(null);
   const cache = useRef(getMarketplaceCache());
   const refreshTimer = useRef<NodeJS.Timeout | null>(null);
   const isMounted = useRef(true);
+  const subscriptionIds = useRef<string[]>([]);
 
-  // Initialize marketplace service
+  // Initialize marketplace service and Seaport event listener
   useEffect(() => {
     const initService = async () => {
       console.log('🔧 [useMarketplaceData] Starting service initialization...');
@@ -129,6 +134,23 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
         
         marketplaceService.current = service;
         console.log('✅ [useMarketplaceData] marketplaceService.current set:', !!marketplaceService.current);
+
+        // Initialize Seaport event listener
+        // Requirements: 12.1, 12.2, 12.3, 12.4, 12.5
+        if (enableRealtime) {
+          console.log('🎧 [useMarketplaceData] Initializing Seaport event listener...');
+          const eventListener = new SeaportEventListener();
+          
+          // Create public client for event listening
+          const publicClient = createPublicClient({
+            chain: avalancheFuji,
+            transport: http(process.env.NEXT_PUBLIC_FUJI_RPC_URL)
+          });
+
+          eventListener.initialize(publicClient, 'fuji');
+          seaportEventListener.current = eventListener;
+          console.log('✅ [useMarketplaceData] Seaport event listener initialized');
+        }
       } catch (error) {
         console.error('❌ [useMarketplaceData] Failed to initialize marketplace service:', error);
         console.error('❌ [useMarketplaceData] Error details:', {
@@ -147,8 +169,16 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
       if (refreshTimer.current) {
         clearInterval(refreshTimer.current);
       }
+      
+      // Clean up Seaport event subscriptions
+      // Requirements: 12.4, 12.5
+      if (seaportEventListener.current) {
+        console.log('🧹 [useMarketplaceData] Cleaning up Seaport event subscriptions');
+        seaportEventListener.current.unsubscribeAll();
+        seaportEventListener.current.cleanup();
+      }
     };
-  }, []);
+  }, [enableRealtime]);
 
   /**
    * Fetch listing with caching
@@ -208,31 +238,46 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
 
   /**
    * Fetch trade history with pagination
+   * Combines trades from both legacy marketplace and Seaport
+   * Requirements: 11.1, 11.2, 11.3, 11.4, 11.5
    */
   const fetchHistory = useCallback(async (
     page: number = 1,
     useCache: boolean = true
-  ): Promise<TradeHistory[]> => {
+  ): Promise<(TradeHistory & { source?: 'legacy' | 'seaport' })[]> => {
     if (!marketplaceService.current) return [];
 
     const cacheKey: CacheKey = `history:${tokenId}`;
 
     // Check cache first for full history
     if (useCache && enableCache && page === 1) {
-      const cached = cache.current.get<TradeHistory[]>(cacheKey);
+      const cached = cache.current.get<(TradeHistory & { source?: 'legacy' | 'seaport' })[]>(cacheKey);
       if (cached) {
-        console.log('📦 Using cached history data');
+        console.log('📦 Using cached combined history data');
         return cached.slice(0, page * HISTORY_PAGE_SIZE);
       }
     }
 
-    // Fetch from blockchain
-    const history = await marketplaceService.current.getTradeHistory(tokenId);
+    // Fetch Seaport trades if available (placeholder for now)
+    // In a full implementation, this would fetch from SeaportService
+    const seaportTrades: Array<{
+      orderHash: string;
+      buyer: `0x${string}`;
+      seller: `0x${string}`;
+      price: string;
+      timestamp: number;
+      transactionHash: string;
+    }> = [];
+
+    // Fetch combined historical trades from both sources
+    const history = await marketplaceService.current.getHistoricalTrades(tokenId, seaportTrades);
     
     // Cache the full result
     if (enableCache) {
       cache.current.set(cacheKey, history, DEFAULT_TTL.HISTORY);
     }
+
+    console.log(`📊 Fetched ${history.length} total trades (legacy + Seaport) for token ${tokenId}`);
 
     // Return paginated result
     return history.slice(0, page * HISTORY_PAGE_SIZE);
@@ -453,44 +498,92 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
   );
 
   /**
-   * Set up real-time event listeners
+   * Set up real-time event listeners for Seaport events
+   * Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 20.3
    */
   useEffect(() => {
-    if (!marketplaceService.current || !enableRealtime) return;
+    if (!seaportEventListener.current || !enableRealtime || !tokenId) return;
 
-    const handlers: MarketplaceEventHandler = {
-      onListingCreated: () => {
-        console.log('🔔 Listing created event received');
+    console.log('🎧 [useMarketplaceData] Setting up Seaport event listeners for token:', tokenId);
+
+    // Define event handlers with debounced refresh
+    // Requirements: 12.1, 12.2, 12.3, 20.3
+    const handlers: SeaportEventHandlers = {
+      // Handle OrderFulfilled events (trades executed)
+      // Requirements: 12.1, 12.3
+      onOrderFulfilled: (event) => {
+        console.log('🔔 [Seaport] OrderFulfilled event received:', {
+          orderHash: event.orderHash,
+          offerer: event.offerer,
+          recipient: event.recipient,
+          tokenId
+        });
+        
+        // Clear cache for this token
+        // Requirements: 20.3
         clearCache();
+        
+        // Debounced refresh to prevent excessive updates
+        // Requirements: 20.3
         debouncedRefresh();
       },
-      onOfferCreated: () => {
-        console.log('🔔 Offer created event received');
+
+      // Handle OrderCancelled events (listings/offers cancelled)
+      // Requirements: 12.1, 12.3
+      onOrderCancelled: (event) => {
+        console.log('🔔 [Seaport] OrderCancelled event received:', {
+          orderHash: event.orderHash,
+          offerer: event.offerer,
+          tokenId
+        });
+        
+        // Clear cache for this token
+        // Requirements: 20.3
         clearCache();
+        
+        // Debounced refresh to prevent excessive updates
+        // Requirements: 20.3
         debouncedRefresh();
       },
-      onTradeExecuted: () => {
-        console.log('🔔 Trade executed event received');
+
+      // Handle OrderValidated events (new listings/offers created)
+      // Requirements: 12.1, 12.2, 12.3
+      onOrderValidated: (event) => {
+        console.log('🔔 [Seaport] OrderValidated event received:', {
+          orderHash: event.orderHash,
+          offerer: event.offerer,
+          tokenId
+        });
+        
+        // Clear cache for this token
+        // Requirements: 20.3
         clearCache();
-        debouncedRefresh();
-      },
-      onListingCancelled: () => {
-        console.log('🔔 Listing cancelled event received');
-        clearCache();
-        debouncedRefresh();
-      },
-      onOfferCancelled: () => {
-        console.log('🔔 Offer cancelled event received');
-        clearCache();
+        
+        // Debounced refresh to prevent excessive updates
+        // Requirements: 20.3
         debouncedRefresh();
       }
     };
 
-    marketplaceService.current.setupEventListeners(handlers, tokenId);
+    // Subscribe to all events for this token
+    // Requirements: 12.1, 12.2, 12.3, 12.4
+    try {
+      const ids = seaportEventListener.current.subscribeToTokenEvents(tokenId, handlers);
+      subscriptionIds.current = ids;
+      console.log(`✅ [useMarketplaceData] Subscribed to ${ids.length} Seaport event types for token ${tokenId}`);
+    } catch (error) {
+      console.error('❌ [useMarketplaceData] Failed to subscribe to Seaport events:', error);
+    }
 
+    // Cleanup function to unsubscribe from events
+    // Requirements: 12.4, 12.5
     return () => {
-      if (marketplaceService.current) {
-        marketplaceService.current.removeEventListeners();
+      if (seaportEventListener.current && subscriptionIds.current.length > 0) {
+        console.log('🧹 [useMarketplaceData] Unsubscribing from Seaport events');
+        subscriptionIds.current.forEach(id => {
+          seaportEventListener.current!.unsubscribe(id);
+        });
+        subscriptionIds.current = [];
       }
     };
   }, [tokenId, enableRealtime, clearCache, debouncedRefresh]);

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { TrendingUp, AlertCircle, Wallet, ExternalLink } from 'lucide-react';
+import { TrendingUp, AlertCircle, Wallet, Clock, CheckCircle2, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -13,138 +13,192 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { CreatorTokenInfo } from '@/lib/marketplace-service';
-import { validateOfferAmount, debounce } from '@/lib/marketplace-validation';
+import type { SeaportOrder } from '@/lib/seaport-service';
 
 interface MakeOfferModalProps {
   isOpen: boolean;
   onClose: () => void;
   tokenId: string;
-  creatorToken: CreatorTokenInfo;
+  creatorTokenSymbol: string;
   userBalance: string;
-  tradingWindowExpiresAt?: number;
-  onSubmit: (amount: string) => Promise<void>;
-  onGetTokens: () => void;
+  currentHighestOffer?: SeaportOrder | null;
+  tradingWindowExpiresAt: number;
+  onSubmit: (amount: string, expirationTime: number) => Promise<void>;
   isSubmitting?: boolean;
+  needsApproval?: boolean;
+  onApprove?: (amount: string) => Promise<void>;
 }
 
+/**
+ * MakeOfferModal Component
+ * 
+ * Modal for creating a Seaport offer with:
+ * - Offer amount input with balance check
+ * - Display of current highest offer
+ * - Token approval flow if needed
+ * - Expiration time selector
+ * - Transaction status display
+ * 
+ * Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 14.1, 14.5
+ */
 export default function MakeOfferModal({
   isOpen,
   onClose,
   tokenId,
-  creatorToken,
+  creatorTokenSymbol,
   userBalance,
+  currentHighestOffer,
   tradingWindowExpiresAt,
   onSubmit,
-  onGetTokens,
-  isSubmitting: externalIsSubmitting = false
+  isSubmitting: externalIsSubmitting = false,
+  needsApproval = false,
+  onApprove
 }: MakeOfferModalProps) {
   const [amount, setAmount] = useState<string>('');
+  const [expirationHours, setExpirationHours] = useState<string>('24');
   const [internalIsSubmitting, setInternalIsSubmitting] = useState<boolean>(false);
+  const [isApproving, setIsApproving] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [warning, setWarning] = useState<string>('');
-  const [hasSufficientBalance, setHasSufficientBalance] = useState<boolean>(true);
+  const [approved, setApproved] = useState<boolean>(!needsApproval);
   
   const isSubmitting = externalIsSubmitting || internalIsSubmitting;
-
   const balance = parseFloat(userBalance) || 0;
 
+  // Reset approved state when needsApproval changes
   useEffect(() => {
-    if (amount) {
-      const offerAmount = parseFloat(amount);
-      setHasSufficientBalance(!isNaN(offerAmount) && offerAmount <= balance);
-    }
-  }, [amount, balance]);
+    setApproved(!needsApproval);
+  }, [needsApproval]);
 
-  // Real-time validation with debounce
-  const validateAmountRealTime = debounce((value: string) => {
-    if (!value) {
-      setError('');
-      setWarning('');
-      return;
-    }
+  // Check if user has sufficient balance
+  const hasSufficientBalance = (): boolean => {
+    if (!amount) return true;
+    const offerAmount = parseFloat(amount);
+    return !isNaN(offerAmount) && offerAmount <= balance;
+  };
 
-    const result = validateOfferAmount(value, userBalance, creatorToken.symbol);
+  // Calculate expiration timestamp
+  const calculateExpirationTime = (): number => {
+    const hours = parseFloat(expirationHours) || 24;
+    const now = Math.floor(Date.now() / 1000);
+    const expiration = now + (hours * 3600);
     
-    if (!result.isValid) {
-      setError(result.error || '');
-      setWarning('');
-    } else {
-      setError('');
-      // Check for warnings (e.g., trading window closing soon)
-      if (tradingWindowExpiresAt) {
-        const timeRemaining = tradingWindowExpiresAt * 1000 - Date.now();
-        const oneHour = 60 * 60 * 1000;
-        if (timeRemaining < oneHour && timeRemaining > 0) {
-          const minutesRemaining = Math.floor(timeRemaining / (60 * 1000));
-          setWarning(`Trading window closes in ${minutesRemaining} minutes`);
-        }
-      }
-    }
-  }, 300);
+    // Cap at trading window expiration
+    return Math.min(expiration, tradingWindowExpiresAt);
+  };
 
+  // Validate offer amount
   const validateAmount = (value: string): boolean => {
     setError('');
     setWarning('');
 
-    const result = validateOfferAmount(value, userBalance, creatorToken.symbol);
-    
-    if (!result.isValid) {
-      setError(result.error || '');
+    if (!value || value.trim() === '') {
+      setError('Offer amount is required');
       return false;
+    }
+
+    const offerAmount = parseFloat(value);
+
+    if (isNaN(offerAmount)) {
+      setError('Please enter a valid number');
+      return false;
+    }
+
+    if (offerAmount <= 0) {
+      setError('Offer amount must be greater than 0');
+      return false;
+    }
+
+    if (offerAmount > balance) {
+      setError(`Insufficient balance. You have ${balance.toFixed(2)} ${creatorTokenSymbol}`);
+      return false;
+    }
+
+    // Check if offer is lower than current highest
+    if (currentHighestOffer && !currentHighestOffer.isFulfilled && !currentHighestOffer.isCancelled) {
+      const highestAmount = parseFloat(currentHighestOffer.price);
+      if (offerAmount <= highestAmount) {
+        setWarning(`Your offer is lower than the current highest offer of ${highestAmount.toFixed(2)} ${creatorTokenSymbol}`);
+      }
+    }
+
+    // Check if trading window is closing soon
+    const now = Math.floor(Date.now() / 1000);
+    const timeRemaining = tradingWindowExpiresAt - now;
+    if (timeRemaining < 3600 && timeRemaining > 0) {
+      const minutesRemaining = Math.floor(timeRemaining / 60);
+      setWarning(`Trading window closes in ${minutesRemaining} minutes`);
     }
 
     return true;
   };
 
-  const handleSubmit = async () => {
-    console.log('🔵 [MakeOfferModal] handleSubmit CALLED');
-    console.log('🔵 [MakeOfferModal] Amount:', amount);
-    console.log('🔵 [MakeOfferModal] Token ID:', tokenId);
-    console.log('🔵 [MakeOfferModal] Creator Token:', creatorToken);
-    
+  // Handle token approval
+  const handleApprove = async () => {
+    if (!onApprove || !amount) return;
+
     if (!validateAmount(amount)) {
-      console.error('❌ [MakeOfferModal] Amount validation failed');
       return;
     }
-    
-    console.log('✅ [MakeOfferModal] Amount validated, submitting...');
+
+    setIsApproving(true);
+    setError('');
+
+    try {
+      await onApprove(amount);
+      setApproved(true);
+    } catch (err: any) {
+      setError(err.message || 'Failed to approve tokens');
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
+  // Handle form submission
+  const handleSubmit = async () => {
+    if (!validateAmount(amount)) {
+      return;
+    }
+
+    if (!approved) {
+      setError('Please approve token transfer first');
+      return;
+    }
+
+    const expirationTime = calculateExpirationTime();
 
     setInternalIsSubmitting(true);
     setError('');
 
     try {
-      console.log('🚀 [MakeOfferModal] Calling onSubmit with amount:', amount);
-      await onSubmit(amount);
-      console.log('✅ [MakeOfferModal] onSubmit completed successfully');
+      await onSubmit(amount, expirationTime);
       
       // Reset form on success (only if not using external state)
       if (!externalIsSubmitting) {
         setAmount('');
+        setExpirationHours('24');
+        setApproved(!needsApproval);
         onClose();
       }
     } catch (err: any) {
-      console.error('❌ [MakeOfferModal] onSubmit failed:', err);
-      console.error('❌ [MakeOfferModal] Error message:', err.message);
       setError(err.message || 'Failed to make offer');
     } finally {
       setInternalIsSubmitting(false);
-      console.log('🔵 [MakeOfferModal] handleSubmit completed');
     }
   };
 
   const handleClose = () => {
-    if (!isSubmitting) {
+    if (!isSubmitting && !isApproving) {
       setAmount('');
+      setExpirationHours('24');
       setError('');
+      setWarning('');
+      setApproved(!needsApproval);
       onClose();
     }
   };
 
-  const handleGetTokens = () => {
-    onGetTokens();
-    handleClose();
-  };
+  const sufficientBalance = hasSufficientBalance();
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
@@ -168,32 +222,38 @@ export default function MakeOfferModal({
             </div>
           </div>
 
+          {/* Current Highest Offer */}
+          {currentHighestOffer && !currentHighestOffer.isFulfilled && !currentHighestOffer.isCancelled && (
+            <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-sm font-medium">Current Highest Offer</span>
+                <span className="text-lg font-bold text-primary">
+                  {parseFloat(currentHighestOffer.price).toFixed(2)} {creatorTokenSymbol}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Your offer should be higher to be competitive
+              </p>
+            </div>
+          )}
+
           {/* Balance Display */}
           <div className={`rounded-lg p-3 border ${
-            hasSufficientBalance 
+            sufficientBalance 
               ? 'bg-primary/5 border-primary/20' 
               : 'bg-destructive/5 border-destructive/20'
           }`}>
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
                 <Wallet className={`w-4 h-4 ${
-                  hasSufficientBalance ? 'text-primary' : 'text-destructive'
+                  sufficientBalance ? 'text-primary' : 'text-destructive'
                 }`} />
                 <span className="text-sm font-medium">Your Balance</span>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleGetTokens}
-                className="h-6 text-xs"
-              >
-                Get Tokens
-                <ExternalLink className="w-3 h-3 ml-1" />
-              </Button>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-bold">{balance.toFixed(2)}</span>
-              <span className="text-sm text-muted-foreground">{creatorToken.symbol}</span>
+              <span className="text-sm text-muted-foreground">{creatorTokenSymbol}</span>
             </div>
           </div>
 
@@ -213,10 +273,11 @@ export default function MakeOfferModal({
                 value={amount}
                 onChange={(e) => {
                   setAmount(e.target.value);
-                  validateAmountRealTime(e.target.value);
+                  if (error) setError('');
+                  if (warning) setWarning('');
                 }}
                 onBlur={(e) => validateAmount(e.target.value)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isApproving}
                 className={`min-h-[44px] text-base pr-20 ${error ? 'border-destructive' : warning ? 'border-yellow-500' : ''}`}
                 aria-invalid={!!error}
                 aria-describedby={error ? 'amount-error' : warning ? 'amount-warning' : undefined}
@@ -226,7 +287,7 @@ export default function MakeOfferModal({
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none font-medium"
                 aria-hidden="true"
               >
-                {creatorToken.symbol}
+                {creatorTokenSymbol}
               </div>
             </div>
             {error && (
@@ -243,28 +304,6 @@ export default function MakeOfferModal({
             )}
           </div>
 
-          {/* Balance Comparison */}
-          {amount && !isNaN(parseFloat(amount)) && (
-            <div className="bg-muted/30 rounded-lg p-3 border">
-              <div className="flex items-center justify-between text-sm mb-2">
-                <span className="text-muted-foreground">Required</span>
-                <span className="font-semibold">{parseFloat(amount).toFixed(2)} {creatorToken.symbol}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm mb-2">
-                <span className="text-muted-foreground">Available</span>
-                <span className="font-semibold">{balance.toFixed(2)} {creatorToken.symbol}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm pt-2 border-t">
-                <span className="text-muted-foreground">Remaining</span>
-                <span className={`font-semibold ${
-                  balance - parseFloat(amount) >= 0 ? 'text-green-600' : 'text-destructive'
-                }`}>
-                  {(balance - parseFloat(amount)).toFixed(2)} {creatorToken.symbol}
-                </span>
-              </div>
-            </div>
-          )}
-
           {/* Quick Amount Buttons */}
           {balance > 0 && (
             <div className="grid grid-cols-4 gap-2" role="group" aria-label="Quick amount selections">
@@ -273,8 +312,8 @@ export default function MakeOfferModal({
                 variant="outline"
                 size="sm"
                 onClick={() => setAmount((balance * 0.25).toFixed(2))}
-                disabled={isSubmitting}
-                aria-label={`Set amount to 25% of balance: ${(balance * 0.25).toFixed(2)} ${creatorToken.symbol}`}
+                disabled={isSubmitting || isApproving}
+                aria-label={`Set amount to 25% of balance: ${(balance * 0.25).toFixed(2)} ${creatorTokenSymbol}`}
                 className="transition-all hover:scale-105 min-h-[44px]"
               >
                 25%
@@ -284,8 +323,8 @@ export default function MakeOfferModal({
                 variant="outline"
                 size="sm"
                 onClick={() => setAmount((balance * 0.5).toFixed(2))}
-                disabled={isSubmitting}
-                aria-label={`Set amount to 50% of balance: ${(balance * 0.5).toFixed(2)} ${creatorToken.symbol}`}
+                disabled={isSubmitting || isApproving}
+                aria-label={`Set amount to 50% of balance: ${(balance * 0.5).toFixed(2)} ${creatorTokenSymbol}`}
                 className="transition-all hover:scale-105 min-h-[44px]"
               >
                 50%
@@ -295,8 +334,8 @@ export default function MakeOfferModal({
                 variant="outline"
                 size="sm"
                 onClick={() => setAmount((balance * 0.75).toFixed(2))}
-                disabled={isSubmitting}
-                aria-label={`Set amount to 75% of balance: ${(balance * 0.75).toFixed(2)} ${creatorToken.symbol}`}
+                disabled={isSubmitting || isApproving}
+                aria-label={`Set amount to 75% of balance: ${(balance * 0.75).toFixed(2)} ${creatorTokenSymbol}`}
                 className="transition-all hover:scale-105 min-h-[44px]"
               >
                 75%
@@ -306,12 +345,90 @@ export default function MakeOfferModal({
                 variant="outline"
                 size="sm"
                 onClick={() => setAmount(balance.toFixed(2))}
-                disabled={isSubmitting}
-                aria-label={`Set amount to maximum balance: ${balance.toFixed(2)} ${creatorToken.symbol}`}
+                disabled={isSubmitting || isApproving}
+                aria-label={`Set amount to maximum balance: ${balance.toFixed(2)} ${creatorTokenSymbol}`}
                 className="transition-all hover:scale-105 min-h-[44px]"
               >
                 Max
               </Button>
+            </div>
+          )}
+
+          {/* Expiration Time Selector */}
+          <div className="space-y-2">
+            <Label htmlFor="expiration" className="text-base flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              Offer Expires In
+            </Label>
+            <div className="relative">
+              <Input
+                id="expiration"
+                type="number"
+                step="1"
+                min="1"
+                max="168"
+                placeholder="24"
+                value={expirationHours}
+                onChange={(e) => setExpirationHours(e.target.value)}
+                disabled={isSubmitting || isApproving}
+                className="min-h-[44px] text-base pr-20"
+              />
+              <div 
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none font-medium"
+                aria-hidden="true"
+              >
+                hours
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Your offer will automatically expire after this time or when the trading window closes, whichever comes first.
+            </p>
+          </div>
+
+          {/* Token Approval Section */}
+          {needsApproval && !approved && amount && parseFloat(amount) > 0 && (
+            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
+              <div className="flex items-start gap-2 mb-3">
+                <AlertCircle className="w-4 h-4 text-blue-500 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-1">
+                    Token Approval Required
+                  </p>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    You need to approve Seaport to transfer {amount} {creatorTokenSymbol} tokens for this offer.
+                  </p>
+                  <Button
+                    size="sm"
+                    onClick={handleApprove}
+                    disabled={isApproving || isSubmitting}
+                    className="w-full min-h-[44px]"
+                  >
+                    {isApproving ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                        <span>Approving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 mr-2" aria-hidden="true" />
+                        <span>Approve Tokens</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Approval Success */}
+          {approved && needsApproval && (
+            <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-3">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-green-500" />
+                <span className="text-sm font-medium text-green-700 dark:text-green-400">
+                  Tokens Approved Successfully
+                </span>
+              </div>
             </div>
           )}
 
@@ -322,39 +439,13 @@ export default function MakeOfferModal({
               You can cancel your offer at any time to get your tokens back.
             </p>
           </div>
-
-          {/* Insufficient Balance Warning */}
-          {!hasSufficientBalance && amount && (
-            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-destructive mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-destructive mb-1">
-                    Insufficient Balance
-                  </p>
-                  <p className="text-xs text-muted-foreground mb-2">
-                    You need {parseFloat(amount).toFixed(2)} {creatorToken.symbol} but only have {balance.toFixed(2)} {creatorToken.symbol}.
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleGetTokens}
-                    className="h-7 text-xs"
-                  >
-                    Get {creatorToken.symbol} Tokens
-                    <ExternalLink className="w-3 h-3 ml-1" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         <DialogFooter>
           <Button
             variant="outline"
             onClick={handleClose}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isApproving}
             aria-label="Cancel and close dialog"
             className="transition-all hover:scale-105 min-h-[44px] w-full sm:w-auto"
           >
@@ -362,20 +453,20 @@ export default function MakeOfferModal({
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={isSubmitting || !amount || !hasSufficientBalance}
+            disabled={isSubmitting || isApproving || !amount || !sufficientBalance || !approved}
             aria-label={isSubmitting ? 'Making offer, please wait' : 'Submit offer'}
             className="transition-all hover:scale-105 min-h-[44px] w-full sm:w-auto"
           >
             {isSubmitting ? (
               <>
-                <div 
-                  className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" 
-                  aria-hidden="true"
-                />
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
                 <span>Making Offer...</span>
               </>
             ) : (
-              'Make Offer'
+              <>
+                <TrendingUp className="w-4 h-4 mr-2" aria-hidden="true" />
+                <span>Make Offer</span>
+              </>
             )}
           </Button>
         </DialogFooter>

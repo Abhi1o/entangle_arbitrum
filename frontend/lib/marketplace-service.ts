@@ -1588,18 +1588,112 @@ export class MarketplaceService {
   }
 
   /**
-   * Get trade history for a token
+   * Get trade history for a token (Legacy marketplace only)
+   * This method fetches historical trades from the legacy NFTMarketplace contract
+   * 
+   * @param tokenId - The NFT token ID
+   * @returns Array of legacy trade history
    */
   public async getTradeHistory(tokenId: string): Promise<TradeHistory[]> {
     this.ensureInitialized();
 
     try {
-      // This would typically fetch from events or a subgraph
-      // For now, return empty array
-      console.log('📊 Fetching trade history for token:', tokenId);
-      return [];
+      console.log('📊 Fetching legacy trade history for token:', tokenId);
+      
+      // Fetch TradeExecuted events from the legacy marketplace contract
+      const logs = await this.publicClient!.getLogs({
+        address: this.marketplaceAddress!,
+        event: {
+          type: 'event',
+          name: 'TradeExecuted',
+          inputs: [
+            { type: 'uint256', name: 'tokenId', indexed: true },
+            { type: 'address', name: 'buyer', indexed: true },
+            { type: 'address', name: 'seller', indexed: true },
+            { type: 'uint256', name: 'price' },
+            { type: 'uint256', name: 'timestamp' }
+          ]
+        },
+        args: {
+          tokenId: BigInt(tokenId)
+        },
+        fromBlock: 'earliest',
+        toBlock: 'latest'
+      });
+
+      const trades: TradeHistory[] = logs.map((log: any) => ({
+        tokenId,
+        buyer: log.args.buyer as Address,
+        seller: log.args.seller as Address,
+        price: formatUnits(BigInt(log.args.price?.toString() || '0'), 18),
+        timestamp: Number(log.args.timestamp || 0),
+        transactionHash: log.transactionHash as Hash
+      }));
+
+      console.log(`✅ Found ${trades.length} legacy trades for token ${tokenId}`);
+      return trades;
     } catch (error) {
-      console.error('❌ Failed to get trade history:', error);
+      console.error('❌ Failed to get legacy trade history:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get combined historical trades from both legacy marketplace and Seaport
+   * This method combines trades from both sources and marks them appropriately
+   * 
+   * Requirements: 11.1, 11.2, 11.3, 11.4, 11.5
+   * 
+   * @param tokenId - The NFT token ID
+   * @param seaportTrades - Optional array of Seaport trades to combine
+   * @returns Combined array of trades with source information
+   */
+  public async getHistoricalTrades(
+    tokenId: string,
+    seaportTrades?: Array<{
+      orderHash: string;
+      buyer: Address;
+      seller: Address;
+      price: string;
+      timestamp: number;
+      transactionHash: string;
+    }>
+  ): Promise<Array<TradeHistory & { source: 'legacy' | 'seaport' }>> {
+    this.ensureInitialized();
+
+    try {
+      console.log('📊 Fetching combined historical trades for token:', tokenId);
+
+      // Fetch legacy trades
+      const legacyTrades = await this.getTradeHistory(tokenId);
+      
+      // Mark legacy trades with source
+      const markedLegacyTrades = legacyTrades.map(trade => ({
+        ...trade,
+        source: 'legacy' as const
+      }));
+
+      // Mark Seaport trades with source (if provided)
+      const markedSeaportTrades = (seaportTrades || []).map(trade => ({
+        tokenId,
+        buyer: trade.buyer,
+        seller: trade.seller,
+        price: trade.price,
+        timestamp: trade.timestamp,
+        transactionHash: trade.transactionHash as Hash,
+        source: 'seaport' as const
+      }));
+
+      // Combine and sort by timestamp (most recent first)
+      const allTrades = [...markedLegacyTrades, ...markedSeaportTrades].sort(
+        (a, b) => b.timestamp - a.timestamp
+      );
+
+      console.log(`✅ Combined ${markedLegacyTrades.length} legacy + ${markedSeaportTrades.length} Seaport trades = ${allTrades.length} total`);
+      
+      return allTrades;
+    } catch (error) {
+      console.error('❌ Failed to get combined historical trades:', error);
       return [];
     }
   }

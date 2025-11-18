@@ -33,6 +33,12 @@ interface EnvConfig {
   betaPoolManager: string;
   nftMarketplaceAddress?: string;
   
+  // Seaport Protocol Configuration (Required for marketplace)
+  seaportAddress: string;
+  conduitControllerAddress: string;
+  platformFeeBps: number;
+  platformFeeRecipient: string;
+  
   // Optional: Block Explorers
   fujiExplorerUrl?: string;
   avalancheExplorerUrl?: string;
@@ -60,8 +66,11 @@ const REQUIRED_ENV_VARS = [
   'NEXT_PUBLIC_AVALANCHE_RPC_URL',
   'NEXT_PUBLIC_FUJI_RPC_URL',
   'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS',
-  'NEXT_PUBLIC_BETA_CREATOR_TOKEN',
   'NEXT_PUBLIC_BETA_POOL_MANAGER',
+  'NEXT_PUBLIC_SEAPORT_ADDRESS',
+  'NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS',
+  'NEXT_PUBLIC_PLATFORM_FEE_BPS',
+  'NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT',
 ] as const;
 
 /**
@@ -165,8 +174,11 @@ function validateEnvConfig(): void {
   
   // Validate Ethereum addresses
   validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS, 'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS');
-  validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN, 'NEXT_PUBLIC_BETA_CREATOR_TOKEN');
+
   validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_POOL_MANAGER, 'NEXT_PUBLIC_BETA_POOL_MANAGER');
+  validateEthereumAddress(process.env.NEXT_PUBLIC_SEAPORT_ADDRESS, 'NEXT_PUBLIC_SEAPORT_ADDRESS');
+  validateEthereumAddress(process.env.NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS, 'NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS');
+  validateEthereumAddress(process.env.NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT, 'NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT');
   
   // Log validation success in development
   if (process.env.NODE_ENV === 'development') {
@@ -197,9 +209,14 @@ class EnvironmentConfig {
       avalancheRpcUrl: process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL || '',
       fujiRpcUrl: process.env.NEXT_PUBLIC_FUJI_RPC_URL || '',
       betaContractAddress: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '',
-      betaCreatorToken: process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN || '',
       betaPoolManager: process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '',
       nftMarketplaceAddress: process.env.NEXT_PUBLIC_NFT_MARKETPLACE_ADDRESS || undefined,
+      
+      // Seaport Protocol Configuration
+      seaportAddress: process.env.NEXT_PUBLIC_SEAPORT_ADDRESS || '',
+      conduitControllerAddress: process.env.NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS || '',
+      platformFeeBps: parseInt(process.env.NEXT_PUBLIC_PLATFORM_FEE_BPS || '250', 10),
+      platformFeeRecipient: process.env.NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT || '',
       
       // WebSocket URLs (optional)
       avalancheWsUrl: process.env.NEXT_PUBLIC_AVALANCHE_WS_URL || undefined,
@@ -342,10 +359,46 @@ class EnvironmentConfig {
   }
   
   /**
-   * Gets NFT marketplace address
+   * Gets NFT marketplace address (legacy)
    */
   public getNftMarketplaceAddress(): string | undefined {
     return this.config.nftMarketplaceAddress;
+  }
+  
+  /**
+   * Gets Seaport contract address
+   */
+  public getSeaportAddress(): string {
+    return this.config.seaportAddress;
+  }
+  
+  /**
+   * Gets Conduit Controller contract address
+   */
+  public getConduitControllerAddress(): string {
+    return this.config.conduitControllerAddress;
+  }
+  
+  /**
+   * Gets platform fee in basis points (bps)
+   * 1 bps = 0.01%, so 250 bps = 2.5%
+   */
+  public getPlatformFeeBps(): number {
+    return this.config.platformFeeBps;
+  }
+  
+  /**
+   * Gets platform fee as a decimal (e.g., 0.025 for 2.5%)
+   */
+  public getPlatformFeeDecimal(): number {
+    return this.config.platformFeeBps / 10000;
+  }
+  
+  /**
+   * Gets platform fee recipient address
+   */
+  public getPlatformFeeRecipient(): string {
+    return this.config.platformFeeRecipient;
   }
   
   /**
@@ -435,6 +488,10 @@ class EnvironmentConfig {
       console.log('Contract Address:', this.config.betaContractAddress);
       console.log('Creator Token:', this.config.betaCreatorToken);
       console.log('Pool Manager:', this.config.betaPoolManager);
+      console.log('Seaport Address:', this.config.seaportAddress);
+      console.log('Conduit Controller:', this.config.conduitControllerAddress);
+      console.log('Platform Fee:', `${this.config.platformFeeBps} bps (${this.getPlatformFeeDecimal() * 100}%)`);
+      console.log('Platform Fee Recipient:', this.config.platformFeeRecipient);
       console.log('Optimized Components:', this.config.useOptimizedComponents);
       console.groupEnd();
     }

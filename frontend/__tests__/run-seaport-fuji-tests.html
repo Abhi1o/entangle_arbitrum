@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seaport Fuji Integration Tests</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .header h1 {
+      color: #2d3748;
+      font-size: 32px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      color: #718096;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    .warning-banner {
+      background: #fff3cd;
+      border: 2px solid #ffc107;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: start;
+      gap: 10px;
+    }
+
+    .warning-banner .icon {
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .warning-banner .content {
+      flex: 1;
+    }
+
+    .warning-banner h3 {
+      color: #856404;
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .warning-banner ul {
+      color: #856404;
+      font-size: 14px;
+      margin-left: 20px;
+    }
+
+    .warning-banner li {
+      margin-bottom: 4px;
+    }
+
+    .controls {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #2d3748;
+    }
+
+    .btn-success {
+      background: #48bb78;
+      color: white;
+    }
+
+    .btn-danger {
+      background: #f56565;
+      color: white;
+    }
+
+    .results {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .results h2 {
+      color: #2d3748;
+      font-size: 24px;
+      margin-bottom: 20px;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    .summary-card {
+      background: #f7fafc;
+      border-radius: 8px;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .summary-card .value {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+
+    .summary-card .label {
+      color: #718096;
+      font-size: 14px;
+    }
+
+    .summary-card.total .value { color: #4a5568; }
+    .summary-card.passed .value { color: #48bb78; }
+    .summary-card.failed .value { color: #f56565; }
+    .summary-card.skipped .value { color: #ed8936; }
+    .summary-card.duration .value { color: #667eea; }
+
+    .test-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .test-item {
+      background: #f7fafc;
+      border-radius: 8px;
+      padding: 15px;
+      border-left: 4px solid #cbd5e0;
+    }
+
+    .test-item.passed {
+      border-left-color: #48bb78;
+    }
+
+    .test-item.failed {
+      border-left-color: #f56565;
+    }
+
+    .test-item.skipped {
+      border-left-color: #ed8936;
+    }
+
+    .test-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .test-icon {
+      font-size: 20px;
+    }
+
+    .test-name {
+      font-weight: 600;
+      color: #2d3748;
+      flex: 1;
+    }
+
+    .test-duration {
+      color: #718096;
+      font-size: 14px;
+    }
+
+    .test-message {
+      color: #4a5568;
+      font-size: 14px;
+      margin-left: 30px;
+    }
+
+    .test-details {
+      margin-top: 10px;
+      margin-left: 30px;
+      padding: 10px;
+      background: white;
+      border-radius: 4px;
+      font-size: 13px;
+      color: #4a5568;
+    }
+
+    .test-details pre {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #718096;
+    }
+
+    .spinner {
+      border: 3px solid #e2e8f0;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 15px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #718096;
+    }
+
+    .empty-state .icon {
+      font-size: 64px;
+      margin-bottom: 15px;
+      opacity: 0.5;
+    }
+
+    .empty-state h3 {
+      font-size: 20px;
+      margin-bottom: 10px;
+      color: #4a5568;
+    }
+
+    .empty-state p {
+      font-size: 14px;
+    }
+
+    .setup-instructions {
+      background: #e6fffa;
+      border: 2px solid #38b2ac;
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+
+    .setup-instructions h3 {
+      color: #234e52;
+      font-size: 18px;
+      margin-bottom: 15px;
+    }
+
+    .setup-instructions ol {
+      color: #234e52;
+      font-size: 14px;
+      margin-left: 20px;
+    }
+
+    .setup-instructions li {
+      margin-bottom: 8px;
+      line-height: 1.6;
+    }
+
+    .setup-instructions code {
+      background: #b2f5ea;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <h1>🧪 Seaport Fuji Integration Tests</h1>
+      <p>Real integration tests on Avalanche Fuji testnet for Seaport marketplace functionality</p>
+    </div>
+
+    <!-- Warning Banner -->
+    <div class="warning-banner">
+      <div class="icon">⚠️</div>
+      <div class="content">
+        <h3>Testnet Setup Required</h3>
+        <ul>
+          <li>These tests interact with actual deployed contracts on Fuji testnet</li>
+          <li>Test accounts must have Fuji AVAX for gas fees</li>
+          <li>Test NFTs and creator tokens must be deployed</li>
+          <li>Environment variables must be configured</li>
+          <li>Tests will run in validation mode if setup is incomplete</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="button-group">
+        <button id="runAllBtn" class="btn-primary" onclick="runAllTests()">
+          <span>▶️</span>
+          <span>Run All Tests</span>
+        </button>
+        <button id="runTest1Btn" class="btn-secondary" onclick="runTest('18.1')">
+          Test 18.1: Listing Creation
+        </button>
+        <button id="runTest2Btn" class="btn-secondary" onclick="runTest('18.2')">
+          Test 18.2: Offer & Acceptance
+        </button>
+        <button id="runTest3Btn" class="btn-secondary" onclick="runTest('18.3')">
+          Test 18.3: Buy Now
+        </button>
+        <button id="runTest4Btn" class="btn-secondary" onclick="runTest('18.4')">
+          Test 18.4: Cancellation
+        </button>
+        <button id="runTest5Btn" class="btn-secondary" onclick="runTest('18.5')">
+          Test 18.5: Trading Window
+        </button>
+        <button id="clearBtn" class="btn-danger" onclick="clearResults()">
+          <span>🗑️</span>
+          <span>Clear Results</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="results">
+      <h2>Test Results</h2>
+      <div id="resultsContainer">
+        <div class="empty-state">
+          <div class="icon">🧪</div>
+          <h3>No tests run yet</h3>
+          <p>Click "Run All Tests" to start the Fuji integration test suite</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    let testSuite = null;
+    let isRunning = false;
+
+    // Initialize test suite
+    async function initTestSuite() {
+      if (testSuite) return testSuite;
+
+      try {
+        // Import the test suite
+        const module = await import('./seaport-fuji-integration.test.ts');
+        testSuite = new module.SeaportFujiIntegrationTestSuite();
+        return testSuite;
+      } catch (error) {
+        console.error('Failed to load test suite:', error);
+        showError('Failed to load test suite. Make sure the test file is compiled.');
+        return null;
+      }
+    }
+
+    // Run all tests
+    window.runAllTests = async function() {
+      if (isRunning) return;
+      
+      isRunning = true;
+      disableButtons();
+      showLoading();
+
+      try {
+        const suite = await initTestSuite();
+        if (!suite) return;
+
+        const summary = await suite.runAllTests();
+        displayResults(summary);
+      } catch (error) {
+        console.error('Test execution failed:', error);
+        showError(`Test execution failed: ${error.message}`);
+      } finally {
+        isRunning = false;
+        enableButtons();
+      }
+    };
+
+    // Run individual test
+    window.runTest = async function(testNumber) {
+      if (isRunning) return;
+      
+      isRunning = true;
+      disableButtons();
+      showLoading();
+
+      try {
+        const suite = await initTestSuite();
+        if (!suite) return;
+
+        // Run specific test based on number
+        switch(testNumber) {
+          case '18.1':
+            await suite.test18_1_EndToEndListingCreation();
+            break;
+          case '18.2':
+            await suite.test18_2_EndToEndOfferAndAcceptance();
+            break;
+          case '18.3':
+            await suite.test18_3_BuyNowFlow();
+            break;
+          case '18.4':
+            await suite.test18_4_OrderCancellation();
+            break;
+          case '18.5':
+            await suite.test18_5_TradingWindowEnforcement();
+            break;
+        }
+
+        const results = suite.getResults();
+        displayResults({
+          total: results.length,
+          passed: results.filter(r => r.passed).length,
+          failed: results.filter(r => !r.passed).length,
+          skipped: results.filter(r => r.message.includes('skipped')).length,
+          duration: results.reduce((sum, r) => sum + (r.duration || 0), 0),
+          results: results
+        });
+      } catch (error) {
+        console.error('Test execution failed:', error);
+        showError(`Test execution failed: ${error.message}`);
+      } finally {
+        isRunning = false;
+        enableButtons();
+      }
+    };
+
+    // Clear results
+    window.clearResults = function() {
+      const container = document.getElementById('resultsContainer');
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">🧪</div>
+          <h3>No tests run yet</h3>
+          <p>Click "Run All Tests" to start the Fuji integration test suite</p>
+        </div>
+      `;
+    };
+
+    // Display results
+    function displayResults(summary) {
+      const container = document.getElementById('resultsContainer');
+      
+      const successRate = summary.total > 0 
+        ? ((summary.passed / summary.total) * 100).toFixed(1)
+        : 0;
+
+      let html = `
+        <div class="summary">
+          <div class="summary-card total">
+            <div class="value">${summary.total}</div>
+            <div class="label">Total Tests</div>
+          </div>
+          <div class="summary-card passed">
+            <div class="value">${summary.passed}</div>
+            <div class="label">Passed</div>
+          </div>
+          <div class="summary-card failed">
+            <div class="value">${summary.failed}</div>
+            <div class="label">Failed</div>
+          </div>
+          <div class="summary-card skipped">
+            <div class="value">${summary.skipped}</div>
+            <div class="label">Skipped</div>
+          </div>
+          <div class="summary-card duration">
+            <div class="value">${summary.duration}ms</div>
+            <div class="label">Duration</div>
+          </div>
+        </div>
+
+        <div class="test-list">
+      `;
+
+      summary.results.forEach(result => {
+        const status = result.passed ? 'passed' : 'failed';
+        const icon = result.passed ? '✅' : '❌';
+        const isSkipped = result.message.includes('skipped');
+        const statusClass = isSkipped ? 'skipped' : status;
+        const statusIcon = isSkipped ? '⏭️' : icon;
+
+        html += `
+          <div class="test-item ${statusClass}">
+            <div class="test-header">
+              <span class="test-icon">${statusIcon}</span>
+              <span class="test-name">${result.name}</span>
+              ${result.duration ? `<span class="test-duration">${result.duration}ms</span>` : ''}
+            </div>
+            <div class="test-message">${result.message}</div>
+            ${result.transactionHash ? `
+              <div class="test-details">
+                <strong>Transaction:</strong> ${result.transactionHash}
+              </div>
+            ` : ''}
+            ${result.details ? `
+              <div class="test-details">
+                <pre>${JSON.stringify(result.details, null, 2)}</pre>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      });
+
+      html += '</div>';
+
+      // Add setup instructions if tests were skipped
+      if (summary.skipped > 0) {
+        html += `
+          <div class="setup-instructions">
+            <h3>💡 Setup Instructions</h3>
+            <p>To run these tests with real transactions on Fuji testnet:</p>
+            <ol>
+              <li>Deploy test contracts to Fuji testnet (MeetingAuction, Creator Token)</li>
+              <li>Mint test NFTs and creator tokens to test accounts</li>
+              <li>Configure environment variables:
+                <ul>
+                  <li><code>NEXT_PUBLIC_MEETING_AUCTION_ADDRESS</code></li>
+                  <li><code>NEXT_PUBLIC_TEST_CREATOR_TOKEN_ADDRESS</code></li>
+                </ul>
+              </li>
+              <li>Ensure test accounts have Fuji AVAX for gas fees</li>
+              <li>Update test configuration with account addresses</li>
+              <li>Re-run tests with proper configuration</li>
+            </ol>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // Show loading state
+    function showLoading() {
+      const container = document.getElementById('resultsContainer');
+      container.innerHTML = `
+        <div class="loading">
+          <div class="spinner"></div>
+          <p>Running Fuji integration tests...</p>
+        </div>
+      `;
+    }
+
+    // Show error
+    function showError(message) {
+      const container = document.getElementById('resultsContainer');
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">❌</div>
+          <h3>Error</h3>
+          <p>${message}</p>
+        </div>
+      `;
+    }
+
+    // Disable buttons
+    function disableButtons() {
+      document.querySelectorAll('button').forEach(btn => {
+        btn.disabled = true;
+      });
+    }
+
+    // Enable buttons
+    function enableButtons() {
+      document.querySelectorAll('button').forEach(btn => {
+        btn.disabled = false;
+      });
+    }
+
+    // Log to console
+    console.log('🧪 Seaport Fuji Integration Test Runner loaded');
+    console.log('💡 You can also run tests from console:');
+    console.log('   await runSeaportFujiTests()');
+  </script>
+</body>
+</html>

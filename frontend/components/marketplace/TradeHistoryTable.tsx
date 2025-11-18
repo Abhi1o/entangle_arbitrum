@@ -4,15 +4,17 @@ import React, { useState } from 'react';
 import { History, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { TradeSourceBadge } from './TradeSourceBadge';
 import type { TradeHistory, CreatorTokenInfo } from '@/lib/marketplace-service';
 
 interface TradeHistoryTableProps {
-  trades: TradeHistory[];
+  trades: (TradeHistory & { source?: 'legacy' | 'seaport' })[];
   creatorToken: CreatorTokenInfo;
   itemsPerPage?: number;
   onLoadMore?: () => Promise<void>;
   hasMore?: boolean;
   isLoadingMore?: boolean;
+  showSourceBadge?: boolean;
 }
 
 export default function TradeHistoryTable({
@@ -21,7 +23,8 @@ export default function TradeHistoryTable({
   itemsPerPage = 5,
   onLoadMore,
   hasMore = false,
-  isLoadingMore = false
+  isLoadingMore = false,
+  showSourceBadge = true
 }: TradeHistoryTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
   
@@ -100,6 +103,7 @@ export default function TradeHistoryTable({
                 <th scope="col" className="text-left py-2 px-2">From</th>
                 <th scope="col" className="text-left py-2 px-2">To</th>
                 <th scope="col" className="text-left py-2 px-2">Date</th>
+                {showSourceBadge && <th scope="col" className="text-left py-2 px-2">Source</th>}
                 <th scope="col" className="text-right py-2 px-2">Tx</th>
               </tr>
             </thead>
@@ -144,6 +148,11 @@ export default function TradeHistoryTable({
                       })}
                     </time>
                   </td>
+                  {showSourceBadge && (
+                    <td className="py-3 px-2">
+                      {trade.source && <TradeSourceBadge source={trade.source} />}
+                    </td>
+                  )}
                   <td className="py-3 px-2 text-right">
                     {trade.transactionHash && (
                       <a
@@ -180,6 +189,14 @@ export default function TradeHistoryTable({
                   <span className="text-sm text-muted-foreground">{creatorToken.symbol}</span>
                 </div>
               </div>
+
+              {/* Source Badge */}
+              {showSourceBadge && trade.source && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Source</span>
+                  <TradeSourceBadge source={trade.source} />
+                </div>
+              )}
 
               {/* From/To */}
               <div className="space-y-2 text-sm">
