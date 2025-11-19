@@ -157,10 +157,13 @@ function toast({ ...props }: Toast) {
   if (props.action && typeof props.action === 'object' && 'label' in props.action && 'onClick' in props.action) {
     // Import ToastAction dynamically to avoid circular dependency
     const { ToastAction } = require("@/components/ui/toast");
-    actionElement = (
-      <ToastAction altText={(props.action as any).label} onClick={(props.action as any).onClick}>
-        {(props.action as any).label}
-      </ToastAction>
+    actionElement = React.createElement(
+      ToastAction,
+      {
+        altText: (props.action as any).label,
+        onClick: (props.action as any).onClick
+      },
+      (props.action as any).label
     );
   }
 

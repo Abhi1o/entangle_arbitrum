@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import type { TransactionReceipt } from 'viem';
 import type { TransactionState, TransactionMetadata } from '@/components/marketplace/TransactionStateManager';
-import { MarketplaceError, MarketplaceErrorCode } from '@/lib/marketplace-service';
+import { MarketplaceError } from '@/lib/marketplace-service';
 
 /**
  * Transaction execution options

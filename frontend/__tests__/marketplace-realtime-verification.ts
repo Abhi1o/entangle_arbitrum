@@ -7,7 +7,7 @@
  * Requirements: 8.5, 12.4
  */
 
-import MarketplaceService, { type MarketplaceEventHandler } from '@/lib/marketplace-service';
+import { MarketplaceService, type MarketplaceEventHandler } from '@/lib/marketplace-service';
 
 /**
  * Verify event listener setup

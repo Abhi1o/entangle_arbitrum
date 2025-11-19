@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import MarketplaceService, { MarketplaceError } from '@/lib/marketplace-service';
+import { MarketplaceService, MarketplaceError } from '@/lib/marketplace-service';
 import type { Address } from 'viem';
 
 interface BatchWithdrawModalProps {
@@ -53,24 +53,13 @@ export default function BatchWithdrawModal({
     setError(null);
 
     try {
-      const service = MarketplaceService.getInstance();
-      if (!service.isInitialized()) {
-        await service.initialize();
-      }
+      // TODO: Implement batch withdraw functionality in MarketplaceService
+      // The methods getExpiredOffersForUser and batchWithdrawExpiredOffers
+      // need to be added to the MarketplaceService class
 
-      const result = await service.getExpiredOffersForUser(userAddress);
-      
-      const offers: ExpiredOffer[] = result.tokenIds.map((tokenId, index) => ({
-        tokenId,
-        offerId: result.offerIds[index],
-        amount: result.amounts[index]
-      }));
-
-      setExpiredOffers(offers);
-
-      if (offers.length === 0) {
-        toast.info('No expired offers found');
-      }
+      // For now, return empty array as this feature is not yet implemented
+      setExpiredOffers([]);
+      toast.info('Batch withdraw feature is not yet available');
     } catch (error: any) {
       console.error('Failed to fetch expired offers:', error);
       setError('Failed to load expired offers. Please try again.');
@@ -86,24 +75,10 @@ export default function BatchWithdrawModal({
     setIsWithdrawing(true);
 
     try {
-      const service = MarketplaceService.getInstance();
-      
-      const tokenIds = expiredOffers.map(offer => offer.tokenId);
-      const offerIds = expiredOffers.map(offer => offer.offerId);
+      // TODO: Implement batch withdraw functionality in MarketplaceService
+      // The batchWithdrawExpiredOffers method needs to be added to the MarketplaceService class
 
-      await service.batchWithdrawExpiredOffers(tokenIds, offerIds);
-
-      const totalAmount = expiredOffers.reduce(
-        (sum, offer) => sum + parseFloat(offer.amount),
-        0
-      );
-
-      toast.success(
-        `Successfully withdrawn ${expiredOffers.length} expired offer${expiredOffers.length > 1 ? 's' : ''}! ` +
-        `Total refunded: ${totalAmount.toFixed(2)} tokens`
-      );
-
-      onSuccess?.();
+      toast.error('Batch withdraw feature is not yet implemented');
       onClose();
     } catch (error: any) {
       console.error('Failed to batch withdraw:', error);
