@@ -317,12 +317,13 @@ export class SeaportService {
       const priceInWei = ethers.parseUnits(params.price, decimals);
 
       // Create listing using OpenSea SDK
+      // Use checksummed address format to match wallet provider
       const order = await this.sdk!.createListing({
         asset: {
           tokenAddress: params.nftContract,
           tokenId: params.tokenId
         },
-        accountAddress: params.sellerAddress,
+        accountAddress: ethers.getAddress(params.sellerAddress),
         amount: priceInWei.toString(),
         quantity: 1, // Always 1 for ERC-721
         expirationTime: tradingWindowEnd,
@@ -357,9 +358,10 @@ export class SeaportService {
 
       // Cancel order using OpenSea SDK
       // The SDK will handle validation and authorization
+      // Use checksummed address format to match wallet provider
       const txHash = await this.sdk!.cancelOrders({
         orderHashes: [orderHash],
-        accountAddress: this.walletAdapter!.getAddress(),
+        accountAddress: ethers.getAddress(this.walletAdapter!.getAddress()),
         protocolAddress: this.config!.seaportAddress
       });
 
@@ -553,12 +555,19 @@ export class SeaportService {
       }
 
       // Create offer using OpenSea SDK
+      // Use checksummed address format to match wallet provider
+      const checksummedAddress = ethers.getAddress(params.buyerAddress);
+      console.log('🔧 [FIX APPLIED] Using checksummed buyer address:', {
+        original: params.buyerAddress,
+        checksummed: checksummedAddress
+      });
+      
       const order = await this.sdk!.createOffer({
         asset: {
           tokenAddress: params.nftContract,
           tokenId: params.tokenId
         },
-        accountAddress: params.buyerAddress,
+        accountAddress: checksummedAddress,
         amount: amountInWei.toString(),
         quantity: 1, // Always 1 for ERC-721
         expirationTime: params.expirationTime,
@@ -592,9 +601,10 @@ export class SeaportService {
 
       // Cancel order using OpenSea SDK
       // The SDK will handle validation and authorization
+      // Use checksummed address format to match wallet provider
       const txHash = await this.sdk!.cancelOrders({
         orderHashes: [orderHash],
-        accountAddress: this.walletAdapter!.getAddress(),
+        accountAddress: ethers.getAddress(this.walletAdapter!.getAddress()),
         protocolAddress: this.config!.seaportAddress
       });
 
@@ -762,9 +772,10 @@ export class SeaportService {
       }
 
       // Fulfill order using OpenSea SDK
+      // Use checksummed address format to match wallet provider
       const txHash = await this.sdk!.fulfillOrder({
         order,
-        accountAddress: buyerAddress
+        accountAddress: ethers.getAddress(buyerAddress)
       });
 
       console.log('📝 Buy now transaction sent:', txHash);
@@ -851,9 +862,10 @@ export class SeaportService {
       }
 
       // Fulfill order using OpenSea SDK
+      // Use checksummed address format to match wallet provider
       const txHash = await this.sdk!.fulfillOrder({
         order,
-        accountAddress: sellerAddress
+        accountAddress: ethers.getAddress(sellerAddress)
       });
 
       console.log('📝 Accept offer transaction sent:', txHash);
