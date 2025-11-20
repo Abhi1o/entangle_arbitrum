@@ -23,7 +23,7 @@ import {
   type TradingWindow,
   type MarketplaceEventHandler
 } from '@/lib/marketplace-service';
-import { getMarketplaceCache, type CacheKey, DEFAULT_TTL } from '@/lib/utils/marketplace-cache';
+import { getMarketplaceCache, MarketplaceCacheManager, type CacheKey, DEFAULT_TTL } from '@/lib/utils/marketplace-cache';
 import { debounce } from '@/lib/utils/debounce';
 import { SeaportEventListener, type SeaportEventHandlers } from '@/lib/seaport-event-listener';
 import { createPublicClient, http } from 'viem';
@@ -237,9 +237,9 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
   }, [tokenId, enableCache]);
 
   /**
-   * Fetch trade history with pagination
+   * Fetch trade history with pagination and caching
    * Combines trades from both legacy marketplace and Seaport
-   * Requirements: 11.1, 11.2, 11.3, 11.4, 11.5
+   * Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 5.2, 5.3
    */
   const fetchHistory = useCallback(async (
     page: number = 1,
@@ -247,13 +247,14 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
   ): Promise<(TradeHistory & { source?: 'legacy' | 'seaport' })[]> => {
     if (!marketplaceService.current) return [];
 
-    const cacheKey: CacheKey = `history:${tokenId}`;
+    // Generate cache key for trade history (Requirement 5.3)
+    const cacheKey = MarketplaceCacheManager.generateHistoryKey(tokenId);
 
-    // Check cache first for full history
+    // Check cache first for full history (Requirements 5.2, 5.3)
     if (useCache && enableCache && page === 1) {
       const cached = cache.current.get<(TradeHistory & { source?: 'legacy' | 'seaport' })[]>(cacheKey);
       if (cached) {
-        console.log('📦 Using cached combined history data');
+        console.log('📦 Using cached combined history data (TTL: 5 minutes)');
         return cached.slice(0, page * HISTORY_PAGE_SIZE);
       }
     }
@@ -272,9 +273,10 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
     // Fetch combined historical trades from both sources
     const history = await marketplaceService.current.getHistoricalTrades(tokenId, seaportTrades);
     
-    // Cache the full result
+    // Cache the full result with 5 minute TTL (Requirements 5.2, 5.3)
     if (enableCache) {
       cache.current.set(cacheKey, history, DEFAULT_TTL.HISTORY);
+      console.log(`💾 Cached trade history for token ${tokenId} (TTL: 5 minutes)`);
     }
 
     console.log(`📊 Fetched ${history.length} total trades (legacy + Seaport) for token ${tokenId}`);
@@ -339,7 +341,8 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
     // Use tokenAddress from CreatorTokenInfo (not .address)
     const tokenAddress = creatorToken.tokenAddress;
     if (!tokenAddress) {
-      console.warn('⚠️ [fetchBalance] No token address found in creatorToken');
+      console.warn('⚠️ [fetchBalance] Token address not available yet, skipping fetch');
+      console.warn('⚠️ [fetchBalance] This is expected during initial load - balance will be fetched once token info loads');
       console.warn('⚠️ [fetchBalance] creatorToken object:', JSON.stringify(creatorToken, null, 2));
       return '0';
     }
@@ -359,21 +362,31 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
 
     console.log('🔄 [fetchBalance] Fetching from blockchain...');
 
-    // Fetch from blockchain
-    const balance = await marketplaceService.current.checkCreatorTokenBalance(
-      userAddress as `0x${string}`,
-      tokenAddress as `0x${string}`
-    );
-    
-    console.log('✅ [fetchBalance] Balance received:', balance);
+    try {
+      // Fetch from blockchain
+      const balance = await marketplaceService.current.checkCreatorTokenBalance(
+        userAddress as `0x${string}`,
+        tokenAddress as `0x${string}`
+      );
+      
+      console.log('✅ [fetchBalance] Balance received:', balance);
 
-    // Cache the result
-    if (enableCache) {
-      cache.current.set(cacheKey, balance, DEFAULT_TTL.BALANCE);
-      console.log('💾 [fetchBalance] Balance cached');
+      // Cache the result
+      if (enableCache) {
+        cache.current.set(cacheKey, balance, DEFAULT_TTL.BALANCE);
+        console.log('💾 [fetchBalance] Balance cached');
+      }
+
+      return balance;
+    } catch (error) {
+      console.error('❌ [fetchBalance] Failed to fetch balance:', error);
+      console.error('❌ [fetchBalance] Error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        userAddress,
+        tokenAddress
+      });
+      return '0';
     }
-
-    return balance;
   }, [userAddress, isConnected, creatorToken.tokenAddress, enableCache]);
 
   /**
@@ -506,11 +519,11 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
 
     console.log('🎧 [useMarketplaceData] Setting up Seaport event listeners for token:', tokenId);
 
-    // Define event handlers with debounced refresh
-    // Requirements: 12.1, 12.2, 12.3, 20.3
+    // Define event handlers with cache invalidation and debounced refresh
+    // Requirements: 12.1, 12.2, 12.3, 20.3, 5.4
     const handlers: SeaportEventHandlers = {
       // Handle OrderFulfilled events (trades executed)
-      // Requirements: 12.1, 12.3
+      // Requirements: 12.1, 12.3, 5.4
       onOrderFulfilled: (event) => {
         console.log('🔔 [Seaport] OrderFulfilled event received:', {
           orderHash: event.orderHash,
@@ -519,9 +532,8 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
           tokenId
         });
         
-        // Clear cache for this token
-        // Requirements: 20.3
-        clearCache();
+        // Invalidate cache on trade event (Requirement 5.4)
+        cache.current.invalidateOnEvent(tokenId, 'trade');
         
         // Debounced refresh to prevent excessive updates
         // Requirements: 20.3
@@ -529,7 +541,7 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
       },
 
       // Handle OrderCancelled events (listings/offers cancelled)
-      // Requirements: 12.1, 12.3
+      // Requirements: 12.1, 12.3, 5.4
       onOrderCancelled: (event) => {
         console.log('🔔 [Seaport] OrderCancelled event received:', {
           orderHash: event.orderHash,
@@ -537,9 +549,8 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
           tokenId
         });
         
-        // Clear cache for this token
-        // Requirements: 20.3
-        clearCache();
+        // Invalidate cache on cancel event (Requirement 5.4)
+        cache.current.invalidateOnEvent(tokenId, 'cancel');
         
         // Debounced refresh to prevent excessive updates
         // Requirements: 20.3
@@ -547,7 +558,7 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
       },
 
       // Handle OrderValidated events (new listings/offers created)
-      // Requirements: 12.1, 12.2, 12.3
+      // Requirements: 12.1, 12.2, 12.3, 5.4
       onOrderValidated: (event) => {
         console.log('🔔 [Seaport] OrderValidated event received:', {
           orderHash: event.orderHash,
@@ -555,9 +566,10 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
           tokenId
         });
         
-        // Clear cache for this token
-        // Requirements: 20.3
-        clearCache();
+        // Invalidate cache on new listing/offer event (Requirement 5.4)
+        // We use 'listing' as a generic event type since we can't distinguish
+        // between listing and offer from OrderValidated event alone
+        cache.current.invalidateOnEvent(tokenId, 'listing');
         
         // Debounced refresh to prevent excessive updates
         // Requirements: 20.3
@@ -599,6 +611,31 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
       });
     }
   }, [fetchAllData]);
+
+  /**
+   * Refetch balance when token address becomes available
+   * This handles the case where the component initializes with undefined tokenAddress
+   * and the address is loaded asynchronously
+   */
+  useEffect(() => {
+    const tokenAddress = creatorToken.tokenAddress;
+    
+    if (tokenAddress && userAddress && isConnected && marketplaceService.current) {
+      console.log('🔄 [useMarketplaceData] Token address became available, fetching balance...');
+      console.log('🔄 [useMarketplaceData] Token address:', tokenAddress);
+      console.log('🔄 [useMarketplaceData] User address:', userAddress);
+      
+      // Fetch balance with the newly available token address
+      fetchBalance(false).then((balance) => {
+        console.log('✅ [useMarketplaceData] Balance fetched after token address availability:', balance);
+        if (isMounted.current) {
+          setData(prev => ({ ...prev, userTokenBalance: balance }));
+        }
+      }).catch((error) => {
+        console.error('❌ [useMarketplaceData] Failed to fetch balance after token address availability:', error);
+      });
+    }
+  }, [creatorToken.tokenAddress, userAddress, isConnected, fetchBalance]);
 
   /**
    * Auto-refresh interval

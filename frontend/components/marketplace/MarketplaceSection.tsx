@@ -147,7 +147,7 @@ export default function MarketplaceSection({
         const service = MarketplaceService.getInstance();
         if (!service.isInitialized()) {
           // Initialize with Para wallet data if available
-          if (paraClient && account.isConnected && account.embedded?.wallets?.length > 0) {
+          if (paraClient && account.isConnected && account.embedded?.wallets && account.embedded.wallets.length > 0) {
             console.log('✅ Initializing with Para wallet support');
             await service.initialize(paraClient, account);
           } else {
@@ -239,7 +239,7 @@ export default function MarketplaceSection({
         price,
         activeCreatorToken.tokenAddress as `0x${string}`,
         tradingWindow.expiresAt
-      ),
+      ) as any,
       {
         operationType: 'listing',
         onSuccess: async () => {
@@ -269,7 +269,7 @@ export default function MarketplaceSection({
     if (!marketplaceService || !listing) return;
 
     await transactionState.execute(
-      () => marketplaceService.cancelListing(listing.listingId),
+      () => marketplaceService.cancelListing(listing.listingId) as any,
       {
         operationType: 'cancel listing',
         onSuccess: async () => {
@@ -319,7 +319,7 @@ export default function MarketplaceSection({
     console.log('✅ [MarketplaceSection] All checks passed, executing transaction...');
 
     const receipt = await transactionState.execute(
-      () => {
+      (() => {
         console.log('🚀 [MarketplaceSection] Calling marketplaceService.makeOffer...');
         console.log('🚀 [MarketplaceSection] Using token address:', activeCreatorToken.tokenAddress);
         return marketplaceService.makeOffer(
@@ -328,7 +328,7 @@ export default function MarketplaceSection({
           activeCreatorToken.tokenAddress as `0x${string}`,
           tradingWindow.expiresAt
         );
-      },
+      }) as any,
       {
         operationType: 'offer',
         onSuccess: async () => {
@@ -363,7 +363,7 @@ export default function MarketplaceSection({
     if (!marketplaceService || !listing) return;
 
     const receipt = await transactionState.execute(
-      () => marketplaceService.buyNow(listing.listingId, listing),
+      () => marketplaceService.buyNow(listing.listingId, listing) as any,
       {
         operationType: 'purchase',
         onSuccess: async () => {
@@ -393,7 +393,7 @@ export default function MarketplaceSection({
     if (!marketplaceService) return;
 
     const receipt = await transactionState.execute(
-      () => marketplaceService.acceptOffer(tokenId, offerId),
+      () => marketplaceService.acceptOffer(tokenId, offerId) as any,
       {
         operationType: 'accept offer',
         onSuccess: async () => {
@@ -424,7 +424,7 @@ export default function MarketplaceSection({
     if (!marketplaceService) return;
 
     await transactionState.execute(
-      () => marketplaceService.cancelOffer(tokenId, offerId),
+      () => marketplaceService.cancelOffer(tokenId, offerId) as any,
       {
         operationType: 'cancel offer',
         onSuccess: async () => {
@@ -453,7 +453,7 @@ export default function MarketplaceSection({
     if (!marketplaceService) return;
 
     await transactionState.execute(
-      () => marketplaceService.withdrawExpiredOffer(tokenId, offerId),
+      () => marketplaceService.withdrawExpiredOffer(tokenId, offerId) as any,
       {
         operationType: 'withdraw offer',
         onSuccess: async () => {
@@ -481,11 +481,12 @@ export default function MarketplaceSection({
   const handleGetTokens = () => {
     // Navigate to marketplace page for token swap with creator token info
     // Pass creator address as query parameter so the marketplace can pre-select the token
-    const params = new URLSearchParams({
-      creator: creatorAddress,
-      token: creatorToken.symbol,
-      returnTo: window.location.pathname
-    });
+    const params = new URLSearchParams();
+    params.append('creator', creatorAddress);
+    if (creatorToken.symbol) {
+      params.append('token', creatorToken.symbol);
+    }
+    params.append('returnTo', window.location.pathname);
     window.location.href = `/market-place?${params.toString()}`;
   };
 
@@ -831,10 +832,12 @@ export default function MarketplaceSection({
         isOpen={isMakeOfferModalOpen}
         onClose={() => setIsMakeOfferModalOpen(false)}
         tokenId={tokenId}
-        creatorToken={activeCreatorToken}
+        creatorTokenSymbol={activeCreatorToken.symbol || 'TOKEN'}
         userBalance={userTokenBalance}
-        onSubmit={handleMakeOffer}
-        onGetTokens={handleGetTokens}
+        tradingWindowExpiresAt={tradingWindow?.expiresAt || 0}
+        onSubmit={async (amount: string, expirationTime: number) => {
+          await handleMakeOffer(amount);
+        }}
         isSubmitting={transactionState.isLoading}
       />
 

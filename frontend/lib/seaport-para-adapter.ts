@@ -240,9 +240,40 @@ export class ParaSeaportAdapter {
     return this.signer;
   }
 
+  /**
+   * Get blockchain provider
+   * 
+   * @returns JsonRpcProvider instance
+   */
+  getProvider(): ethers.JsonRpcProvider {
+    return this.provider;
+  }
+
   // ============================================================================
   // TRANSACTION SIGNING
   // ============================================================================
+
+  /**
+   * Sign a message with the connected wallet
+   * 
+   * @param message - Message to sign
+   * @returns Signature string
+   * @throws Error if wallet is not connected or signing fails
+   */
+  async signMessage(message: string): Promise<string> {
+    if (!this.signer) {
+      throw new Error('Wallet not connected');
+    }
+
+    try {
+      const signature = await this.signer.signMessage(message);
+      console.log('✅ Message signed');
+      return signature;
+    } catch (error: any) {
+      console.error('❌ Failed to sign message:', error);
+      throw new Error(`Message signing failed: ${error.message}`);
+    }
+  }
 
   /**
    * Sign Seaport order components
@@ -314,13 +345,13 @@ export class ParaSeaportAdapter {
   }
 
   /**
-   * Sign and send transaction
+   * Send transaction (alias for signTransaction for compatibility)
    * 
    * @param tx - Transaction request
-   * @returns Transaction hash
+   * @returns Transaction response
    * @throws Error if transaction fails
    */
-  async signTransaction(tx: TransactionRequest): Promise<string> {
+  async sendTransaction(tx: TransactionRequest): Promise<ethers.TransactionResponse> {
     if (!this.signer) {
       throw new Error('Wallet not connected');
     }
@@ -328,11 +359,23 @@ export class ParaSeaportAdapter {
     try {
       const txResponse = await this.signer.sendTransaction(tx);
       console.log('📝 Transaction sent:', txResponse.hash);
-      return txResponse.hash;
+      return txResponse;
     } catch (error: any) {
       console.error('❌ Transaction failed:', error);
       throw new Error(`Transaction failed: ${error.message}`);
     }
+  }
+
+  /**
+   * Sign and send transaction (returns transaction hash)
+   * 
+   * @param tx - Transaction request
+   * @returns Transaction hash
+   * @throws Error if transaction fails
+   */
+  async signTransaction(tx: TransactionRequest): Promise<string> {
+    const txResponse = await this.sendTransaction(tx);
+    return txResponse.hash;
   }
 
   // ============================================================================

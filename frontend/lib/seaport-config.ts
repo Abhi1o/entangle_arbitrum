@@ -16,6 +16,9 @@ export interface SeaportConfig {
   seaportAddress: `0x${string}`;
   conduitControllerAddress: `0x${string}`;
   
+  // NFT Contract Address
+  nftContractAddress: `0x${string}`;
+  
   // Platform Fee Configuration
   platformFeeBps: number;
   platformFeeRecipient: `0x${string}`;
@@ -42,6 +45,7 @@ export function getSeaportConfig(network: SupportedSeaportNetwork): SeaportConfi
   // Validate required environment variables
   const seaportAddress = env.getSeaportAddress();
   const conduitControllerAddress = env.getConduitControllerAddress();
+  const nftContractAddress = env.getNftContractAddress();
   const platformFeeBps = env.getPlatformFeeBps();
   const platformFeeRecipient = env.getPlatformFeeRecipient();
 
@@ -53,16 +57,21 @@ export function getSeaportConfig(network: SupportedSeaportNetwork): SeaportConfi
     throw new Error('NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS is not configured');
   }
 
+  if (!nftContractAddress) {
+    throw new Error('NEXT_PUBLIC_NFT_CONTRACT_ADDRESS is not configured');
+  }
+
   if (!platformFeeRecipient || platformFeeRecipient === '0x0000000000000000000000000000000000000000') {
     console.warn('⚠️ NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT is not configured or is zero address');
   }
 
   if (network === 'fuji') {
     return {
-      seaportAddress,
-      conduitControllerAddress,
+      seaportAddress: seaportAddress as `0x${string}`,
+      conduitControllerAddress: conduitControllerAddress as `0x${string}`,
+      nftContractAddress: nftContractAddress as `0x${string}`,
       platformFeeBps,
-      platformFeeRecipient,
+      platformFeeRecipient: platformFeeRecipient as `0x${string}`,
       network: {
         chainId: 43113,
         name: 'Avalanche Fuji Testnet',
@@ -76,10 +85,11 @@ export function getSeaportConfig(network: SupportedSeaportNetwork): SeaportConfi
 
   // Mainnet configuration
   return {
-    seaportAddress,
-    conduitControllerAddress,
+    seaportAddress: seaportAddress as `0x${string}`,
+    conduitControllerAddress: conduitControllerAddress as `0x${string}`,
+    nftContractAddress: nftContractAddress as `0x${string}`,
     platformFeeBps,
-    platformFeeRecipient,
+    platformFeeRecipient: platformFeeRecipient as `0x${string}`,
     network: {
       chainId: 43114,
       name: 'Avalanche C-Chain',
@@ -110,6 +120,10 @@ export function validateSeaportConfig(config: SeaportConfig): {
 
   if (!config.conduitControllerAddress || !config.conduitControllerAddress.match(/^0x[a-fA-F0-9]{40}$/)) {
     errors.push('Invalid Conduit Controller address');
+  }
+
+  if (!config.nftContractAddress || !config.nftContractAddress.match(/^0x[a-fA-F0-9]{40}$/)) {
+    errors.push('Invalid NFT contract address');
   }
 
   if (!config.platformFeeRecipient || !config.platformFeeRecipient.match(/^0x[a-fA-F0-9]{40}$/)) {

@@ -737,12 +737,16 @@ const HostEventDetails = () => {
             const base64Data = auction.metadataIPFS.replace('data:application/json;base64,', '');
             const jsonString = atob(base64Data);
             parsedMetadata = { ...parsedMetadata, ...JSON.parse(jsonString) };
-          } else if (auction.metadataIPFS && auction.metadataIPFS.length > 0) {
-            // Handle corrupted metadata
-            console.warn(`⚠️ Auction ${auction.id} has corrupted metadata: ${auction.metadataIPFS}`);
+          } else if (auction.metadataIPFS && auction.metadataIPFS.length > 0 && !auction.metadataIPFS.startsWith('Qm')) {
+            // Handle corrupted or incomplete metadata (not a valid IPFS hash or base64)
+            console.warn(`⚠️ Auction ${auction.id} has corrupted or incomplete metadata: ${auction.metadataIPFS}`);
+            // Metadata will use default values from parsedMetadata initialization
           }
+          // Note: Valid IPFS hashes (starting with 'Qm') would need IPFS gateway fetch
+          // Currently not implemented - would require additional IPFS integration
         } catch (error) {
           console.warn(`⚠️ Error parsing auction ${auction.id} metadata:`, error);
+          // Metadata will use default values from parsedMetadata initialization
         }
 
           // Calculate real time remaining from blockchain data

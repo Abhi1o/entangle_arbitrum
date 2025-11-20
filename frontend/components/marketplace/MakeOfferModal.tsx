@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { TrendingUp, AlertCircle, Wallet, Clock, CheckCircle2, Loader2 } from 'lucide-react';
+import { TrendingUp, AlertCircle, Wallet, Clock, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { SeaportOrder } from '@/lib/seaport-service';
+import { MarketplaceError } from '@/lib/marketplace-service';
 
 interface MakeOfferModalProps {
   isOpen: boolean;
@@ -58,9 +59,11 @@ export default function MakeOfferModal({
   const [expirationHours, setExpirationHours] = useState<string>('24');
   const [internalIsSubmitting, setInternalIsSubmitting] = useState<boolean>(false);
   const [isApproving, setIsApproving] = useState<boolean>(false);
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState<MarketplaceError | null>(null);
+  const [approvalError, setApprovalError] = useState<MarketplaceError | null>(null);
   const [warning, setWarning] = useState<string>('');
   const [approved, setApproved] = useState<boolean>(!needsApproval);
+  const [approvalStatus, setApprovalStatus] = useState<'idle' | 'pending' | 'success' | 'error'>('idle');
   
   const isSubmitting = externalIsSubmitting || internalIsSubmitting;
   const balance = parseFloat(userBalance) || 0;
@@ -68,6 +71,7 @@ export default function MakeOfferModal({
   // Reset approved state when needsApproval changes
   useEffect(() => {
     setApproved(!needsApproval);
+    setApprovalStatus(!needsApproval ? 'success' : 'idle');
   }, [needsApproval]);
 
   // Check if user has sufficient balance
@@ -89,28 +93,53 @@ export default function MakeOfferModal({
 
   // Validate offer amount
   const validateAmount = (value: string): boolean => {
-    setError('');
+    setError(null);
     setWarning('');
 
     if (!value || value.trim() === '') {
-      setError('Offer amount is required');
+      setError(new MarketplaceError(
+        'INVALID_AMOUNT' as any,
+        'Offer amount is required',
+        undefined,
+        false,
+        false
+      ));
       return false;
     }
 
     const offerAmount = parseFloat(value);
 
     if (isNaN(offerAmount)) {
-      setError('Please enter a valid number');
+      setError(new MarketplaceError(
+        'INVALID_AMOUNT' as any,
+        'Please enter a valid number',
+        undefined,
+        false,
+        false
+      ));
       return false;
     }
 
     if (offerAmount <= 0) {
-      setError('Offer amount must be greater than 0');
+      setError(new MarketplaceError(
+        'INVALID_AMOUNT' as any,
+        'Offer amount must be greater than 0',
+        undefined,
+        false,
+        false
+      ));
       return false;
     }
 
     if (offerAmount > balance) {
-      setError(`Insufficient balance. You have ${balance.toFixed(2)} ${creatorTokenSymbol}`);
+      setError(new MarketplaceError(
+        'INSUFFICIENT_BALANCE' as any,
+        `Insufficient balance. You have ${balance.toFixed(2)} ${creatorTokenSymbol}`,
+        undefined,
+        false,
+        false,
+        'Please acquire more creator tokens to make this offer'
+      ));
       return false;
     }
 
@@ -142,13 +171,19 @@ export default function MakeOfferModal({
     }
 
     setIsApproving(true);
-    setError('');
+    setApprovalError(null);
+    setApprovalStatus('pending');
 
     try {
       await onApprove(amount);
       setApproved(true);
+      setApprovalStatus('success');
     } catch (err: any) {
-      setError(err.message || 'Failed to approve tokens');
+      const marketplaceError = err instanceof MarketplaceError 
+        ? err 
+        : MarketplaceError.fromError(err);
+      setApprovalError(marketplaceError);
+      setApprovalStatus('error');
     } finally {
       setIsApproving(false);
     }
@@ -161,14 +196,21 @@ export default function MakeOfferModal({
     }
 
     if (!approved) {
-      setError('Please approve token transfer first');
+      setError(new MarketplaceError(
+        'APPROVAL_FAILED' as any,
+        'Please approve token transfer first',
+        undefined,
+        false,
+        false,
+        'Click the "Approve Tokens" button above to continue'
+      ));
       return;
     }
 
     const expirationTime = calculateExpirationTime();
 
     setInternalIsSubmitting(true);
-    setError('');
+    setError(null);
 
     try {
       await onSubmit(amount, expirationTime);
@@ -178,10 +220,14 @@ export default function MakeOfferModal({
         setAmount('');
         setExpirationHours('24');
         setApproved(!needsApproval);
+        setApprovalStatus(!needsApproval ? 'success' : 'idle');
         onClose();
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to make offer');
+      const marketplaceError = err instanceof MarketplaceError 
+        ? err 
+        : MarketplaceError.fromError(err);
+      setError(marketplaceError);
     } finally {
       setInternalIsSubmitting(false);
     }
@@ -191,11 +237,18 @@ export default function MakeOfferModal({
     if (!isSubmitting && !isApproving) {
       setAmount('');
       setExpirationHours('24');
-      setError('');
+      setError(null);
+      setApprovalError(null);
       setWarning('');
       setApproved(!needsApproval);
+      setApprovalStatus(!needsApproval ? 'success' : 'idle');
       onClose();
     }
+  };
+
+  const handleRetry = () => {
+    setError(null);
+    handleSubmit();
   };
 
   const sufficientBalance = hasSufficientBalance();
@@ -273,7 +326,7 @@ export default function MakeOfferModal({
                 value={amount}
                 onChange={(e) => {
                   setAmount(e.target.value);
-                  if (error) setError('');
+                  if (error) setError(null);
                   if (warning) setWarning('');
                 }}
                 onBlur={(e) => validateAmount(e.target.value)}
@@ -290,12 +343,6 @@ export default function MakeOfferModal({
                 {creatorTokenSymbol}
               </div>
             </div>
-            {error && (
-              <div id="amount-error" className="flex items-center gap-1 text-sm text-destructive" role="alert">
-                <AlertCircle className="w-4 h-4" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
             {!error && warning && (
               <div id="amount-warning" className="flex items-center gap-1 text-sm text-yellow-600" role="alert">
                 <AlertCircle className="w-4 h-4" aria-hidden="true" />
@@ -387,36 +434,89 @@ export default function MakeOfferModal({
 
           {/* Token Approval Section */}
           {needsApproval && !approved && amount && parseFloat(amount) > 0 && (
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
-              <div className="flex items-start gap-2 mb-3">
-                <AlertCircle className="w-4 h-4 text-blue-500 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-1">
-                    Token Approval Required
-                  </p>
-                  <p className="text-xs text-muted-foreground mb-3">
-                    You need to approve Seaport to transfer {amount} {creatorTokenSymbol} tokens for this offer.
-                  </p>
-                  <Button
-                    size="sm"
-                    onClick={handleApprove}
-                    disabled={isApproving || isSubmitting}
-                    className="w-full min-h-[44px]"
-                  >
-                    {isApproving ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
-                        <span>Approving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 mr-2" aria-hidden="true" />
-                        <span>Approve Tokens</span>
-                      </>
+            <div className="space-y-3">
+              <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
+                <div className="flex items-start gap-2 mb-3">
+                  <AlertCircle className="w-4 h-4 text-blue-500 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-1">
+                      Token Approval Required
+                    </p>
+                    <p className="text-xs text-muted-foreground mb-3">
+                      You need to approve Seaport to transfer {amount} {creatorTokenSymbol} tokens for this offer.
+                    </p>
+                    
+                    {/* Approval Status Indicator */}
+                    {approvalStatus === 'pending' && (
+                      <div className="flex items-center gap-2 mb-3 text-xs text-blue-600">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span>Waiting for approval transaction...</span>
+                      </div>
                     )}
-                  </Button>
+                    
+                    <Button
+                      size="sm"
+                      onClick={handleApprove}
+                      disabled={isApproving || isSubmitting}
+                      className="w-full min-h-[44px]"
+                    >
+                      {isApproving ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                          <span>Approving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 mr-2" aria-hidden="true" />
+                          <span>Approve Tokens</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </div>
+              
+              {/* Approval Error Display */}
+              {approvalError && (
+                <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                  <AlertCircle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <p className="text-sm font-medium text-destructive">
+                      {approvalError.getUserMessage()}
+                    </p>
+                    
+                    {approvalError.getSuggestedAction() && (
+                      <p className="text-xs text-muted-foreground">
+                        💡 {approvalError.getSuggestedAction()}
+                      </p>
+                    )}
+                    
+                    <div className="flex gap-2 mt-2">
+                      {approvalError.retryable && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleApprove}
+                          disabled={isApproving}
+                          className="h-8 text-xs"
+                        >
+                          <RefreshCw className="w-3 h-3 mr-1" />
+                          Retry Approval
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setApprovalError(null)}
+                        disabled={isApproving}
+                        className="h-8 text-xs"
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -428,6 +528,48 @@ export default function MakeOfferModal({
                 <span className="text-sm font-medium text-green-700 dark:text-green-400">
                   Tokens Approved Successfully
                 </span>
+              </div>
+            </div>
+          )}
+          
+          {/* Transaction Error Display */}
+          {error && (
+            <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+              <AlertCircle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
+              <div className="flex-1 space-y-2">
+                <p className="text-sm font-medium text-destructive">
+                  {error.getUserMessage()}
+                </p>
+                
+                {error.getSuggestedAction() && (
+                  <p className="text-xs text-muted-foreground">
+                    💡 {error.getSuggestedAction()}
+                  </p>
+                )}
+                
+                <div className="flex gap-2 mt-2">
+                  {error.retryable && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRetry}
+                      disabled={isSubmitting}
+                      className="h-8 text-xs"
+                    >
+                      <RefreshCw className="w-3 h-3 mr-1" />
+                      Retry
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setError(null)}
+                    disabled={isSubmitting}
+                    className="h-8 text-xs"
+                  >
+                    Dismiss
+                  </Button>
+                </div>
               </div>
             </div>
           )}

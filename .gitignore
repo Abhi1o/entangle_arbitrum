@@ -131,3 +131,7 @@ coverage/
 *.temp
 
 backend/node_modules/
+
+
+#kiro
+.kiro

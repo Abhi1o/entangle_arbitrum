@@ -23,7 +23,7 @@ export default function ListingDisplay({
   onCancelListing,
   isLoading = false
 }: ListingDisplayProps) {
-  if (!listing || !listing.active) {
+  if (!listing || !listing.isActive) {
     return (
       <Card className="border-dashed" role="region" aria-label="NFT listing status">
         <CardContent className="p-6">

@@ -25,6 +25,7 @@ import {
   handleSeaportOperation as handleSeaportOperationWithRetry,
   type OrderHash as ErrorOrderHash,
 } from './seaport-errors';
+import { logError, logWarning, logInfo } from './error-logger';
 
 // ============================================================================
 // TYPES AND INTERFACES
@@ -182,7 +183,23 @@ export class SeaportService {
         throw new InitializationError('Para client is required');
       }
 
-      if (!accountData || !accountData.evmWalletId) {
+      // Extract wallet ID from account data structure
+      // accountData can have: accountData.evmWalletId OR accountData.embedded?.wallets[0]?.id
+      const walletId = accountData?.evmWalletId || accountData?.embedded?.wallets?.[0]?.id;
+
+      console.log('🔍 Debug wallet info:', {
+        hasAccountData: !!accountData,
+        evmWalletId: accountData?.evmWalletId,
+        embeddedWallets: accountData?.embedded?.wallets,
+        extractedWalletId: walletId
+      });
+
+      if (!accountData || !walletId) {
+        logError(
+          'Invalid account data structure',
+          'SeaportService',
+          { operation: 'initialize', accountData }
+        );
         throw new WalletNotConnectedError();
       }
 
@@ -200,8 +217,8 @@ export class SeaportService {
 
       // Initialize Para wallet adapter
       this.walletAdapter = new ParaSeaportAdapter(this.config.network.rpcUrl);
-      await this.walletAdapter.connect(paraClient, accountData.evmWalletId);
-      console.log('✅ Para wallet adapter connected');
+      await this.walletAdapter.connect(paraClient, walletId);
+      console.log('✅ Para wallet adapter connected with wallet ID:', walletId);
 
       // Get signer from wallet adapter
       const signer = this.walletAdapter.getSigner();
@@ -224,9 +241,9 @@ export class SeaportService {
       // Mark as initialized
       this.initialized = true;
 
-      console.log('🎉 SeaportService initialization complete!');
+      logInfo('SeaportService initialization complete', 'SeaportService', { operation: 'initialize' });
     } catch (error: any) {
-      console.error('❌ SeaportService initialization failed:', error);
+      logError(error, 'SeaportService', { operation: 'initialize' });
       
       // Clean up on failure
       this.sdk = null;
@@ -315,6 +332,10 @@ export class SeaportService {
 
       console.log('✅ Listing created:', order.orderHash);
 
+      if (!order.orderHash) {
+        throw new TransactionFailedError('createListing', 'Order hash not returned');
+      }
+
       return order.orderHash;
     }, 'createListing', { tokenId: params.tokenId, nftContract: params.nftContract });
   }
@@ -338,6 +359,7 @@ export class SeaportService {
       // The SDK will handle validation and authorization
       const txHash = await this.sdk!.cancelOrders({
         orderHashes: [orderHash],
+        accountAddress: this.walletAdapter!.getAddress(),
         protocolAddress: this.config!.seaportAddress
       });
 
@@ -374,9 +396,9 @@ export class SeaportService {
         // For testnet, we may need to query events or maintain our own index
         // For now, we'll attempt to use the API and handle gracefully if unavailable
 
-        const listings = await this.sdk!.api.getListings({
-          assetContractAddress: this.config!.network.chain.id.toString(),
-          tokenIds: [tokenId],
+        const listings = await (this.sdk!.api as any).getAllListings({
+          asset_contract_address: this.config!.network.chain.id.toString(),
+          token_ids: [tokenId],
           limit: 1
         });
 
@@ -391,7 +413,11 @@ export class SeaportService {
         return this.convertToSeaportOrder(listing, 'sell');
       } catch (error: any) {
         // If API is not available (e.g., on testnet), return null
-        console.warn('⚠️ Could not fetch listing from API:', error.message);
+        logWarning(
+          'Could not fetch listing from API',
+          'SeaportService',
+          { operation: 'getListing', tokenId, errorMessage: error.message }
+        );
         return null;
       }
     }, 'getListing', { tokenId });
@@ -541,6 +567,10 @@ export class SeaportService {
 
       console.log('✅ Offer created:', order.orderHash);
 
+      if (!order.orderHash) {
+        throw new TransactionFailedError('createOffer', 'Order hash not returned');
+      }
+
       return order.orderHash;
     }, 'createOffer', { tokenId: params.tokenId, nftContract: params.nftContract });
   }
@@ -564,6 +594,7 @@ export class SeaportService {
       // The SDK will handle validation and authorization
       const txHash = await this.sdk!.cancelOrders({
         orderHashes: [orderHash],
+        accountAddress: this.walletAdapter!.getAddress(),
         protocolAddress: this.config!.seaportAddress
       });
 
@@ -600,9 +631,9 @@ export class SeaportService {
         // For testnet, we may need to query events or maintain our own index
         // For now, we'll attempt to use the API and handle gracefully if unavailable
 
-        const offers = await this.sdk!.api.getOffers({
-          assetContractAddress: this.config!.network.chain.id.toString(),
-          tokenIds: [tokenId],
+        const offers = await (this.sdk!.api as any).getAllOffers({
+          asset_contract_address: this.config!.network.chain.id.toString(),
+          token_ids: [tokenId],
           limit: 50 // Get up to 50 offers
         });
 
@@ -612,10 +643,14 @@ export class SeaportService {
         }
 
         // Convert to our SeaportOrder format
-        return offers.offers.map(offer => this.convertToSeaportOrder(offer, 'buy'));
+        return offers.offers.map((offer: any) => this.convertToSeaportOrder(offer, 'buy'));
       } catch (error: any) {
         // If API is not available (e.g., on testnet), return empty array
-        console.warn('⚠️ Could not fetch offers from API:', error.message);
+        logWarning(
+          'Could not fetch offers from API',
+          'SeaportService',
+          { operation: 'getOffers', tokenId, errorMessage: error.message }
+        );
         return [];
       }
     }, 'getOffers', { tokenId });
@@ -674,7 +709,7 @@ export class SeaportService {
       console.log('🛒 Executing buy now for order:', orderHash);
 
       // Get order details from API
-      const order = await this.sdk!.api.getOrder(orderHash);
+      const order = await (this.sdk!.api as any).getOrder(orderHash);
 
       if (!order) {
         throw new OrderNotFoundError(orderHash);
@@ -682,7 +717,7 @@ export class SeaportService {
 
       // Check if order is still valid
       const now = Math.floor(Date.now() / 1000);
-      if (order.expirationTime && parseInt(order.expirationTime) < now) {
+      if (order.expirationTime && parseInt(order.expirationTime.toString()) < now) {
         throw new OrderExpiredError(orderHash);
       }
 
@@ -695,7 +730,7 @@ export class SeaportService {
 
       // Check token balance and approval
       const paymentToken = order.protocolData?.parameters?.consideration?.[0]?.token;
-      const price = order.currentPrice || order.price?.current?.value || '0';
+      const price = order.currentPrice || '0';
 
       if (paymentToken && paymentToken !== ethers.ZeroAddress) {
         const balance = await this.walletAdapter!.getTokenBalance(paymentToken as Address);
@@ -764,7 +799,7 @@ export class SeaportService {
       console.log('✅ Accepting offer:', orderHash);
 
       // Get order details from API
-      const order = await this.sdk!.api.getOrder(orderHash);
+      const order = await (this.sdk!.api as any).getOrder(orderHash);
 
       if (!order) {
         throw new OrderNotFoundError(orderHash);
@@ -772,7 +807,7 @@ export class SeaportService {
 
       // Check if order is still valid
       const now = Math.floor(Date.now() / 1000);
-      if (order.expirationTime && parseInt(order.expirationTime) < now) {
+      if (order.expirationTime && parseInt(order.expirationTime.toString()) < now) {
         throw new OrderExpiredError(orderHash);
       }
 
@@ -872,7 +907,7 @@ export class SeaportService {
 
       return true;
     } catch (error) {
-      console.error('❌ Order validation failed:', error);
+      logError(error as Error, 'SeaportService', { operation: 'validateOrder', orderHash: order?.orderHash });
       return false;
     }
   }
@@ -890,7 +925,7 @@ export class SeaportService {
       const status = await this.getOrderStatus(orderHash);
       return status === 'active';
     } catch (error) {
-      console.error('❌ Failed to check order status:', error);
+      logError(error as Error, 'SeaportService', { operation: 'isOrderActive', orderHash });
       return false;
     }
   }
@@ -907,7 +942,7 @@ export class SeaportService {
     return handleSeaportOperationWithRetry(async () => {
       try {
         // Try to get order from API
-        const order = await this.sdk!.api.getOrder(orderHash);
+        const order = await (this.sdk!.api as any).getOrder(orderHash);
 
         if (!order) {
           return 'invalid';
@@ -923,13 +958,17 @@ export class SeaportService {
 
         // Check expiration
         const now = Math.floor(Date.now() / 1000);
-        if (order.expirationTime && parseInt(order.expirationTime) < now) {
+        if (order.expirationTime && parseInt(order.expirationTime.toString()) < now) {
           return 'expired';
         }
 
         return 'active';
       } catch (error: any) {
-        console.warn('⚠️ Could not fetch order status from API:', error.message);
+        logWarning(
+          'Could not fetch order status from API',
+          'SeaportService',
+          { operation: 'getOrderStatus', orderHash, errorMessage: error.message }
+        );
         return 'invalid';
       }
     }, 'getOrderStatus', { orderHash });
@@ -995,16 +1034,20 @@ export class SeaportService {
       // Fetch all orders in parallel
       const promises = orderHashes.map(async (orderHash) => {
         try {
-          const order = await this.sdk!.api.getOrder(orderHash);
+          const order = await (this.sdk!.api as any).getOrder(orderHash);
           if (!order) {
             return null;
           }
           
           // Determine order side based on order type
-          const side = order.side === OrderSide.BUY ? 'buy' : 'sell';
+          const side = (order.side as any) === 0 ? 'buy' : 'sell';
           return this.convertToSeaportOrder(order, side);
         } catch (error: any) {
-          console.warn(`⚠️ Failed to fetch order ${orderHash}:`, error.message);
+          logWarning(
+            `Failed to fetch order ${orderHash}`,
+            'SeaportService',
+            { operation: 'getOrder', orderHash, errorMessage: error.message }
+          );
           return null;
         }
       });
@@ -1057,7 +1100,11 @@ export class SeaportService {
           );
           return { tokenId, isApproved };
         } catch (error: any) {
-          console.warn(`⚠️ Failed to check approval for token ${tokenId}:`, error.message);
+          logWarning(
+            `Failed to check approval for token ${tokenId}`,
+            'SeaportService',
+            { operation: 'checkNFTApprovals', tokenId, errorMessage: error.message }
+          );
           return { tokenId, isApproved: false };
         }
       });
@@ -1123,7 +1170,11 @@ export class SeaportService {
           );
           return { tokenAddress, isApproved };
         } catch (error: any) {
-          console.warn(`⚠️ Failed to check approval for token ${tokenAddress}:`, error.message);
+          logWarning(
+            `Failed to check approval for token ${tokenAddress}`,
+            'SeaportService',
+            { operation: 'checkTokenApprovals', tokenAddress, errorMessage: error.message }
+          );
           return { tokenAddress, isApproved: false };
         }
       });
@@ -1185,9 +1236,9 @@ export class SeaportService {
 
       try {
         // Fetch all offers (OpenSea API handles pagination internally)
-        const allOffers = await this.sdk!.api.getOffers({
-          assetContractAddress: this.config!.network.chain.id.toString(),
-          tokenIds: [tokenId],
+        const allOffers = await (this.sdk!.api as any).getAllOffers({
+          asset_contract_address: this.config!.network.chain.id.toString(),
+          token_ids: [tokenId],
           limit: 100 // Get up to 100 offers
         });
 
@@ -1205,7 +1256,7 @@ export class SeaportService {
         }
 
         // Convert to our SeaportOrder format
-        const convertedOffers = allOffers.offers.map(offer => 
+        const convertedOffers = allOffers.offers.map((offer: any) => 
           this.convertToSeaportOrder(offer, 'buy')
         );
 
@@ -1233,7 +1284,11 @@ export class SeaportService {
         return result;
       } catch (error: any) {
         // If API is not available (e.g., on testnet), return empty result
-        console.warn('⚠️ Could not fetch paginated offers from API:', error.message);
+        logWarning(
+          'Could not fetch paginated offers from API',
+          'SeaportService',
+          { operation: 'getPaginatedOffers', tokenId, errorMessage: error.message }
+        );
         return {
           offers: [],
           page,
@@ -1300,7 +1355,11 @@ export class SeaportService {
         // For now, we'll return a placeholder structure
         // In a full implementation, this would use event logs or an indexer
 
-        console.warn('⚠️ Trade history pagination not fully implemented - requires event indexing');
+        logWarning(
+          'Trade history pagination not fully implemented - requires event indexing',
+          'SeaportService',
+          { operation: 'getPaginatedTradeHistory', tokenId }
+        );
 
         return {
           trades: [],
@@ -1312,7 +1371,11 @@ export class SeaportService {
           hasPreviousPage: false
         };
       } catch (error: any) {
-        console.warn('⚠️ Could not fetch paginated trade history:', error.message);
+        logWarning(
+          'Could not fetch paginated trade history',
+          'SeaportService',
+          { operation: 'getPaginatedTradeHistory', tokenId, errorMessage: error.message }
+        );
         return {
           trades: [],
           page,
@@ -1356,7 +1419,11 @@ export class SeaportService {
           const status = await this.getOrderStatus(orderHash);
           return { orderHash, status };
         } catch (error: any) {
-          console.warn(`⚠️ Failed to get status for order ${orderHash}:`, error.message);
+          logWarning(
+            `Failed to get status for order ${orderHash}`,
+            'SeaportService',
+            { operation: 'getBatchOrderStatus', orderHash, errorMessage: error.message }
+          );
           return { orderHash, status: 'invalid' as OrderStatus };
         }
       });

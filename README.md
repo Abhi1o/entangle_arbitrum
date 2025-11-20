@@ -131,6 +131,10 @@ NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS=0xcontract_address_here
 NEXT_PUBLIC_FUJI_RPC_URL=https://api.avax-test.network/ext/bc/C/rpc
 NEXT_PUBLIC_AVALANCHE_RPC_URL=https://api.avax.network/ext/bc/C/rpc
 
+# Required: Seaport Marketplace Configuration
+NEXT_PUBLIC_SEAPORT_ADDRESS=0x00000000000000ADc04C56Bf30aC9d3c0aAF14dC
+NEXT_PUBLIC_CHAIN_ID=43113
+
 # Optional: Block explorers
 NEXT_PUBLIC_FUJI_EXPLORER_URL=https://testnet.snowtrace.io
 NEXT_PUBLIC_AVALANCHE_EXPLORER_URL=https://snowtrace.io
@@ -149,6 +153,30 @@ NEXT_PUBLIC_ANALYTICS_ID=your_analytics_id
 - **Fund Distribution**: Automatic payment splitting with platform fees
 - **Meeting Access**: Burn NFT for meeting access verification
 - **Security**: ReentrancyGuard, Pausable, Ownable patterns
+
+### 🛒 Seaport NFT Marketplace Integration
+
+Entangle integrates **OpenSea's Seaport protocol** for secure NFT trading of meeting passes:
+
+- **Decentralized Trading**: Trade meeting NFTs using Seaport's battle-tested protocol
+- **Creator Token Payments**: Buy and sell NFTs using creator-specific ERC20 tokens
+- **Trading Windows**: Automatic enforcement of trading periods (between auction end and meeting start)
+- **Listings & Offers**: Create listings or make offers on meeting NFTs
+- **Secure Approvals**: Minimized token approvals for enhanced security
+- **Para Wallet Integration**: Seamless transaction signing with Para wallet
+
+**Key Features:**
+- ✅ Create listings for meeting NFTs
+- ✅ Purchase NFTs with creator tokens
+- ✅ Make and accept offers
+- ✅ Cancel listings and offers
+- ✅ View trade history
+- ✅ Real-time marketplace updates
+
+**Documentation:**
+- [Seaport Integration Guide](.kiro/specs/seaport-nft-marketplace-integration/SEAPORT_INTEGRATION_GUIDE.md)
+- [Requirements](.kiro/specs/seaport-nft-marketplace-integration/requirements.md)
+- [Design Document](.kiro/specs/seaport-nft-marketplace-integration/design.md)
 
 ### Key Functions
 ```solidity

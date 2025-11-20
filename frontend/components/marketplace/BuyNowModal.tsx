@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShoppingCart, AlertCircle, User, Wallet, ExternalLink, DollarSign } from 'lucide-react';
+import { ShoppingCart, AlertCircle, User, Wallet, ExternalLink, DollarSign, RefreshCw } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import type { Listing, CreatorTokenInfo } from '@/lib/marketplace-service';
+import { MarketplaceError } from '@/lib/marketplace-service';
 
 interface BuyNowModalProps {
   isOpen: boolean;
@@ -35,7 +36,7 @@ export default function BuyNowModal({
   isSubmitting: externalIsSubmitting = false
 }: BuyNowModalProps) {
   const [internalIsSubmitting, setInternalIsSubmitting] = useState<boolean>(false);
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState<MarketplaceError | null>(null);
   const [confirmed, setConfirmed] = useState<boolean>(false);
   const [hasSufficientBalance, setHasSufficientBalance] = useState<boolean>(true);
   
@@ -52,17 +53,30 @@ export default function BuyNowModal({
 
   const handleSubmit = async () => {
     if (!confirmed) {
-      setError('Please confirm you want to purchase this NFT');
+      setError(new MarketplaceError(
+        'INVALID_AMOUNT' as any,
+        'Please confirm you want to purchase this NFT',
+        undefined,
+        false,
+        false
+      ));
       return;
     }
 
     if (!hasSufficientBalance) {
-      setError('Insufficient balance to complete purchase');
+      setError(new MarketplaceError(
+        'INSUFFICIENT_BALANCE' as any,
+        'Insufficient balance to complete purchase',
+        undefined,
+        false,
+        false,
+        'Get more tokens from the marketplace'
+      ));
       return;
     }
 
     setInternalIsSubmitting(true);
-    setError('');
+    setError(null);
 
     try {
       await onSubmit();
@@ -72,7 +86,11 @@ export default function BuyNowModal({
         onClose();
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to purchase NFT');
+      // Convert error to MarketplaceError if it isn't already
+      const marketplaceError = err instanceof MarketplaceError 
+        ? err 
+        : MarketplaceError.fromError(err);
+      setError(marketplaceError);
     } finally {
       setInternalIsSubmitting(false);
     }
@@ -81,9 +99,14 @@ export default function BuyNowModal({
   const handleClose = () => {
     if (!isSubmitting) {
       setConfirmed(false);
-      setError('');
+      setError(null);
       onClose();
     }
+  };
+
+  const handleRetry = () => {
+    setError(null);
+    handleSubmit();
   };
 
   const handleGetTokens = () => {
@@ -201,7 +224,7 @@ export default function BuyNowModal({
                 checked={confirmed}
                 onChange={(e) => {
                   setConfirmed(e.target.checked);
-                  if (error) setError('');
+                  if (error) setError(null);
                 }}
                 disabled={isSubmitting}
                 className="mt-1 w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary focus:ring-offset-2"
@@ -213,10 +236,52 @@ export default function BuyNowModal({
             </div>
           )}
 
+          {/* Enhanced Error Display with Suggested Actions and Retry */}
           {error && (
-            <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
-              <AlertCircle className="w-4 h-4 text-destructive" />
-              <span className="text-sm text-destructive">{error}</span>
+            <div className="space-y-3">
+              <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                <AlertCircle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <p className="text-sm font-medium text-destructive">
+                    {error.getUserMessage()}
+                  </p>
+                  
+                  {/* Suggested Action */}
+                  {error.getSuggestedAction() && (
+                    <p className="text-xs text-muted-foreground">
+                      💡 {error.getSuggestedAction()}
+                    </p>
+                  )}
+                  
+                  {/* Action Buttons */}
+                  <div className="flex gap-2 mt-2">
+                    {/* Retry Button for retryable errors */}
+                    {error.retryable && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRetry}
+                        disabled={isSubmitting}
+                        className="h-8 text-xs"
+                      >
+                        <RefreshCw className="w-3 h-3 mr-1" />
+                        Retry
+                      </Button>
+                    )}
+                    
+                    {/* Dismiss Button */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setError(null)}
+                      disabled={isSubmitting}
+                      className="h-8 text-xs"
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

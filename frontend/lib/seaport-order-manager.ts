@@ -183,7 +183,7 @@ export class OrderManager {
     ];
 
     // Add platform fee recipient if fee > 0
-    if (platformFee > 0n) {
+    if (platformFee > BigInt(0)) {
       consideration = this.addPlatformFeeRecipient(consideration, {
         itemType: ItemType.ERC20,
         token: params.creatorToken,
@@ -267,7 +267,7 @@ export class OrderManager {
     ];
 
     // Add platform fee recipient if fee > 0
-    if (platformFee > 0n) {
+    if (platformFee > BigInt(0)) {
       consideration = this.addPlatformFeeRecipient(consideration, {
         itemType: ItemType.ERC20,
         token: params.creatorToken,
@@ -487,7 +487,7 @@ export class OrderManager {
     feeItem: ConsiderationItem
   ): ConsiderationItem[] {
     // Only add if fee amount is greater than 0
-    if (BigInt(feeItem.startAmount) > 0n) {
+    if (BigInt(feeItem.startAmount) > BigInt(0)) {
       return [...consideration, feeItem];
     }
     return consideration;

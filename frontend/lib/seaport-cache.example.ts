@@ -3,6 +3,7 @@
 // This file demonstrates how to use the SeaportCache for optimal
 // marketplace performance.
 
+import React from 'react';
 import { getSeaportCache, CacheType } from './seaport-cache';
 import type { Address, Hash } from 'viem';
 
@@ -268,7 +269,7 @@ class SeaportServiceWithCache {
 
   private async checkApprovalOnChain(owner: Address, spender: Address, tokenAddress: Address) {
     // Implementation here
-    return { owner, spender, tokenAddress, isApproved: false };
+    return { owner, spender, tokenAddress, isApproved: false, allowance: '0' };
   }
 }
 
@@ -319,7 +320,7 @@ async function exampleManualCleanup() {
 // Example React hook that uses the cache
 function useSeaportOrder(orderHash: Hash) {
   const cache = getSeaportCache();
-  const [order, setOrder] = React.useState(null);
+  const [order, setOrder] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {

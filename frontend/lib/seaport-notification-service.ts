@@ -7,7 +7,9 @@
  * Requirements: 13.1, 13.2, 13.3, 13.4, 13.5
  */
 
+import React from 'react';
 import { toast } from '@/hooks/use-toast';
+import { ToastAction } from '@/components/ui/toast';
 import { 
   SeaportError,
   WalletNotConnectedError,
@@ -38,10 +40,8 @@ export interface NotificationOptions {
   description?: string;
   variant?: 'default' | 'destructive';
   duration?: number;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
+  actionLabel?: string;
+  actionOnClick?: () => void;
 }
 
 export interface SuccessNotificationOptions {
@@ -98,7 +98,12 @@ export class SeaportNotificationService {
       description: options.description,
       variant: options.variant || 'destructive',
       duration: options.duration || 5000,
-      action: options.action,
+      action: options.actionLabel && options.actionOnClick ? (
+        React.createElement(ToastAction, {
+          altText: options.actionLabel,
+          onClick: options.actionOnClick
+        }, options.actionLabel) as any
+      ) : undefined,
     });
 
     // Update throttle timestamp
@@ -130,12 +135,14 @@ export class SeaportNotificationService {
       description,
       variant: 'default',
       duration,
-      action: txHash ? {
-        label: 'View Transaction',
-        onClick: () => {
-          window.open(this.getExplorerUrl(txHash), '_blank');
-        },
-      } : undefined,
+      action: txHash ? (
+        React.createElement(ToastAction, {
+          altText: 'View Transaction',
+          onClick: () => {
+            window.open(this.getExplorerUrl(txHash), '_blank');
+          }
+        }, 'View Transaction') as any
+      ) : undefined,
     });
   }
 
@@ -149,13 +156,13 @@ export class SeaportNotificationService {
       description: error.getUserMessage(),
       variant: 'destructive',
       duration: 5000,
-      action: {
-        label: 'Connect Wallet',
+      action: React.createElement(ToastAction, {
+        altText: 'Connect Wallet',
         onClick: () => {
           // Trigger wallet connection modal
           window.dispatchEvent(new CustomEvent('open-wallet-modal'));
-        },
-      },
+        }
+      }, 'Connect Wallet') as any,
     });
   }
 
@@ -169,13 +176,13 @@ export class SeaportNotificationService {
       description: error.getUserMessage(),
       variant: 'destructive',
       duration: 7000,
-      action: {
-        label: 'Get Tokens',
+      action: React.createElement(ToastAction, {
+        altText: 'Get Tokens',
         onClick: () => {
           // Navigate to token acquisition page
           window.location.href = '/market-place';
-        },
-      },
+        }
+      }, 'Get Tokens') as any,
     });
   }
 
@@ -202,15 +209,15 @@ export class SeaportNotificationService {
       description: error.getUserMessage(),
       variant: 'default',
       duration: 7000,
-      action: {
-        label: 'Approve',
+      action: React.createElement(ToastAction, {
+        altText: 'Approve',
         onClick: () => {
           // Trigger approval flow
           window.dispatchEvent(new CustomEvent('request-approval', {
             detail: { tokenType: error.tokenType, address: error.address }
           }));
-        },
-      },
+        }
+      }, 'Approve') as any,
     });
   }
 
@@ -224,10 +231,10 @@ export class SeaportNotificationService {
       description: error.getUserMessage(),
       variant: 'destructive',
       duration: 7000,
-      action: retryFn ? {
-        label: 'Retry',
-        onClick: retryFn,
-      } : undefined,
+      action: retryFn ? React.createElement(ToastAction, {
+        altText: 'Retry',
+        onClick: retryFn
+      }, 'Retry') as any : undefined,
     });
   }
 
@@ -240,12 +247,12 @@ export class SeaportNotificationService {
       description: `${operation} is being processed. Please wait...`,
       variant: 'default',
       duration: 10000,
-      action: txHash ? {
-        label: 'View Transaction',
+      action: txHash ? React.createElement(ToastAction, {
+        altText: 'View Transaction',
         onClick: () => {
           window.open(this.getExplorerUrl(txHash), '_blank');
-        },
-      } : undefined,
+        }
+      }, 'View Transaction') as any : undefined,
     });
   }
 
@@ -362,10 +369,8 @@ export class SeaportNotificationService {
         return {
           ...baseOptions,
           title: '🔌 Wallet Error',
-          action: {
-            label: 'Connect Wallet',
-            onClick: () => window.dispatchEvent(new CustomEvent('open-wallet-modal')),
-          },
+          actionLabel: 'Connect Wallet',
+          actionOnClick: () => window.dispatchEvent(new CustomEvent('open-wallet-modal')),
         };
 
       case 'balance':
@@ -373,10 +378,8 @@ export class SeaportNotificationService {
           ...baseOptions,
           title: '💰 Insufficient Balance',
           duration: 7000,
-          action: {
-            label: 'Get Tokens',
-            onClick: () => window.location.href = '/market-place',
-          },
+          actionLabel: 'Get Tokens',
+          actionOnClick: () => window.location.href = '/market-place',
         };
 
       case 'trading_window':
@@ -398,10 +401,8 @@ export class SeaportNotificationService {
           ...baseOptions,
           title: '❌ Transaction Failed',
           duration: 7000,
-          action: parsedError.context?.txHash ? {
-            label: 'View Transaction',
-            onClick: () => window.open(this.getExplorerUrl(parsedError.context!.txHash!), '_blank'),
-          } : undefined,
+          actionLabel: parsedError.context?.txHash ? 'View Transaction' : undefined,
+          actionOnClick: parsedError.context?.txHash ? () => window.open(this.getExplorerUrl(parsedError.context!.txHash!), '_blank') : undefined,
         };
 
       case 'approval':

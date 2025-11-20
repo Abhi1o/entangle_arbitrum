@@ -12,3 +12,19 @@ export {
   DEFAULT_TTL,
   type CacheKey
 } from './marketplace-cache';
+export {
+  ErrorHandler,
+  type RetryConfig,
+  type ErrorContext,
+  type BlockRange,
+} from './error-handler';
+export {
+  BlockRangePaginator,
+  type BlockRangePaginatorConfig,
+  type BlockRangeChunk,
+} from './block-range-paginator';
+export {
+  PollingEventListener,
+  type PollingConfig,
+  type PollingSubscription,
+} from './polling-event-listener';

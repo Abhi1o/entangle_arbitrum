@@ -112,49 +112,43 @@ export function useTransactionState(): UseTransactionStateReturn {
       
       // State: Pending (transaction submitted)
       updateState('pending', {
-        hash: receipt.transactionHash,
-        from: receipt.from,
-        to: receipt.to,
+        hash: receipt.transactionHash || undefined,
+        from: receipt.from || undefined,
+        to: receipt.to || undefined,
         retryCount: currentRetryCount
       });
       onStateChange?.('pending', {
-        hash: receipt.transactionHash,
-        from: receipt.from,
-        to: receipt.to,
+        hash: receipt.transactionHash || undefined,
+        from: receipt.from || undefined,
+        to: receipt.to || undefined,
         retryCount: currentRetryCount
       });
       
       // State: Confirming (waiting for confirmation)
       updateState('confirming', {
-        hash: receipt.transactionHash,
-        from: receipt.from,
-        to: receipt.to,
+        hash: receipt.transactionHash || undefined,
+        from: receipt.from || undefined,
+        to: receipt.to || undefined,
         retryCount: currentRetryCount
       });
       onStateChange?.('confirming', {
-        hash: receipt.transactionHash,
-        from: receipt.from,
-        to: receipt.to,
+        hash: receipt.transactionHash || undefined,
+        from: receipt.from || undefined,
+        to: receipt.to || undefined,
         retryCount: currentRetryCount
       });
       
       // Check if transaction was successful
       if (receipt.status === 'reverted') {
-        throw new MarketplaceError(
-          MarketplaceErrorCode.TRANSACTION_FAILED,
-          'Transaction was reverted by the contract',
-          { receipt },
-          true,
-          true
-        );
+        throw new Error('Transaction was reverted by the contract');
       }
       
       // State: Success
       const successMetadata: TransactionMetadata = {
-        hash: receipt.transactionHash,
+        hash: receipt.transactionHash || undefined,
         blockNumber: Number(receipt.blockNumber),
-        from: receipt.from,
-        to: receipt.to,
+        from: receipt.from || undefined,
+        to: receipt.to || undefined,
         gasUsed: receipt.gasUsed.toString(),
         effectiveGasPrice: receipt.effectiveGasPrice?.toString(),
         retryCount: currentRetryCount
@@ -196,8 +190,8 @@ export function useTransactionState(): UseTransactionStateReturn {
       }
       
       // Determine if error is retryable
-      const isRetryable = error instanceof MarketplaceError 
-        ? error.retryable 
+      const isRetryable = (error as any).retryable !== undefined 
+        ? (error as any).retryable 
         : true;
       
       // Check if we should retry
@@ -205,8 +199,8 @@ export function useTransactionState(): UseTransactionStateReturn {
       
       const errorMetadata: TransactionMetadata = {
         error,
-        errorMessage: error instanceof MarketplaceError 
-          ? error.getUserMessage() 
+        errorMessage: (error as any).getUserMessage 
+          ? (error as any).getUserMessage() 
           : error.message || 'Transaction failed',
         retryable: isRetryable,
         retryCount: currentRetryCount,

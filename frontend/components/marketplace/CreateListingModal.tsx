@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Tag, AlertCircle, Clock, DollarSign, CheckCircle2, Loader2 } from 'lucide-react';
+import { Tag, AlertCircle, Clock, DollarSign, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { MarketplaceError } from '@/lib/marketplace-service';
 
 interface CreateListingModalProps {
   isOpen: boolean;
@@ -55,14 +56,17 @@ export default function CreateListingModal({
   const [price, setPrice] = useState<string>('');
   const [internalIsSubmitting, setInternalIsSubmitting] = useState<boolean>(false);
   const [isApproving, setIsApproving] = useState<boolean>(false);
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState<MarketplaceError | null>(null);
+  const [approvalError, setApprovalError] = useState<MarketplaceError | null>(null);
   const [approved, setApproved] = useState<boolean>(!needsApproval);
+  const [approvalStatus, setApprovalStatus] = useState<'idle' | 'pending' | 'success' | 'error'>('idle');
   
   const isSubmitting = externalIsSubmitting || internalIsSubmitting;
 
   // Reset approved state when needsApproval changes
   useEffect(() => {
     setApproved(!needsApproval);
+    setApprovalStatus(!needsApproval ? 'success' : 'idle');
   }, [needsApproval]);
 
   // Calculate platform fee
@@ -102,29 +106,54 @@ export default function CreateListingModal({
 
   // Validate price
   const validatePrice = (value: string): boolean => {
-    setError('');
+    setError(null);
 
     if (!value || value.trim() === '') {
-      setError('Price is required');
+      setError(new MarketplaceError(
+        'INVALID_PRICE' as any,
+        'Price is required',
+        undefined,
+        false,
+        false
+      ));
       return false;
     }
 
     const priceNum = parseFloat(value);
 
     if (isNaN(priceNum)) {
-      setError('Please enter a valid number');
+      setError(new MarketplaceError(
+        'INVALID_PRICE' as any,
+        'Please enter a valid number',
+        undefined,
+        false,
+        false
+      ));
       return false;
     }
 
     if (priceNum <= 0) {
-      setError('Price must be greater than 0');
+      setError(new MarketplaceError(
+        'INVALID_PRICE' as any,
+        'Price must be greater than 0',
+        undefined,
+        false,
+        false
+      ));
       return false;
     }
 
     // Check if trading window has expired
     const now = Math.floor(Date.now() / 1000);
     if (now >= tradingWindowExpiresAt) {
-      setError('Trading window has expired');
+      setError(new MarketplaceError(
+        'TRADING_WINDOW_EXPIRED' as any,
+        'Trading window has expired',
+        undefined,
+        false,
+        false,
+        'You can only list NFTs during the active trading window'
+      ));
       return false;
     }
 
@@ -136,13 +165,19 @@ export default function CreateListingModal({
     if (!onApprove) return;
 
     setIsApproving(true);
-    setError('');
+    setApprovalError(null);
+    setApprovalStatus('pending');
 
     try {
       await onApprove();
       setApproved(true);
+      setApprovalStatus('success');
     } catch (err: any) {
-      setError(err.message || 'Failed to approve NFT');
+      const marketplaceError = err instanceof MarketplaceError 
+        ? err 
+        : MarketplaceError.fromError(err);
+      setApprovalError(marketplaceError);
+      setApprovalStatus('error');
     } finally {
       setIsApproving(false);
     }
@@ -155,12 +190,19 @@ export default function CreateListingModal({
     }
 
     if (!approved) {
-      setError('Please approve NFT transfer first');
+      setError(new MarketplaceError(
+        'APPROVAL_FAILED' as any,
+        'Please approve NFT transfer first',
+        undefined,
+        false,
+        false,
+        'Click the "Approve NFT" button above to continue'
+      ));
       return;
     }
 
     setInternalIsSubmitting(true);
-    setError('');
+    setError(null);
 
     try {
       await onSubmit(price);
@@ -169,10 +211,14 @@ export default function CreateListingModal({
       if (!externalIsSubmitting) {
         setPrice('');
         setApproved(!needsApproval);
+        setApprovalStatus(!needsApproval ? 'success' : 'idle');
         onClose();
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to create listing');
+      const marketplaceError = err instanceof MarketplaceError 
+        ? err 
+        : MarketplaceError.fromError(err);
+      setError(marketplaceError);
     } finally {
       setInternalIsSubmitting(false);
     }
@@ -181,10 +227,17 @@ export default function CreateListingModal({
   const handleClose = () => {
     if (!isSubmitting && !isApproving) {
       setPrice('');
-      setError('');
+      setError(null);
+      setApprovalError(null);
       setApproved(!needsApproval);
+      setApprovalStatus(!needsApproval ? 'success' : 'idle');
       onClose();
     }
+  };
+
+  const handleRetry = () => {
+    setError(null);
+    handleSubmit();
   };
 
   const platformFee = calculatePlatformFee(price);
@@ -246,7 +299,7 @@ export default function CreateListingModal({
                 value={price}
                 onChange={(e) => {
                   setPrice(e.target.value);
-                  if (error) setError('');
+                  if (error) setError(null);
                 }}
                 onBlur={(e) => validatePrice(e.target.value)}
                 disabled={isSubmitting || isApproving}
@@ -262,12 +315,6 @@ export default function CreateListingModal({
                 {creatorTokenSymbol}
               </div>
             </div>
-            {error && (
-              <div id="price-error" className="flex items-center gap-1 text-sm text-destructive" role="alert">
-                <AlertCircle className="w-4 h-4" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
           </div>
 
           {/* Fee Breakdown */}
@@ -301,36 +348,89 @@ export default function CreateListingModal({
 
           {/* NFT Approval Section */}
           {needsApproval && !approved && (
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
-              <div className="flex items-start gap-2 mb-3">
-                <AlertCircle className="w-4 h-4 text-blue-500 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-1">
-                    NFT Approval Required
-                  </p>
-                  <p className="text-xs text-muted-foreground mb-3">
-                    You need to approve Seaport to transfer your NFT. This is a one-time approval per NFT.
-                  </p>
-                  <Button
-                    size="sm"
-                    onClick={handleApprove}
-                    disabled={isApproving || isSubmitting}
-                    className="w-full min-h-[44px]"
-                  >
-                    {isApproving ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
-                        <span>Approving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 mr-2" aria-hidden="true" />
-                        <span>Approve NFT</span>
-                      </>
+            <div className="space-y-3">
+              <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
+                <div className="flex items-start gap-2 mb-3">
+                  <AlertCircle className="w-4 h-4 text-blue-500 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-1">
+                      NFT Approval Required
+                    </p>
+                    <p className="text-xs text-muted-foreground mb-3">
+                      You need to approve Seaport to transfer your NFT. This is a one-time approval per NFT.
+                    </p>
+                    
+                    {/* Approval Status Indicator */}
+                    {approvalStatus === 'pending' && (
+                      <div className="flex items-center gap-2 mb-3 text-xs text-blue-600">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span>Waiting for approval transaction...</span>
+                      </div>
                     )}
-                  </Button>
+                    
+                    <Button
+                      size="sm"
+                      onClick={handleApprove}
+                      disabled={isApproving || isSubmitting}
+                      className="w-full min-h-[44px]"
+                    >
+                      {isApproving ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                          <span>Approving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 mr-2" aria-hidden="true" />
+                          <span>Approve NFT</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </div>
+              
+              {/* Approval Error Display */}
+              {approvalError && (
+                <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                  <AlertCircle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <p className="text-sm font-medium text-destructive">
+                      {approvalError.getUserMessage()}
+                    </p>
+                    
+                    {approvalError.getSuggestedAction() && (
+                      <p className="text-xs text-muted-foreground">
+                        💡 {approvalError.getSuggestedAction()}
+                      </p>
+                    )}
+                    
+                    <div className="flex gap-2 mt-2">
+                      {approvalError.retryable && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleApprove}
+                          disabled={isApproving}
+                          className="h-8 text-xs"
+                        >
+                          <RefreshCw className="w-3 h-3 mr-1" />
+                          Retry Approval
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setApprovalError(null)}
+                        disabled={isApproving}
+                        className="h-8 text-xs"
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -342,6 +442,48 @@ export default function CreateListingModal({
                 <span className="text-sm font-medium text-green-700 dark:text-green-400">
                   NFT Approved Successfully
                 </span>
+              </div>
+            </div>
+          )}
+          
+          {/* Transaction Error Display */}
+          {error && (
+            <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+              <AlertCircle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
+              <div className="flex-1 space-y-2">
+                <p className="text-sm font-medium text-destructive">
+                  {error.getUserMessage()}
+                </p>
+                
+                {error.getSuggestedAction() && (
+                  <p className="text-xs text-muted-foreground">
+                    💡 {error.getSuggestedAction()}
+                  </p>
+                )}
+                
+                <div className="flex gap-2 mt-2">
+                  {error.retryable && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRetry}
+                      disabled={isSubmitting}
+                      className="h-8 text-xs"
+                    >
+                      <RefreshCw className="w-3 h-3 mr-1" />
+                      Retry
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setError(null)}
+                    disabled={isSubmitting}
+                    className="h-8 text-xs"
+                  >
+                    Dismiss
+                  </Button>
+                </div>
               </div>
             </div>
           )}

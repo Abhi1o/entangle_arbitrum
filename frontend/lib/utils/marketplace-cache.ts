@@ -32,7 +32,7 @@ export type CacheKey =
 export const DEFAULT_TTL = {
   LISTING: 30000,      // 30 seconds
   OFFERS: 30000,       // 30 seconds
-  HISTORY: 60000,      // 1 minute
+  HISTORY: 300000,     // 5 minutes (Requirement 5.2)
   WINDOW: 10000,       // 10 seconds
   BALANCE: 15000,      // 15 seconds
 };
@@ -117,6 +117,74 @@ class MarketplaceCacheManager {
     }
 
     keysToDelete.forEach(key => this.cache.delete(key));
+  }
+
+  /**
+   * Invalidate cache on new events
+   * Clears relevant cache entries when new marketplace events occur
+   * Requirements: 5.4
+   * 
+   * @param tokenId - Token ID affected by the event
+   * @param eventType - Type of event ('listing' | 'offer' | 'trade' | 'cancel')
+   */
+  invalidateOnEvent(tokenId: string, eventType: 'listing' | 'offer' | 'trade' | 'cancel'): void {
+    console.log(`🔄 Invalidating cache for token ${tokenId} due to ${eventType} event`);
+    
+    // Always invalidate history on any event
+    this.delete(`history:${tokenId}` as CacheKey);
+    
+    // Invalidate specific caches based on event type
+    switch (eventType) {
+      case 'listing':
+        // New listing created - invalidate listing cache
+        this.delete(`listing:${tokenId}` as CacheKey);
+        break;
+        
+      case 'offer':
+        // New offer created - invalidate offers cache
+        this.delete(`offers:${tokenId}` as CacheKey);
+        break;
+        
+      case 'trade':
+        // Trade executed - invalidate all caches for this token
+        this.clearToken(tokenId);
+        break;
+        
+      case 'cancel':
+        // Listing or offer cancelled - invalidate both
+        this.delete(`listing:${tokenId}` as CacheKey);
+        this.delete(`offers:${tokenId}` as CacheKey);
+        break;
+    }
+    
+    console.log(`✅ Cache invalidated for token ${tokenId}`);
+  }
+
+  /**
+   * Generate cache key for trade history
+   * Requirements: 5.3
+   * 
+   * @param tokenId - Token ID
+   * @param options - Optional query parameters
+   * @returns Cache key for trade history
+   */
+  static generateHistoryKey(tokenId: string, options?: {
+    fromBlock?: number;
+    toBlock?: number;
+    maxBlocks?: number;
+  }): CacheKey {
+    // If no options provided, use simple key
+    if (!options || (!options.fromBlock && !options.toBlock && !options.maxBlocks)) {
+      return `history:${tokenId}`;
+    }
+    
+    // Include query parameters in cache key for more granular caching
+    const parts = [tokenId];
+    if (options.fromBlock) parts.push(`from:${options.fromBlock}`);
+    if (options.toBlock) parts.push(`to:${options.toBlock}`);
+    if (options.maxBlocks) parts.push(`max:${options.maxBlocks}`);
+    
+    return `history:${parts.join(':')}` as CacheKey;
   }
 
   /**

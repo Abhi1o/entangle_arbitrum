@@ -21,12 +21,12 @@ const Footer = () => {
             <div className="flex items-center gap-3 sm:gap-4">
               {["x", "telegram", "discord", "reddit", "github", "linkedin"].map((social) => (
                 <Link key={social} href="#" className="text-text-med hover:text-white">
-                                    <Image 
-                    src={`/assets/home-page/socials/${social}.svg`} 
-                    alt={social} 
-                    width={15} 
-                    height={15} 
-                    className="w-auto h-auto"
+                  <Image
+                    src={`/assets/home-page/socials/${social}.svg`}
+                    alt={social}
+                    width={15}
+                    height={15}
+                    style={{ width: 'auto', height: 'auto' }}
                   />
                 </Link>
               ))}

@@ -10,6 +10,9 @@
 import { type PublicClient, type Address, type Log } from 'viem';
 import { EventListenerManagerImpl, type EventSubscription } from './event-listener-manager';
 import { getSeaportConfig } from './seaport-config';
+import { PollingEventListener } from './utils/polling-event-listener';
+import { seaportQueryConfig } from './config/seaport-query-config';
+import { logError, logInfo, logWarning, logRpcError } from './error-logger';
 
 // ============================================================================
 // TYPES AND INTERFACES
@@ -180,8 +183,12 @@ export class SeaportEventListener {
   private publicClient: PublicClient | null = null;
   private seaportAddress: Address | null = null;
   private eventListenerManager: EventListenerManagerImpl;
+  private pollingEventListener: PollingEventListener | null = null;
   private eventCache: Map<string, EventCacheEntry> = new Map();
   private readonly cacheTTL = 30000; // 30 seconds cache TTL (Requirements: 20.1, 20.2)
+  
+  // Track polling subscription IDs for cleanup
+  private pollingSubscriptions = new Map<string, string>(); // subscriptionId -> pollingId
 
   constructor() {
     this.eventListenerManager = new EventListenerManagerImpl();
@@ -195,6 +202,8 @@ export class SeaportEventListener {
   /**
    * Initialize event listener with public client
    * 
+   * Requirements: 3.1 - Use polling instead of filters
+   * 
    * @param publicClient - Viem public client for blockchain interaction
    * @param network - Network to use (fuji or mainnet)
    */
@@ -205,10 +214,26 @@ export class SeaportEventListener {
     const config = getSeaportConfig(network);
     this.seaportAddress = config.seaportAddress as Address;
 
-    console.log('✅ SeaportEventListener initialized', {
-      network,
-      seaportAddress: this.seaportAddress
+    // Initialize polling event listener with configuration
+    // Requirements: 3.1, 3.2
+    const queryConfig = seaportQueryConfig.getConfig();
+    this.pollingEventListener = new PollingEventListener(publicClient, {
+      pollInterval: queryConfig.pollInterval,
+      blocksPerPoll: queryConfig.blocksPerPoll,
+      maxRetries: queryConfig.maxRetries,
+      backoffMultiplier: queryConfig.backoffMultiplier,
     });
+
+    logInfo(
+      'SeaportEventListener initialized with polling strategy',
+      'SeaportEventListener',
+      {
+        network,
+        seaportAddress: this.seaportAddress,
+        pollInterval: queryConfig.pollInterval,
+        blocksPerPoll: queryConfig.blocksPerPoll,
+      }
+    );
   }
 
   /**
@@ -227,24 +252,29 @@ export class SeaportEventListener {
   // ============================================================================
 
   /**
-   * Subscribe to OrderFulfilled events
+   * Subscribe to OrderFulfilled events using polling strategy
    * Emitted when an order is successfully fulfilled (trade executed)
    * 
-   * Requirements: 12.1, 12.2, 12.3
+   * Requirements: 3.1, 3.2, 3.3, 3.4 - Use polling instead of filters
    * 
    * @param callback - Function to call when event is received
    * @param options - Optional filters (tokenId, userAddress, orderHash)
    * @returns Subscription ID for later unsubscribe
    */
-  subscribeToOrderFulfilled(
+  async subscribeToOrderFulfilled(
     callback: (event: OrderFulfilledEvent) => void,
     options?: SubscriptionOptions
-  ): string {
+  ): Promise<string> {
     this.ensureInitialized();
 
-    console.log('📝 Subscribing to OrderFulfilled events', options);
+    logInfo(
+      'Subscribing to OrderFulfilled events with polling',
+      'SeaportEventListener',
+      options
+    );
 
     // Create event handler that processes logs
+    // Requirements: 3.3 - Invoke callbacks on new events
     const handler = (log: any) => {
       try {
         const event = this.parseOrderFulfilledEvent(log);
@@ -281,54 +311,83 @@ export class SeaportEventListener {
         // Cache event (Requirements: 20.1, 20.2)
         this.cacheEvent(event.orderHash, event);
 
-        // Call user callback
+        // Call user callback (Requirements: 3.3)
         callback(event);
-      } catch (error) {
-        console.error('❌ Error processing OrderFulfilled event:', error);
+      } catch (error: any) {
+        // Requirements: 3.4 - Handle errors gracefully
+        logError(
+          error,
+          'SeaportEventListener',
+          {
+            operation: 'OrderFulfilled callback',
+            options,
+          }
+        );
       }
     };
 
-    // Register subscription using event listener manager
-    const subscription: EventSubscription = {
-      eventName: 'OrderFulfilled',
-      tokenId: options?.tokenId,
-      handler
-    };
+    try {
+      // Start polling for events (Requirements: 3.1, 3.2)
+      const pollingId = await this.pollingEventListener!.startPolling(
+        'OrderFulfilled',
+        this.seaportAddress!,
+        SEAPORT_EVENTS_ABI,
+        handler,
+        options?.tokenId ? { tokenId: BigInt(options.tokenId) } : undefined
+      );
 
-    // Subscribe using the public client
-    const subscriptionId = this.eventListenerManager.subscribe(
-      this.publicClient!,
-      this.seaportAddress!,
-      SEAPORT_EVENTS_ABI,
-      'OrderFulfilled',
-      handler,
-      { tokenId: options?.tokenId }
-    );
+      // Generate subscription ID for backward compatibility
+      const subscriptionId = `sub_orderfulfilled_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      // Track polling subscription for cleanup (Requirements: 3.5)
+      this.pollingSubscriptions.set(subscriptionId, pollingId);
 
-    console.log('✅ Subscribed to OrderFulfilled events:', subscriptionId);
+      logInfo(
+        'Subscribed to OrderFulfilled events with polling',
+        'SeaportEventListener',
+        { subscriptionId, pollingId }
+      );
 
-    return subscriptionId;
+      return subscriptionId;
+
+    } catch (error: any) {
+      // Requirements: 3.4 - Handle errors and provide recovery
+      logError(
+        error,
+        'SeaportEventListener',
+        {
+          operation: 'subscribeToOrderFulfilled',
+          options,
+        }
+      );
+      throw error;
+    }
   }
 
   /**
-   * Subscribe to OrderCancelled events
+   * Subscribe to OrderCancelled events using polling strategy
    * Emitted when an order is cancelled
    * 
-   * Requirements: 12.1, 12.2, 12.3
+   * Requirements: 3.1, 3.2, 3.3, 3.4 - Use polling instead of filters
    * 
    * @param callback - Function to call when event is received
    * @param options - Optional filters (userAddress, orderHash)
    * @returns Subscription ID for later unsubscribe
    */
-  subscribeToOrderCancelled(
+  async subscribeToOrderCancelled(
     callback: (event: OrderCancelledEvent) => void,
     options?: SubscriptionOptions
-  ): string {
+  ): Promise<string> {
     this.ensureInitialized();
 
-    console.log('📝 Subscribing to OrderCancelled events', options);
+    logInfo(
+      'Subscribing to OrderCancelled events with polling',
+      'SeaportEventListener',
+      options
+    );
 
     // Create event handler that processes logs
+    // Requirements: 3.3 - Invoke callbacks on new events
     const handler = (log: any) => {
       try {
         const event = this.parseOrderCancelledEvent(log);
@@ -352,46 +411,83 @@ export class SeaportEventListener {
         // Cache event (Requirements: 20.1, 20.2)
         this.cacheEvent(event.orderHash, event);
 
-        // Call user callback
+        // Call user callback (Requirements: 3.3)
         callback(event);
-      } catch (error) {
-        console.error('❌ Error processing OrderCancelled event:', error);
+      } catch (error: any) {
+        // Requirements: 3.4 - Handle errors gracefully
+        logError(
+          error,
+          'SeaportEventListener',
+          {
+            operation: 'OrderCancelled callback',
+            options,
+          }
+        );
       }
     };
 
-    // Subscribe using the public client
-    const subscriptionId = this.eventListenerManager.subscribe(
-      this.publicClient!,
-      this.seaportAddress!,
-      SEAPORT_EVENTS_ABI,
-      'OrderCancelled',
-      handler
-    );
+    try {
+      // Start polling for events (Requirements: 3.1, 3.2)
+      const pollingId = await this.pollingEventListener!.startPolling(
+        'OrderCancelled',
+        this.seaportAddress!,
+        SEAPORT_EVENTS_ABI,
+        handler,
+        options?.tokenId ? { tokenId: BigInt(options.tokenId) } : undefined
+      );
 
-    console.log('✅ Subscribed to OrderCancelled events:', subscriptionId);
+      // Generate subscription ID for backward compatibility
+      const subscriptionId = `sub_ordercancelled_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      // Track polling subscription for cleanup (Requirements: 3.5)
+      this.pollingSubscriptions.set(subscriptionId, pollingId);
 
-    return subscriptionId;
+      logInfo(
+        'Subscribed to OrderCancelled events with polling',
+        'SeaportEventListener',
+        { subscriptionId, pollingId }
+      );
+
+      return subscriptionId;
+
+    } catch (error: any) {
+      // Requirements: 3.4 - Handle errors and provide recovery
+      logError(
+        error,
+        'SeaportEventListener',
+        {
+          operation: 'subscribeToOrderCancelled',
+          options,
+        }
+      );
+      throw error;
+    }
   }
 
   /**
-   * Subscribe to OrderValidated events
+   * Subscribe to OrderValidated events using polling strategy
    * Emitted when an order is validated on-chain
    * 
-   * Requirements: 12.1, 12.2, 12.3
+   * Requirements: 3.1, 3.2, 3.3, 3.4 - Use polling instead of filters
    * 
    * @param callback - Function to call when event is received
    * @param options - Optional filters (userAddress, orderHash)
    * @returns Subscription ID for later unsubscribe
    */
-  subscribeToOrderValidated(
+  async subscribeToOrderValidated(
     callback: (event: OrderValidatedEvent) => void,
     options?: SubscriptionOptions
-  ): string {
+  ): Promise<string> {
     this.ensureInitialized();
 
-    console.log('📝 Subscribing to OrderValidated events', options);
+    logInfo(
+      'Subscribing to OrderValidated events with polling',
+      'SeaportEventListener',
+      options
+    );
 
     // Create event handler that processes logs
+    // Requirements: 3.3 - Invoke callbacks on new events
     const handler = (log: any) => {
       try {
         const event = this.parseOrderValidatedEvent(log);
@@ -415,25 +511,57 @@ export class SeaportEventListener {
         // Cache event (Requirements: 20.1, 20.2)
         this.cacheEvent(event.orderHash, event);
 
-        // Call user callback
+        // Call user callback (Requirements: 3.3)
         callback(event);
-      } catch (error) {
-        console.error('❌ Error processing OrderValidated event:', error);
+      } catch (error: any) {
+        // Requirements: 3.4 - Handle errors gracefully
+        logError(
+          error,
+          'SeaportEventListener',
+          {
+            operation: 'OrderValidated callback',
+            options,
+          }
+        );
       }
     };
 
-    // Subscribe using the public client
-    const subscriptionId = this.eventListenerManager.subscribe(
-      this.publicClient!,
-      this.seaportAddress!,
-      SEAPORT_EVENTS_ABI,
-      'OrderValidated',
-      handler
-    );
+    try {
+      // Start polling for events (Requirements: 3.1, 3.2)
+      const pollingId = await this.pollingEventListener!.startPolling(
+        'OrderValidated',
+        this.seaportAddress!,
+        SEAPORT_EVENTS_ABI,
+        handler,
+        options?.tokenId ? { tokenId: BigInt(options.tokenId) } : undefined
+      );
 
-    console.log('✅ Subscribed to OrderValidated events:', subscriptionId);
+      // Generate subscription ID for backward compatibility
+      const subscriptionId = `sub_ordervalidated_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      // Track polling subscription for cleanup (Requirements: 3.5)
+      this.pollingSubscriptions.set(subscriptionId, pollingId);
 
-    return subscriptionId;
+      logInfo(
+        'Subscribed to OrderValidated events with polling',
+        'SeaportEventListener',
+        { subscriptionId, pollingId }
+      );
+
+      return subscriptionId;
+
+    } catch (error: any) {
+      // Requirements: 3.4 - Handle errors and provide recovery
+      logError(
+        error,
+        'SeaportEventListener',
+        {
+          operation: 'subscribeToOrderValidated',
+          options,
+        }
+      );
+      throw error;
+    }
   }
 
   // ============================================================================
@@ -441,107 +569,173 @@ export class SeaportEventListener {
   // ============================================================================
 
   /**
-   * Subscribe to all events for a specific token
+   * Subscribe to all events for a specific token using polling strategy
    * Convenience method that subscribes to all event types filtered by tokenId
    * 
-   * Requirements: 12.1, 12.2, 12.3, 12.4
+   * Requirements: 3.1, 3.2, 3.3, 3.4 - Use polling instead of filters
    * 
    * @param tokenId - NFT token ID to filter events
    * @param handlers - Event handlers for each event type
-   * @returns Array of subscription IDs
+   * @returns Promise resolving to array of subscription IDs
    */
-  subscribeToTokenEvents(
+  async subscribeToTokenEvents(
     tokenId: string,
     handlers: SeaportEventHandlers
-  ): string[] {
+  ): Promise<string[]> {
     this.ensureInitialized();
 
-    console.log('📝 Subscribing to all events for token:', tokenId);
+    logInfo(
+      'Subscribing to all events for token with polling',
+      'SeaportEventListener',
+      { tokenId }
+    );
 
     const subscriptionIds: string[] = [];
 
-    // Subscribe to OrderFulfilled if handler provided
-    if (handlers.onOrderFulfilled) {
-      const id = this.subscribeToOrderFulfilled(
-        handlers.onOrderFulfilled,
-        { tokenId }
+    try {
+      // Subscribe to OrderFulfilled if handler provided
+      if (handlers.onOrderFulfilled) {
+        const id = await this.subscribeToOrderFulfilled(
+          handlers.onOrderFulfilled,
+          { tokenId }
+        );
+        subscriptionIds.push(id);
+      }
+
+      // Subscribe to OrderCancelled if handler provided
+      if (handlers.onOrderCancelled) {
+        const id = await this.subscribeToOrderCancelled(
+          handlers.onOrderCancelled,
+          { tokenId }
+        );
+        subscriptionIds.push(id);
+      }
+
+      // Subscribe to OrderValidated if handler provided
+      if (handlers.onOrderValidated) {
+        const id = await this.subscribeToOrderValidated(
+          handlers.onOrderValidated,
+          { tokenId }
+        );
+        subscriptionIds.push(id);
+      }
+
+      logInfo(
+        `Subscribed to ${subscriptionIds.length} event types for token`,
+        'SeaportEventListener',
+        { tokenId, subscriptionCount: subscriptionIds.length }
       );
-      subscriptionIds.push(id);
-    }
 
-    // Subscribe to OrderCancelled if handler provided
-    if (handlers.onOrderCancelled) {
-      const id = this.subscribeToOrderCancelled(
-        handlers.onOrderCancelled,
-        { tokenId }
+      return subscriptionIds;
+
+    } catch (error: any) {
+      // Requirements: 3.4 - Handle errors and provide recovery
+      logError(
+        error,
+        'SeaportEventListener',
+        {
+          operation: 'subscribeToTokenEvents',
+          tokenId,
+          subscriptionsCreated: subscriptionIds.length,
+        }
       );
-      subscriptionIds.push(id);
+      
+      // Clean up any subscriptions that were created before the error
+      for (const id of subscriptionIds) {
+        try {
+          this.unsubscribe(id);
+        } catch (cleanupError) {
+          // Ignore cleanup errors
+        }
+      }
+      
+      throw error;
     }
-
-    // Subscribe to OrderValidated if handler provided
-    if (handlers.onOrderValidated) {
-      const id = this.subscribeToOrderValidated(
-        handlers.onOrderValidated,
-        { tokenId }
-      );
-      subscriptionIds.push(id);
-    }
-
-    console.log(`✅ Subscribed to ${subscriptionIds.length} event types for token ${tokenId}`);
-
-    return subscriptionIds;
   }
 
   /**
-   * Subscribe to all events for a specific user
+   * Subscribe to all events for a specific user using polling strategy
    * Convenience method that subscribes to all event types filtered by user address
    * 
-   * Requirements: 12.1, 12.2, 12.3, 12.4
+   * Requirements: 3.1, 3.2, 3.3, 3.4 - Use polling instead of filters
    * 
    * @param userAddress - User address to filter events
    * @param handlers - Event handlers for each event type
-   * @returns Array of subscription IDs
+   * @returns Promise resolving to array of subscription IDs
    */
-  subscribeToUserEvents(
+  async subscribeToUserEvents(
     userAddress: Address,
     handlers: SeaportEventHandlers
-  ): string[] {
+  ): Promise<string[]> {
     this.ensureInitialized();
 
-    console.log('📝 Subscribing to all events for user:', userAddress);
+    logInfo(
+      'Subscribing to all events for user with polling',
+      'SeaportEventListener',
+      { userAddress }
+    );
 
     const subscriptionIds: string[] = [];
 
-    // Subscribe to OrderFulfilled if handler provided
-    if (handlers.onOrderFulfilled) {
-      const id = this.subscribeToOrderFulfilled(
-        handlers.onOrderFulfilled,
-        { userAddress }
+    try {
+      // Subscribe to OrderFulfilled if handler provided
+      if (handlers.onOrderFulfilled) {
+        const id = await this.subscribeToOrderFulfilled(
+          handlers.onOrderFulfilled,
+          { userAddress }
+        );
+        subscriptionIds.push(id);
+      }
+
+      // Subscribe to OrderCancelled if handler provided
+      if (handlers.onOrderCancelled) {
+        const id = await this.subscribeToOrderCancelled(
+          handlers.onOrderCancelled,
+          { userAddress }
+        );
+        subscriptionIds.push(id);
+      }
+
+      // Subscribe to OrderValidated if handler provided
+      if (handlers.onOrderValidated) {
+        const id = await this.subscribeToOrderValidated(
+          handlers.onOrderValidated,
+          { userAddress }
+        );
+        subscriptionIds.push(id);
+      }
+
+      logInfo(
+        `Subscribed to ${subscriptionIds.length} event types for user`,
+        'SeaportEventListener',
+        { userAddress, subscriptionCount: subscriptionIds.length }
       );
-      subscriptionIds.push(id);
-    }
 
-    // Subscribe to OrderCancelled if handler provided
-    if (handlers.onOrderCancelled) {
-      const id = this.subscribeToOrderCancelled(
-        handlers.onOrderCancelled,
-        { userAddress }
+      return subscriptionIds;
+
+    } catch (error: any) {
+      // Requirements: 3.4 - Handle errors and provide recovery
+      logError(
+        error,
+        'SeaportEventListener',
+        {
+          operation: 'subscribeToUserEvents',
+          userAddress,
+          subscriptionsCreated: subscriptionIds.length,
+        }
       );
-      subscriptionIds.push(id);
+      
+      // Clean up any subscriptions that were created before the error
+      for (const id of subscriptionIds) {
+        try {
+          this.unsubscribe(id);
+        } catch (cleanupError) {
+          // Ignore cleanup errors
+        }
+      }
+      
+      throw error;
     }
-
-    // Subscribe to OrderValidated if handler provided
-    if (handlers.onOrderValidated) {
-      const id = this.subscribeToOrderValidated(
-        handlers.onOrderValidated,
-        { userAddress }
-      );
-      subscriptionIds.push(id);
-    }
-
-    console.log(`✅ Subscribed to ${subscriptionIds.length} event types for user ${userAddress}`);
-
-    return subscriptionIds;
   }
 
   // ============================================================================
@@ -551,26 +745,69 @@ export class SeaportEventListener {
   /**
    * Unsubscribe from a specific event subscription
    * 
-   * Requirements: 12.4, 12.5
+   * Requirements: 3.5 - Stop polling and clean up resources
    * 
    * @param subscriptionId - Subscription ID returned from subscribe method
    */
   unsubscribe(subscriptionId: string): void {
-    console.log('🗑️ Unsubscribing from event:', subscriptionId);
-    this.eventListenerManager.unsubscribe(subscriptionId);
+    logInfo(
+      'Unsubscribing from event',
+      'SeaportEventListener',
+      { subscriptionId }
+    );
+
+    // Check if this is a polling subscription
+    const pollingId = this.pollingSubscriptions.get(subscriptionId);
+    
+    if (pollingId && this.pollingEventListener) {
+      // Stop polling (Requirements: 3.5)
+      this.pollingEventListener.stopPolling(pollingId);
+      this.pollingSubscriptions.delete(subscriptionId);
+      
+      logInfo(
+        'Stopped polling subscription',
+        'SeaportEventListener',
+        { subscriptionId, pollingId }
+      );
+    } else {
+      // Fallback to event listener manager for backward compatibility
+      this.eventListenerManager.unsubscribe(subscriptionId);
+    }
   }
 
   /**
    * Unsubscribe from all event subscriptions
    * Cleans up all active subscriptions and clears cache
    * 
-   * Requirements: 12.4, 12.5
+   * Requirements: 3.5 - Stop all polling and clean up resources
    */
   unsubscribeAll(): void {
-    console.log('🗑️ Unsubscribing from all events');
+    logInfo(
+      'Unsubscribing from all events',
+      'SeaportEventListener',
+      {
+        pollingSubscriptions: this.pollingSubscriptions.size,
+        legacySubscriptions: this.eventListenerManager.getSubscriptionCount(),
+      }
+    );
+
+    // Stop all polling subscriptions (Requirements: 3.5)
+    if (this.pollingEventListener) {
+      this.pollingEventListener.stopAll();
+      this.pollingSubscriptions.clear();
+    }
+
+    // Clear legacy subscriptions for backward compatibility
     this.eventListenerManager.clearAll();
+    
+    // Clear event cache
     this.eventCache.clear();
-    console.log('✅ All subscriptions cleared');
+    
+    logInfo(
+      'All subscriptions cleared',
+      'SeaportEventListener',
+      {}
+    );
   }
 
   // ============================================================================
@@ -799,14 +1036,33 @@ export class SeaportEventListener {
    * Clean up all resources
    * Should be called when component unmounts or service is destroyed
    * 
-   * Requirements: 12.4, 12.5
+   * Requirements: 3.5 - Clean up all polling resources
    */
   cleanup(): void {
-    console.log('🧹 Cleaning up SeaportEventListener');
+    logInfo(
+      'Cleaning up SeaportEventListener',
+      'SeaportEventListener',
+      {}
+    );
+
+    // Unsubscribe from all events (Requirements: 3.5)
     this.unsubscribeAll();
+    
+    // Clean up polling event listener
+    if (this.pollingEventListener) {
+      this.pollingEventListener.stopAll();
+      this.pollingEventListener = null;
+    }
+    
+    // Clear references
     this.publicClient = null;
     this.seaportAddress = null;
-    console.log('✅ SeaportEventListener cleanup complete');
+    
+    logInfo(
+      'SeaportEventListener cleanup complete',
+      'SeaportEventListener',
+      {}
+    );
   }
 }
 

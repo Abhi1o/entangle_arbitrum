@@ -23,6 +23,9 @@ export interface ErrorContext {
   userId?: string;
   walletAddress?: string;
   timestamp?: string;
+  blockRange?: { from: number | string; to: number | string };
+  errorType?: string;
+  errorMessage?: string;
   [key: string]: any;
 }
 
@@ -82,6 +85,43 @@ export class ErrorLogger {
       ErrorLogger.instance = new ErrorLogger();
     }
     return ErrorLogger.instance;
+  }
+
+  /**
+   * Log an RPC error with structured context including operation name, block range, and details
+   * Requirement 4.1: Ensure all RPC errors include operation name, block range, and details
+   * 
+   * @param error - The error object or message
+   * @param operation - Name of the RPC operation (e.g., 'getTradeHistory', 'queryFilter')
+   * @param blockRange - Block range being queried (optional)
+   * @param additionalContext - Additional context information
+   */
+  public logRpcError(
+    error: Error | string,
+    operation: string,
+    blockRange?: { from: number | string; to: number | string },
+    additionalContext?: ErrorContext
+  ): void {
+    const errorMessage = typeof error === 'string' ? error : error.message;
+    const errorCode = (error as any).code;
+    const errorName = (error as any).name;
+
+    // Build structured context for RPC errors
+    const rpcContext: ErrorContext = {
+      ...additionalContext,
+      operation,
+      blockRange: blockRange ? {
+        from: blockRange.from.toString(),
+        to: blockRange.to.toString(),
+      } : undefined,
+      errorType: errorName || 'RpcError',
+      errorMessage,
+      errorCode,
+      rpcOperation: true, // Flag to identify RPC errors
+    };
+
+    // Log using standard error logging with enhanced context
+    this.logError(error, 'RPC', rpcContext);
   }
 
   /**
@@ -565,6 +605,19 @@ export class PerformanceMonitor {
 // ============================================================================
 // Convenience Functions
 // ============================================================================
+
+/**
+ * Log an RPC error with structured context (convenience function)
+ * Requirement 4.1: Ensure all RPC errors include operation name, block range, and details
+ */
+export function logRpcError(
+  error: Error | string,
+  operation: string,
+  blockRange?: { from: number | string; to: number | string },
+  additionalContext?: ErrorContext
+): void {
+  ErrorLogger.getInstance().logRpcError(error, operation, blockRange, additionalContext);
+}
 
 /**
  * Log an error (convenience function)

@@ -51,7 +51,7 @@ export function useActiveAuctions(options: UseAuctionDBOptions = {}) {
       const response = await fetchActiveAuctions(actualLimit, offset);
 
       if (!response.success) {
-        throw new Error(response.error || 'Failed to fetch auctions');
+        throw new Error('error' in response ? response.error : 'Failed to fetch auctions');
       }
 
       // Transform database auctions to frontend format
@@ -85,7 +85,7 @@ export function useActiveAuctions(options: UseAuctionDBOptions = {}) {
       fetchActiveAuctions(prev.pagination.limit, newOffset)
         .then(response => {
           if (!response.success) {
-            throw new Error(response.error || 'Failed to fetch more auctions');
+            throw new Error('error' in response ? response.error : 'Failed to fetch more auctions');
           }
 
           const transformedAuctions = response.auctions.map(transformDBAuctionToFrontend);
@@ -157,7 +157,7 @@ export function useEndedAuctions(options: UseAuctionDBOptions = {}) {
       const response = await fetchEndedAuctions(actualLimit, offset);
 
       if (!response.success) {
-        throw new Error(response.error || 'Failed to fetch ended auctions');
+        throw new Error('error' in response ? response.error : 'Failed to fetch ended auctions');
       }
 
       // Transform database auctions to frontend format
@@ -191,7 +191,7 @@ export function useEndedAuctions(options: UseAuctionDBOptions = {}) {
       fetchEndedAuctions(prev.pagination.limit, newOffset)
         .then(response => {
           if (!response.success) {
-            throw new Error(response.error || 'Failed to fetch more ended auctions');
+            throw new Error('error' in response ? response.error : 'Failed to fetch more ended auctions');
           }
 
           const transformedAuctions = response.auctions.map(transformDBAuctionToFrontend);

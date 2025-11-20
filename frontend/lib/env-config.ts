@@ -29,9 +29,8 @@ interface EnvConfig {
   
   // Contract Addresses (Required for blockchain interactions)
   betaContractAddress: string;
-  betaCreatorToken: string;
   betaPoolManager: string;
-  nftMarketplaceAddress?: string;
+  nftContractAddress: string;
   
   // Seaport Protocol Configuration (Required for marketplace)
   seaportAddress: string;
@@ -67,6 +66,7 @@ const REQUIRED_ENV_VARS = [
   'NEXT_PUBLIC_FUJI_RPC_URL',
   'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS',
   'NEXT_PUBLIC_BETA_POOL_MANAGER',
+  'NEXT_PUBLIC_NFT_CONTRACT_ADDRESS',
   'NEXT_PUBLIC_SEAPORT_ADDRESS',
   'NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS',
   'NEXT_PUBLIC_PLATFORM_FEE_BPS',
@@ -174,8 +174,8 @@ function validateEnvConfig(): void {
   
   // Validate Ethereum addresses
   validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS, 'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS');
-
   validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_POOL_MANAGER, 'NEXT_PUBLIC_BETA_POOL_MANAGER');
+  validateEthereumAddress(process.env.NEXT_PUBLIC_NFT_CONTRACT_ADDRESS, 'NEXT_PUBLIC_NFT_CONTRACT_ADDRESS');
   validateEthereumAddress(process.env.NEXT_PUBLIC_SEAPORT_ADDRESS, 'NEXT_PUBLIC_SEAPORT_ADDRESS');
   validateEthereumAddress(process.env.NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS, 'NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS');
   validateEthereumAddress(process.env.NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT, 'NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT');
@@ -210,7 +210,7 @@ class EnvironmentConfig {
       fujiRpcUrl: process.env.NEXT_PUBLIC_FUJI_RPC_URL || '',
       betaContractAddress: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '',
       betaPoolManager: process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '',
-      nftMarketplaceAddress: process.env.NEXT_PUBLIC_NFT_MARKETPLACE_ADDRESS || undefined,
+      nftContractAddress: process.env.NEXT_PUBLIC_NFT_CONTRACT_ADDRESS || '',
       
       // Seaport Protocol Configuration
       seaportAddress: process.env.NEXT_PUBLIC_SEAPORT_ADDRESS || '',
@@ -345,13 +345,6 @@ class EnvironmentConfig {
   }
   
   /**
-   * Gets beta creator token address
-   */
-  public getBetaCreatorToken(): string {
-    return this.config.betaCreatorToken;
-  }
-  
-  /**
    * Gets beta pool manager address
    */
   public getBetaPoolManager(): string {
@@ -359,11 +352,13 @@ class EnvironmentConfig {
   }
   
   /**
-   * Gets NFT marketplace address (legacy)
+   * Gets NFT contract address (auction contract that mints NFTs)
    */
-  public getNftMarketplaceAddress(): string | undefined {
-    return this.config.nftMarketplaceAddress;
+  public getNftContractAddress(): string {
+    return this.config.nftContractAddress;
   }
+  
+
   
   /**
    * Gets Seaport contract address
@@ -486,8 +481,8 @@ class EnvironmentConfig {
       console.log('Fuji WebSocket:', this.config.fujiWsUrl || '✗ Not configured');
       console.log('WebSocket Enabled:', this.config.enableWebSocket);
       console.log('Contract Address:', this.config.betaContractAddress);
-      console.log('Creator Token:', this.config.betaCreatorToken);
       console.log('Pool Manager:', this.config.betaPoolManager);
+      console.log('NFT Contract Address:', this.config.nftContractAddress);
       console.log('Seaport Address:', this.config.seaportAddress);
       console.log('Conduit Controller:', this.config.conduitControllerAddress);
       console.log('Platform Fee:', `${this.config.platformFeeBps} bps (${this.getPlatformFeeDecimal() * 100}%)`);
