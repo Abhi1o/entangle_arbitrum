@@ -226,17 +226,22 @@ export class SeaportService {
       // Initialize OpenSea SDK with Avalanche Fuji configuration
       // Note: opensea-js uses Chain.Avalanche for both mainnet and testnet
       // The actual network is determined by the provider/signer
+      const apiKey = process.env.NEXT_PUBLIC_OPENSEA_API_KEY;
+
+      console.log('🔍 [DEBUG] OpenSea API Key:', apiKey ? '✅ Configured' : '❌ Missing');
+
       this.sdk = new OpenSeaSDK(
         signer,
         {
           chain: Chain.Avalanche,
-          // Note: OpenSea API may not support Fuji testnet directly
-          // For testnet, we'll use the SDK for order creation/fulfillment
-          // but may not have API access for order indexing
+          // Use API key from environment variable if available
+          // For testnet, the API may not support all features but the SDK
+          // will still work for order creation/fulfillment via contracts
+          ...(apiKey && { apiKey }),
         },
         (msg: string) => console.log(`[OpenSeaSDK] ${msg}`)
       );
-      console.log('✅ OpenSea SDK initialized');
+      console.log('✅ OpenSea SDK initialized', apiKey ? 'with API key' : '(contract-only mode)');
 
       // Mark as initialized
       this.initialized = true;
@@ -316,28 +321,102 @@ export class SeaportService {
       // Convert price to base units (wei)
       const priceInWei = ethers.parseUnits(params.price, decimals);
 
-      // Create listing using OpenSea SDK
-      // Use checksummed address format to match wallet provider
-      const order = await this.sdk!.createListing({
-        asset: {
-          tokenAddress: params.nftContract,
-          tokenId: params.tokenId
-        },
-        accountAddress: ethers.getAddress(params.sellerAddress),
-        amount: priceInWei.toString(),
-        quantity: 1, // Always 1 for ERC-721
-        expirationTime: tradingWindowEnd,
-        paymentTokenAddress: params.creatorToken,
-        includeOptionalCreatorFees: false // No creator fees for our use case
-      });
+      // Create listing using direct Seaport or OpenSea SDK based on network
+      const accountAddress = this.walletAdapter!.getAddress();
+      const isTestnet = this.config!.network.chain.id === 43113;
 
-      console.log('✅ Listing created:', order.orderHash);
+      console.log('🔍 [DEBUG] Creating listing on', isTestnet ? 'Fuji testnet' : 'mainnet');
+      console.log('🔧 [FIX APPLIED] Using wallet adapter address for listing:', accountAddress);
 
-      if (!order.orderHash) {
+      let orderHash: string;
+
+      if (isTestnet) {
+        // 🚀 TESTNET MODE: Direct Seaport integration bypassing OpenSea API
+        console.log('🔄 Using direct Seaport integration for testnet (bypassing OpenSea API)');
+
+        // Access the underlying Seaport instance from opensea-js
+        // @ts-ignore - accessing private property for testnet workaround
+        const seaport = this.sdk!.seaport;
+
+        if (!seaport) {
+          throw new Error('Seaport instance not available in SDK');
+        }
+
+        // Construct offer items (NFT being offered)
+        const offerItems = [{
+          itemType: 2, // ItemType.ERC721
+          token: params.nftContract,
+          identifier: params.tokenId
+        }];
+
+        // Construct consideration items (payment token requested + fees)
+        const considerationItems: any[] = [
+          // 1. The payment token we want to receive
+          {
+            token: params.creatorToken,
+            amount: priceInWei.toString(),
+            recipient: accountAddress
+          }
+        ];
+
+        // 2. Add platform fee if configured
+        const platformFeeRecipient = this.config!.platformFeeRecipient;
+        const platformFeeBps = this.config!.platformFeeBps;
+
+        if (platformFeeRecipient && platformFeeRecipient !== ethers.ZeroAddress && platformFeeBps > 0) {
+          const feeAmount = (priceInWei * BigInt(platformFeeBps)) / BigInt(10000);
+          considerationItems.push({
+            token: params.creatorToken,
+            amount: feeAmount.toString(),
+            recipient: platformFeeRecipient
+          });
+          console.log('💰 Platform fee added:', ethers.formatUnits(feeAmount, 18), 'tokens');
+        }
+
+        // Create order using Seaport directly
+        const { executeAllActions } = await seaport.createOrder(
+          {
+            offer: offerItems,
+            consideration: considerationItems,
+            endTime: tradingWindowEnd.toString(),
+            zone: ethers.ZeroAddress,
+            restrictedByZone: false,
+            allowPartialFills: false
+          },
+          accountAddress
+        );
+
+        // Execute all signing actions
+        const order = await executeAllActions();
+
+        // Calculate order hash from order components
+        orderHash = seaport.getOrderHash(order.parameters);
+
+        console.log('✅ Listing created via direct Seaport:', orderHash);
+      } else {
+        // MAINNET MODE: Use opensea-js normally
+        const order = await this.sdk!.createListing({
+          asset: {
+            tokenAddress: params.nftContract,
+            tokenId: params.tokenId
+          },
+          accountAddress,
+          amount: priceInWei.toString(),
+          quantity: 1, // Always 1 for ERC-721
+          expirationTime: tradingWindowEnd,
+          paymentTokenAddress: params.creatorToken,
+          includeOptionalCreatorFees: false
+        });
+
+        orderHash = order.orderHash ?? '';
+        console.log('✅ Listing created via OpenSea SDK:', orderHash);
+      }
+
+      if (!orderHash) {
         throw new TransactionFailedError('createListing', 'Order hash not returned');
       }
 
-      return order.orderHash;
+      return orderHash;
     }, 'createListing', { tokenId: params.tokenId, nftContract: params.nftContract });
   }
 
@@ -358,10 +437,10 @@ export class SeaportService {
 
       // Cancel order using OpenSea SDK
       // The SDK will handle validation and authorization
-      // Use checksummed address format to match wallet provider
+      const accountAddress = this.walletAdapter!.getAddress();
       const txHash = await this.sdk!.cancelOrders({
         orderHashes: [orderHash],
-        accountAddress: ethers.getAddress(this.walletAdapter!.getAddress()),
+        accountAddress, // Already lowercase from wallet adapter
         protocolAddress: this.config!.seaportAddress
       });
 
@@ -394,12 +473,23 @@ export class SeaportService {
       console.log('🔍 Fetching listing for token:', tokenId);
 
       try {
-        // Note: OpenSea API may not support Fuji testnet
-        // For testnet, we may need to query events or maintain our own index
-        // For now, we'll attempt to use the API and handle gracefully if unavailable
+        // Note: OpenSea API does not support Fuji testnet
+        // The API is only available for mainnet chains
+        // For testnet, we rely on the event-based system and local cache
 
+        // Check if we're on a testnet (Fuji = chain ID 43113)
+        const isTestnet = this.config!.network.chain.id === 43113;
+
+        if (isTestnet) {
+          // On testnet, we don't query the API to avoid CORS errors
+          // Instead, we rely on the MarketplaceService cache and event listener
+          console.log('ℹ️ Skipping API query on testnet - using event-based system');
+          return null;
+        }
+
+        // For mainnet, attempt to use OpenSea API
         const listings = await (this.sdk!.api as any).getAllListings({
-          asset_contract_address: this.config!.network.chain.id.toString(),
+          asset_contract_address: this.config!.nftContractAddress, // Fixed: was using chain.id
           token_ids: [tokenId],
           limit: 1
         });
@@ -414,12 +504,16 @@ export class SeaportService {
         // Convert to our SeaportOrder format
         return this.convertToSeaportOrder(listing, 'sell');
       } catch (error: any) {
-        // If API is not available (e.g., on testnet), return null
-        logWarning(
-          'Could not fetch listing from API',
-          'SeaportService',
-          { operation: 'getListing', tokenId, errorMessage: error.message }
-        );
+        // If API is not available (e.g., CORS, network error), return null gracefully
+        // Don't log as warning for testnets since it's expected behavior
+        const isTestnet = this.config!.network.chain.id === 43113;
+        if (!isTestnet) {
+          logWarning(
+            'Could not fetch listing from API',
+            'SeaportService',
+            { operation: 'getListing', tokenId, errorMessage: error.message }
+          );
+        }
         return null;
       }
     }, 'getListing', { tokenId });
@@ -555,32 +649,115 @@ export class SeaportService {
       }
 
       // Create offer using OpenSea SDK
-      // Use checksummed address format to match wallet provider
-      const checksummedAddress = ethers.getAddress(params.buyerAddress);
-      console.log('🔧 [FIX APPLIED] Using checksummed buyer address:', {
-        original: params.buyerAddress,
-        checksummed: checksummedAddress
+      // Get the normalized address from our wallet adapter
+      const accountAddress = this.walletAdapter!.getAddress();
+
+      // Debug: Check what the signer returns
+      const signerAddress = await this.walletAdapter!.getSigner().getAddress();
+      console.log('🔍 [DEBUG] createOffer - Address comparison:', {
+        walletAdapterAddress: accountAddress,
+        signerGetAddress: signerAddress,
+        paramsBuyerAddress: params.buyerAddress,
+        addressesMatch: accountAddress === signerAddress
       });
-      
-      const order = await this.sdk!.createOffer({
+
+      const orderParams = {
         asset: {
           tokenAddress: params.nftContract,
           tokenId: params.tokenId
         },
-        accountAddress: checksummedAddress,
+        accountAddress, // Use address from wallet adapter
         amount: amountInWei.toString(),
         quantity: 1, // Always 1 for ERC-721
         expirationTime: params.expirationTime,
         paymentTokenAddress: params.creatorToken
-      });
+      };
 
-      console.log('✅ Offer created:', order.orderHash);
+      console.log('🔍 [DEBUG] createOffer params:', orderParams);
 
-      if (!order.orderHash) {
+      // For Fuji testnet, OpenSea API doesn't index NFTs, causing createOffer to fail
+      // We bypass opensea-js entirely and use Seaport directly
+      const isTestnet = this.config!.network.chain.id === 43113;
+      console.log('🔍 [DEBUG] Creating offer on', isTestnet ? 'Fuji testnet' : 'mainnet');
+
+      let orderHash: string;
+
+      if (isTestnet) {
+        // 🚀 TESTNET MODE: Direct Seaport integration bypassing OpenSea API
+        console.log('🔄 Using direct Seaport integration for testnet (bypassing OpenSea API)');
+
+        // Access the underlying Seaport instance from opensea-js
+        // @ts-ignore - accessing private property for testnet workaround
+        const seaport = this.sdk!.seaport;
+
+        if (!seaport) {
+          throw new Error('Seaport instance not available in SDK');
+        }
+
+        // Construct offer items (payment tokens being offered)
+        // For ERC20, we use the CurrencyItem format with 'amount'
+        const offerItems = [{
+          token: params.creatorToken,
+          amount: amountInWei.toString(),
+        }];
+
+        // Construct consideration items (NFT being requested + fees)
+        const considerationItems: any[] = [
+          // 1. The NFT we want to receive (ERC721 format)
+          {
+            itemType: 2, // ItemType.ERC721
+            token: params.nftContract,
+            identifier: params.tokenId,
+            recipient: accountAddress
+          }
+        ];
+
+        // 2. Add platform fee if configured
+        const platformFeeRecipient = this.config!.platformFeeRecipient;
+        const platformFeeBps = this.config!.platformFeeBps;
+
+        if (platformFeeRecipient && platformFeeRecipient !== ethers.ZeroAddress && platformFeeBps > 0) {
+          const feeAmount = (amountInWei * BigInt(platformFeeBps)) / BigInt(10000);
+          considerationItems.push({
+            token: params.creatorToken,
+            amount: feeAmount.toString(),
+            recipient: platformFeeRecipient
+          });
+          console.log('💰 Platform fee added:', ethers.formatUnits(feeAmount, 18), 'tokens');
+        }
+
+        // Create order using Seaport directly
+        const { executeAllActions } = await seaport.createOrder(
+          {
+            offer: offerItems,
+            consideration: considerationItems,
+            endTime: params.expirationTime.toString(),
+            zone: ethers.ZeroAddress,
+            restrictedByZone: false,
+            allowPartialFills: false
+          },
+          accountAddress
+        );
+
+        // Execute all signing actions
+        const order = await executeAllActions();
+
+        // Calculate order hash from order components
+        orderHash = seaport.getOrderHash(order.parameters);
+
+        console.log('✅ Offer created via direct Seaport:', orderHash);
+      } else {
+        // MAINNET MODE: Use opensea-js normally
+        const order = await this.sdk!.createOffer(orderParams);
+        orderHash = order.orderHash ?? '';
+        console.log('✅ Offer created via OpenSea SDK:', orderHash);
+      }
+
+      if (!orderHash) {
         throw new TransactionFailedError('createOffer', 'Order hash not returned');
       }
 
-      return order.orderHash;
+      return orderHash;
     }, 'createOffer', { tokenId: params.tokenId, nftContract: params.nftContract });
   }
 
@@ -601,10 +778,10 @@ export class SeaportService {
 
       // Cancel order using OpenSea SDK
       // The SDK will handle validation and authorization
-      // Use checksummed address format to match wallet provider
+      const accountAddress = this.walletAdapter!.getAddress();
       const txHash = await this.sdk!.cancelOrders({
         orderHashes: [orderHash],
-        accountAddress: ethers.getAddress(this.walletAdapter!.getAddress()),
+        accountAddress, // Already lowercase from wallet adapter
         protocolAddress: this.config!.seaportAddress
       });
 
@@ -735,9 +912,6 @@ export class SeaportService {
         throw new OrderExpiredError(orderHash);
       }
 
-      // Get buyer address
-      const buyerAddress = this.walletAdapter!.getAddress();
-
       // Check token balance and approval
       const paymentToken = order.protocolData?.parameters?.consideration?.[0]?.token;
       const price = order.currentPrice || '0';
@@ -772,10 +946,11 @@ export class SeaportService {
       }
 
       // Fulfill order using OpenSea SDK
-      // Use checksummed address format to match wallet provider
+      // Get the normalized lowercase address from our wallet adapter
+      const accountAddress = this.walletAdapter!.getAddress();
       const txHash = await this.sdk!.fulfillOrder({
         order,
-        accountAddress: ethers.getAddress(buyerAddress)
+        accountAddress // Already lowercase from wallet adapter
       });
 
       console.log('📝 Buy now transaction sent:', txHash);
@@ -862,10 +1037,11 @@ export class SeaportService {
       }
 
       // Fulfill order using OpenSea SDK
-      // Use checksummed address format to match wallet provider
+      // Get the normalized lowercase address from our wallet adapter
+      const accountAddress = this.walletAdapter!.getAddress();
       const txHash = await this.sdk!.fulfillOrder({
         order,
-        accountAddress: ethers.getAddress(sellerAddress)
+        accountAddress // Already lowercase from wallet adapter
       });
 
       console.log('📝 Accept offer transaction sent:', txHash);

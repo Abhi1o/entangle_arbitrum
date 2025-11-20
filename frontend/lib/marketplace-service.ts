@@ -418,12 +418,18 @@ export class MarketplaceService {
       };
       this.currentListings.set(tokenId, listing);
 
-      // Return a mock receipt for now
-      // In a real implementation, we'd wait for the transaction to be mined
+      // Return a mock receipt for Seaport order creation
+      // Note: Seaport orders are signed off-chain, not blockchain transactions
+      // This mock receipt allows the transaction state hook to work correctly
       return {
         hash: orderHash,
-        blockNumber: 0,
-        transactionHash: orderHash
+        blockNumber: BigInt(0),
+        transactionHash: orderHash,
+        from: sellerAddress,
+        to: env.getSeaportAddress() as Address,
+        gasUsed: BigInt(0), // No gas used for off-chain signing
+        effectiveGasPrice: BigInt(0),
+        status: 'success' as const
       } as unknown as TransactionReceipt;
     } catch (error: any) {
       logError(error, 'MarketplaceService', {
@@ -622,11 +628,18 @@ export class MarketplaceService {
       }
       this.currentOffers.get(tokenId)!.push(offer);
 
-      // Return transaction receipt (Requirement 6.5)
+      // Return a mock receipt for Seaport order creation (Requirement 6.5)
+      // Note: Seaport orders are signed off-chain, not blockchain transactions
+      // This mock receipt allows the transaction state hook to work correctly
       return {
         hash: orderHash,
-        blockNumber: 0,
-        transactionHash: orderHash
+        blockNumber: BigInt(0),
+        transactionHash: orderHash,
+        from: buyerAddress,
+        to: env.getSeaportAddress() as Address,
+        gasUsed: BigInt(0), // No gas used for off-chain signing
+        effectiveGasPrice: BigInt(0),
+        status: 'success' as const
       } as unknown as TransactionReceipt;
     } catch (error: any) {
       logError(error, 'MarketplaceService', {

@@ -90,7 +90,7 @@ export default function RootLayout({
         
         {/* Preload critical resources */}
         <link rel="preload" href="/assets/logos/hero_logo.svg" as="image" type="image/svg+xml" />
-        <link rel="preload" href="/assets/logo_animation_loading.mp4" as="video" type="video/mp4" />
+        <link rel="preload" href="/assets/logo_animation_loading.mp4" as="fetch" type="video/mp4" crossOrigin="anonymous" />
         
         {/* Favicon */}
         <link rel="icon" type="image/svg+xml" href="/assets/logos/hero_logo.svg" />

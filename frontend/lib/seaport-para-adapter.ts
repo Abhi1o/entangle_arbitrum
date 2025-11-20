@@ -186,12 +186,57 @@ export class ParaSeaportAdapter {
     this.walletId = walletId;
 
     // Create Para-enabled signer
-    this.signer = new ParaEthersSigner(paraClient, this.provider, walletId);
+    const baseSigner = new ParaEthersSigner(paraClient, this.provider, walletId);
 
-    // Get wallet address
-    this.address = (await this.signer.getAddress()) as Address;
+    // Get wallet address - store BOTH lowercase and checksummed versions
+    const rawAddress = await baseSigner.getAddress();
+    const lowercaseAddress = rawAddress.toLowerCase();
+    const checksummedAddress = ethers.getAddress(rawAddress); // EIP-55 checksum
+
+    // Store checksummed version (OpenSea SDK expects this)
+    this.address = checksummedAddress as Address;
+
+    console.log('🔍 [DEBUG] Address formats:', {
+      raw: rawAddress,
+      lowercase: lowercaseAddress,
+      checksummed: checksummedAddress,
+      stored: this.address
+    });
+
+    // Wrap the signer to override getAddress() and provider.listAccounts()
+    // This ensures the OpenSea SDK's account validation works correctly
+    this.signer = new Proxy(baseSigner, {
+      get: (target, prop) => {
+        // Override getAddress to return checksummed address
+        if (prop === 'getAddress') {
+          console.log('🔍 [DEBUG] Signer.getAddress() called, returning:', this.address);
+          return async () => this.address;
+        }
+
+        // Override provider - DON'T wrap in Proxy as it breaks ethers v6 instanceof checks
+        // Just return the original provider, ethers will handle it correctly
+        if (prop === 'provider') {
+          const originalProvider = (target as any).provider;
+
+          // If listAccounts exists on the provider, override it directly
+          if (originalProvider && typeof originalProvider.listAccounts === 'function') {
+            originalProvider.listAccounts = async () => {
+              console.log('🔍 [DEBUG] Provider.listAccounts() called');
+              const accounts = [this.address]; // Return checksummed address
+              console.log('🔍 [DEBUG] Provider.listAccounts() returning:', accounts);
+              return accounts;
+            };
+          }
+
+          return originalProvider;
+        }
+
+        return (target as any)[prop];
+      }
+    }) as ParaEthersSigner;
 
     console.log('✅ Para wallet connected for Seaport:', this.address);
+    console.log('   (Using EIP-55 checksummed address format)');
   }
 
   /**

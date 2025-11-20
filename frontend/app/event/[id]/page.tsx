@@ -1661,7 +1661,7 @@ const HostEventDetails = () => {
                       creatorAddress={auctionData.host}
                       userAddress={account.embedded?.wallets?.[0]?.address || null}
                       nftOwnerAddress={auctionData.highestBidder}
-                      isConnected={account.isConnected && isLoggedIn}
+                      isConnected={account.isConnected}
                     />
                   );
                 })()}
