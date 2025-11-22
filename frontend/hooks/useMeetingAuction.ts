@@ -3,7 +3,7 @@ import { MeetingAuctionService, ParaWalletError, ViemAuctionError, TransactionEr
 import { useAuth } from './use-auth';
 import { useAccount, useSignTransaction } from '@getpara/react-sdk';
 
-export const useMeetingAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
+export const useMeetingAuction = (network: 'SEPOLIA' | 'MAINNET' | 'ETHEREUM' = 'SEPOLIA') => {
   const [service, setService] = useState<MeetingAuctionService | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -14,7 +14,7 @@ export const useMeetingAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
   useEffect(() => {
     const initService = async () => {
       try {
-        const newService = new MeetingAuctionService(network);
+        const newService = MeetingAuctionService.getInstance(network);
         
         // Only initialize if user is logged in and has account data
         if (isLoggedIn && account.isConnected && account.embedded?.wallets && account.embedded.wallets.length > 0) {

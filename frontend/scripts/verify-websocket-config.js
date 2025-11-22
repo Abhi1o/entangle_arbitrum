@@ -13,15 +13,15 @@
 // Mock environment variables for testing
 process.env.NEXT_PUBLIC_PARA_API_KEY = 'test_key';
 process.env.NEXT_PUBLIC_BACKEND_URL = 'http://localhost:5009';
-process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL = 'https://api.avax.network/ext/bc/C/rpc';
-process.env.NEXT_PUBLIC_FUJI_RPC_URL = 'https://api.avax-test.network/ext/bc/C/rpc';
+process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL = 'https://eth.llamarpc.com';
+process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL = 'https://rpc.sepolia.org';
 process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS = '0x1234567890123456789012345678901234567890';
 process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN = '0x1234567890123456789012345678901234567890';
 process.env.NEXT_PUBLIC_BETA_POOL_MANAGER = '0x1234567890123456789012345678901234567890';
 
 // Test WebSocket URLs
-process.env.NEXT_PUBLIC_AVALANCHE_WS_URL = 'wss://avax-mainnet.g.alchemy.com/v2/test-key';
-process.env.NEXT_PUBLIC_FUJI_WS_URL = 'wss://avax-fuji.g.alchemy.com/v2/test-key';
+process.env.NEXT_PUBLIC_ETHEREUM_WS_URL = 'wss://eth-mainnet.g.alchemy.com/v2/test-key';
+process.env.NEXT_PUBLIC_SEPOLIA_WS_URL = 'wss://eth-sepolia.g.alchemy.com/v2/test-key';
 process.env.NEXT_PUBLIC_ENABLE_WEBSOCKET = 'true';
 
 console.log('🧪 Testing WebSocket Configuration\n');
@@ -35,10 +35,10 @@ console.log('\n✅ Module imported successfully\n');
 // Test 1: Check WebSocket URLs are accessible
 console.log('Test 1: WebSocket URL Getters');
 console.log('-'.repeat(60));
-const avalancheWsUrl = env.getAvalancheWsUrl();
-const fujiWsUrl = env.getFujiWsUrl();
-console.log('Avalanche WebSocket URL:', avalancheWsUrl);
-console.log('Fuji WebSocket URL:', fujiWsUrl);
+const ethereumWsUrl = env.getEthereumWsUrl();
+const sepoliaWsUrl = env.getSepoliaWsUrl();
+console.log('Ethereum WebSocket URL:', ethereumWsUrl);
+console.log('Sepolia WebSocket URL:', sepoliaWsUrl);
 console.log('✅ WebSocket URLs retrieved successfully\n');
 
 // Test 2: Check WebSocket enabled flag
@@ -52,20 +52,20 @@ console.log('');
 // Test 3: Check network-specific WebSocket URL getter
 console.log('Test 3: Network-Specific WebSocket URL');
 console.log('-'.repeat(60));
-const avalancheUrl = env.getWebSocketUrl('AVALANCHE');
-const fujiUrl = env.getWebSocketUrl('FUJI');
-console.log('AVALANCHE network WebSocket:', avalancheUrl);
-console.log('FUJI network WebSocket:', fujiUrl);
+const ethereumUrl = env.getWebSocketUrl('ETHEREUM');
+const sepoliaUrl = env.getWebSocketUrl('SEPOLIA');
+console.log('ETHEREUM network WebSocket:', ethereumUrl);
+console.log('SEPOLIA network WebSocket:', sepoliaUrl);
 console.log('✅ Network-specific URLs retrieved successfully\n');
 
 // Test 4: Check WebSocket availability
 console.log('Test 4: WebSocket Availability Check');
 console.log('-'.repeat(60));
-const hasAvalancheWs = env.hasWebSocketUrl('AVALANCHE');
-const hasFujiWs = env.hasWebSocketUrl('FUJI');
-console.log('Has Avalanche WebSocket:', hasAvalancheWs);
-console.log('Has Fuji WebSocket:', hasFujiWs);
-console.log(hasAvalancheWs && hasFujiWs ? '✅ Both networks have WebSocket URLs' : '❌ Missing WebSocket URLs');
+const hasEthereumWs = env.hasWebSocketUrl('ETHEREUM');
+const hasSepoliaWs = env.hasWebSocketUrl('SEPOLIA');
+console.log('Has Ethereum WebSocket:', hasEthereumWs);
+console.log('Has Sepolia WebSocket:', hasSepoliaWs);
+console.log(hasEthereumWs && hasSepoliaWs ? '✅ Both networks have WebSocket URLs' : '❌ Missing WebSocket URLs');
 console.log('');
 
 // Test 5: Test with WebSocket disabled
@@ -80,11 +80,11 @@ console.log('✅ Feature flag handling works correctly\n');
 // Test 6: Test with missing WebSocket URLs
 console.log('Test 6: Missing WebSocket URLs (Fallback Scenario)');
 console.log('-'.repeat(60));
-delete process.env.NEXT_PUBLIC_AVALANCHE_WS_URL;
-delete process.env.NEXT_PUBLIC_FUJI_WS_URL;
+delete process.env.NEXT_PUBLIC_ETHEREUM_WS_URL;
+delete process.env.NEXT_PUBLIC_SEPOLIA_WS_URL;
 console.log('Note: In production, missing URLs would return undefined');
-console.log('Current Avalanche WS URL:', env.getAvalancheWsUrl());
-console.log('Current Fuji WS URL:', env.getFujiWsUrl());
+console.log('Current Ethereum WS URL:', env.getEthereumWsUrl());
+console.log('Current Sepolia WS URL:', env.getSepoliaWsUrl());
 console.log('✅ Gracefully handles missing WebSocket URLs\n');
 
 // Test 7: Print full configuration

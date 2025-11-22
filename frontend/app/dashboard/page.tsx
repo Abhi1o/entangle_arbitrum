@@ -283,7 +283,7 @@ export default function Dashboard() {
 			}
 		}
 
-		const currentBid = auction.highestBid ? `${Number(auction.highestBid) / 1e18} AVAX` : `${Number(auction.reservePrice) / 1e18} AVAX`;
+		const currentBid = auction.highestBid ? `${Number(auction.highestBid) / 1e18} ETH` : `${Number(auction.reservePrice) / 1e18} ETH`;
 
 		return {
 			id: auction.id.toString(),

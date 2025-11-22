@@ -164,7 +164,7 @@ function toast({ ...props }: Toast) {
         onClick: (props.action as any).onClick
       },
       (props.action as any).label
-    );
+    ) as unknown as ToastActionElement;
   }
 
   dispatch({

@@ -84,7 +84,7 @@ const Trending = memo(() => {
       setError(null);
       
       console.log('🌐 Initializing MeetingAuctionService for trending section...');
-      const service = MeetingAuctionService.getInstance('FUJI');
+      const service = MeetingAuctionService.getInstance('SEPOLIA');
       
       // Try to initialize with Para wallet if available, otherwise use read-only mode
       if (isAccountConnected) {
@@ -325,8 +325,8 @@ const Trending = memo(() => {
       eventTitle: eventName,
       eventDate: eventDate,
       eventTime: eventTime,
-      floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
-      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids yet",
+      floorPrice: `${formatEtherValue(auction.reservePrice)} ETH`,
+      currentBid: auction.highestBid ? `${formatEtherValue(auction.highestBid)} ETH` : "No bids yet",
       // Enhanced props for modern design
       timeRemaining: formatTimeRemaining(timeRemaining),
       bidCount: bidCount,
@@ -460,7 +460,7 @@ const Trending = memo(() => {
                   eventTitle="Be the first to create an auction"
                   eventDate="Coming soon"
                   eventTime="TBD"
-                  floorPrice="0 AVAX"
+                  floorPrice="0 ETH"
                   currentBid="No bids"
                   timeRemaining="--"
                   bidCount={0}

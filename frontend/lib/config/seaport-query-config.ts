@@ -22,7 +22,7 @@ export interface SeaportQueryConfig {
   maxHistoryDepth: number;        // Maximum blocks to look back in history (Default: 50000)
   
   // Polling settings
-  pollInterval: number;           // Milliseconds between polls (Default: 12000 = 12 seconds)
+  pollInterval: number;           // Milliseconds between polls (Default: 72000 = 72 seconds)
   blocksPerPoll: number;          // Number of blocks to query per poll (Default: 100)
   
   // Error handling
@@ -48,15 +48,18 @@ const DEFAULT_CONFIG: SeaportQueryConfig = {
   // Block range settings
   // 2000 blocks is a safe limit for most RPC providers
   maxBlocksPerQuery: 2000,
-  
-  // 50000 blocks = ~7 days of history on Avalanche (2s block time)
+
+  // 50000 blocks = ~7 days of history on Ethereum (12s block time)
+  // Ethereum: 50000 * 12s = 600000s = ~6.9 days
   maxHistoryDepth: 50000,
-  
+
   // Polling settings
-  // Poll every 12 seconds (6 blocks on Avalanche with 2s block time)
-  pollInterval: 12000,
-  
+  // Poll every 72 seconds (6 blocks on Ethereum with 12s block time)
+  // This matches the original intent of polling every 6 blocks
+  pollInterval: 72000,
+
   // Query last 100 blocks per poll to catch up quickly if behind
+  // 100 blocks on Ethereum = ~20 minutes of history
   blocksPerPoll: 100,
   
   // Error handling
@@ -173,8 +176,8 @@ class SeaportQueryConfigLoader {
       maxHistoryDepth: parseEnvInt(
         process.env.NEXT_PUBLIC_MAX_HISTORY_DEPTH,
         DEFAULT_CONFIG.maxHistoryDepth,
-        1000,   // Minimum: 1000 blocks
-        500000  // Maximum: 500000 blocks (~69 days on Avalanche)
+        1000,   // Minimum: 1000 blocks (~3.3 hours on Ethereum)
+        500000  // Maximum: 500000 blocks (~69 days on Ethereum with 12s blocks)
       ),
       
       // Polling settings

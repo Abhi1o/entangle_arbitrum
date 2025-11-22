@@ -352,7 +352,7 @@ export async function GET() {
         { name: 'title', type: 'string', description: 'Auction title (3-200 characters)' },
         { name: 'description', type: 'string', description: 'Auction description (10-2000 characters)' },
         { name: 'duration', type: 'number', description: 'Auction duration in blocks (1-100000)' },
-        { name: 'reservePrice', type: 'string', description: 'Reserve price in AVAX' },
+        { name: 'reservePrice', type: 'string', description: 'Reserve price in ETH' },
         { name: 'meetingDuration', type: 'number', description: 'Meeting duration in minutes (15-480)' },
         { name: 'creatorWallet', type: 'string', description: 'Creator wallet address (0x...)' },
         { name: 'transactionHash', type: 'string', description: 'Blockchain transaction hash (0x...)' },

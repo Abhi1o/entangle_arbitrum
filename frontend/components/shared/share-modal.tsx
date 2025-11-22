@@ -167,11 +167,11 @@ export default function ShareModal({ isOpen, onClose, auctionData }: ShareModalP
                     <div className="flex items-center justify-between pt-6 border-t border-neutral-600/40">
                       <div>
                         <p className="text-neutral-400 text-sm uppercase tracking-wider mb-2">Current Bid</p>
-                        <p className="text-white font-bold text-xl">{auctionData.currentBid} AVAX</p>
+                        <p className="text-white font-bold text-xl">{auctionData.currentBid} ETH</p>
                       </div>
                       <div className="text-right">
                         <p className="text-neutral-400 text-sm uppercase tracking-wider mb-2">Floor Price</p>
-                        <p className="text-white font-semibold text-lg">{auctionData.floorPrice} AVAX</p>
+                        <p className="text-white font-semibold text-lg">{auctionData.floorPrice} ETH</p>
                       </div>
                     </div>
                   </div>

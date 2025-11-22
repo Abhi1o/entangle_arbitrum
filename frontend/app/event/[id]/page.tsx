@@ -186,7 +186,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
       }
 
       try {
-        const service = MeetingAuctionService.getInstance('FUJI');
+        const service = MeetingAuctionService.getInstance('SEPOLIA');
         
         // Use the new Para SDK v2 alpha initialization
         const initialized = await service.initialize({
@@ -220,7 +220,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
     }
     
     if (bidValue <= currentBidValue) {
-      toast.error(`Bid must be higher than current bid (${currentBid} AVAX)`);
+      toast.error(`Bid must be higher than current bid (${currentBid} ETH)`);
       return;
     }
 
@@ -345,8 +345,8 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
       <div className="flex gap-6">
         <div className="mb-6">
           <p className="text-gray-400 text-sm mb-1">CURRENT BID</p>
-          <p className="text-white text-3xl font-bold">{currentBid} AVAX</p>
-          <p className="text-gray-500 text-sm mt-1">Reserve: {reservePrice} AVAX</p>
+          <p className="text-white text-3xl font-bold">{currentBid} ETH</p>
+          <p className="text-gray-500 text-sm mt-1">Reserve: {reservePrice} ETH</p>
         </div>
 
         <div className="space-y-4">
@@ -356,7 +356,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
               type="number"
               value={bidAmount}
               onChange={(e) => setBidAmount(e.target.value)}
-              placeholder="Enter bid amount in AVAX"
+              placeholder="Enter bid amount in ETH"
               className="bg-transparent"
               step="0.01"
               min={parseFloat(currentBid) + 0.01}
@@ -546,7 +546,7 @@ const HostEventDetails = () => {
       if (!account.isConnected || !account.embedded?.wallets?.length || !paraClient) {
         // For read operations, we can still initialize without Para wallet
         try {
-          const service = MeetingAuctionService.getInstance('FUJI');
+          const service = MeetingAuctionService.getInstance('SEPOLIA');
           // Initialize for read operations only
           await service.initializeReadOnly();
           setContractService(service);
@@ -565,7 +565,7 @@ const HostEventDetails = () => {
       }
 
       try {
-        const service = MeetingAuctionService.getInstance('FUJI');
+        const service = MeetingAuctionService.getInstance('SEPOLIA');
         
         // Use the new Para SDK v2 alpha initialization
         const initialized = await service.initialize({
@@ -755,9 +755,9 @@ const HostEventDetails = () => {
               // Get current block number from the service
               const currentBlock = await service.getCurrentBlockNumber();
               const blocksRemaining = Number(endBlock) - Number(currentBlock);
-              
-              // Estimate time remaining (assuming ~2 seconds per block on Avalanche)
-              const secondsPerBlock = 2;
+
+              // Estimate time remaining (assuming ~12 seconds per block on Ethereum Sepolia)
+              const secondsPerBlock = 12;
               const secondsRemaining = blocksRemaining * secondsPerBlock;
               
               if (secondsRemaining <= 0) {
@@ -897,9 +897,9 @@ const HostEventDetails = () => {
           const currentBlock = await contractService.getCurrentBlockNumber();
           const endBlock = Number(auctionData.endTime); // This should be endBlock from contract
           const blocksRemaining = endBlock - Number(currentBlock);
-          
+
           if (blocksRemaining > 0) {
-            const timeLeftMs = blocksRemaining * 2000; // 2 seconds per block
+            const timeLeftMs = blocksRemaining * 12000; // 12 seconds per block on Ethereum Sepolia
             const days = Math.floor(timeLeftMs / (1000 * 60 * 60 * 24));
             const hours = Math.floor((timeLeftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
             const minutes = Math.floor((timeLeftMs % (1000 * 60 * 60)) / (1000 * 60));
@@ -973,7 +973,7 @@ const HostEventDetails = () => {
     const nft: BurnableNFT = {
       tokenId: auctionData.nftTokenId.toString(),
       auctionId: auctionData.id.toString(),
-      contract: process.env.NEXT_PUBLIC_FUJI_CONTRACT_ADDRESS || '',
+      contract: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '',
       meetingReady: true,
       name: auctionData.eventName || `Event #${auctionData.id}`
     };
@@ -1117,11 +1117,11 @@ const HostEventDetails = () => {
       eventTime: auction.startTimeFormatted && auction.endTimeFormatted 
         ? `${auction.startTimeFormatted} - ${auction.endTimeFormatted}`
         : `${startTime.toLocaleTimeString()} - ${endTime.toLocaleTimeString()}`,
-      floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
+      floorPrice: `${formatEtherValue(auction.reservePrice)} ETH`,
       currentBid: (() => {
         const hasActualBids = auction.highestBid && Number(auction.highestBid) > Number(auction.reservePrice);
         if (hasActualBids) {
-          return `${formatEtherValue(auction.highestBid)} AVAX`;
+          return `${formatEtherValue(auction.highestBid)} ETH`;
         } else {
           return "No bids yet";
         }

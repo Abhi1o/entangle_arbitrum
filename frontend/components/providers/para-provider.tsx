@@ -46,8 +46,8 @@ const queryClient = new QueryClient({
   },
 });
 
-// RPC URL for Avalanche Fuji testnet
-const FUJI_RPC_URL = process.env.NEXT_PUBLIC_FUJI_RPC_URL || "https://api.avax-test.network/ext/bc/C/rpc";
+// RPC URL for Ethereum Sepolia testnet
+const SEPOLIA_RPC_URL = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || "https://1rpc.io/sepolia";
 
 interface ParaContextType {
   isConnected: boolean;
@@ -296,7 +296,7 @@ function ParaContextProvider({ children }: { children: React.ReactNode }) {
     isInitializing.current = true;
 
     try {
-      const rpcProvider = new ethers.JsonRpcProvider(FUJI_RPC_URL);
+      const rpcProvider = new ethers.JsonRpcProvider(SEPOLIA_RPC_URL);
       setProvider(rpcProvider);
 
       // Validate wallet state
@@ -325,7 +325,7 @@ function ParaContextProvider({ children }: { children: React.ReactNode }) {
       log.error('Error creating ParaEthersSigner:', error instanceof Error ? error.message : 'Unknown error');
       
       // Fallback to read-only provider
-      const rpcProvider = new ethers.JsonRpcProvider(FUJI_RPC_URL);
+      const rpcProvider = new ethers.JsonRpcProvider(SEPOLIA_RPC_URL);
       setProvider(rpcProvider);
       setSigner(null);
 

@@ -203,8 +203,8 @@ export class SeaportService {
         throw new WalletNotConnectedError();
       }
 
-      // Get configuration for current network (Fuji testnet)
-      this.config = getSeaportConfig('fuji');
+      // Get configuration for current network (Sepolia testnet)
+      this.config = getSeaportConfig('sepolia');
       console.log('✅ Seaport config loaded:', {
         network: this.config.network.name,
         chainId: this.config.network.chainId,
@@ -223,9 +223,9 @@ export class SeaportService {
       // Get signer from wallet adapter
       const signer = this.walletAdapter.getSigner();
 
-      // Initialize OpenSea SDK with Avalanche Fuji configuration
-      // Note: opensea-js uses Chain.Avalanche for both mainnet and testnet
-      // The actual network is determined by the provider/signer
+      // Initialize OpenSea SDK with Ethereum configuration
+      // Note: opensea-js doesn't have a separate Chain value for Sepolia testnet
+      // We use Chain.Mainnet and the actual network (Sepolia) is determined by the provider/signer
       const apiKey = process.env.NEXT_PUBLIC_OPENSEA_API_KEY;
 
       console.log('🔍 [DEBUG] OpenSea API Key:', apiKey ? '✅ Configured' : '❌ Missing');
@@ -233,7 +233,7 @@ export class SeaportService {
       this.sdk = new OpenSeaSDK(
         signer,
         {
-          chain: Chain.Avalanche,
+          chain: Chain.Mainnet,
           // Use API key from environment variable if available
           // For testnet, the API may not support all features but the SDK
           // will still work for order creation/fulfillment via contracts
@@ -323,9 +323,9 @@ export class SeaportService {
 
       // Create listing using direct Seaport or OpenSea SDK based on network
       const accountAddress = this.walletAdapter!.getAddress();
-      const isTestnet = this.config!.network.chain.id === 43113;
+      const isTestnet = this.config!.network.chain.id === 11155111;
 
-      console.log('🔍 [DEBUG] Creating listing on', isTestnet ? 'Fuji testnet' : 'mainnet');
+      console.log('🔍 [DEBUG] Creating listing on', isTestnet ? 'Sepolia testnet' : 'mainnet');
       console.log('🔧 [FIX APPLIED] Using wallet adapter address for listing:', accountAddress);
 
       let orderHash: string;
@@ -473,12 +473,12 @@ export class SeaportService {
       console.log('🔍 Fetching listing for token:', tokenId);
 
       try {
-        // Note: OpenSea API does not support Fuji testnet
+        // Note: OpenSea API does not support Sepolia testnet
         // The API is only available for mainnet chains
         // For testnet, we rely on the event-based system and local cache
 
-        // Check if we're on a testnet (Fuji = chain ID 43113)
-        const isTestnet = this.config!.network.chain.id === 43113;
+        // Check if we're on a testnet (Fuji = chain ID 11155111)
+        const isTestnet = this.config!.network.chain.id === 11155111;
 
         if (isTestnet) {
           // On testnet, we don't query the API to avoid CORS errors
@@ -506,7 +506,7 @@ export class SeaportService {
       } catch (error: any) {
         // If API is not available (e.g., CORS, network error), return null gracefully
         // Don't log as warning for testnets since it's expected behavior
-        const isTestnet = this.config!.network.chain.id === 43113;
+        const isTestnet = this.config!.network.chain.id === 11155111;
         if (!isTestnet) {
           logWarning(
             'Could not fetch listing from API',
@@ -675,10 +675,10 @@ export class SeaportService {
 
       console.log('🔍 [DEBUG] createOffer params:', orderParams);
 
-      // For Fuji testnet, OpenSea API doesn't index NFTs, causing createOffer to fail
+      // For Sepolia testnet, OpenSea API doesn't index NFTs, causing createOffer to fail
       // We bypass opensea-js entirely and use Seaport directly
-      const isTestnet = this.config!.network.chain.id === 43113;
-      console.log('🔍 [DEBUG] Creating offer on', isTestnet ? 'Fuji testnet' : 'mainnet');
+      const isTestnet = this.config!.network.chain.id === 11155111;
+      console.log('🔍 [DEBUG] Creating offer on', isTestnet ? 'Sepolia testnet' : 'mainnet');
 
       let orderHash: string;
 
@@ -814,7 +814,7 @@ export class SeaportService {
       console.log('🔍 Fetching offers for token:', tokenId);
 
       try {
-        // Note: OpenSea API may not support Fuji testnet
+        // Note: OpenSea API may not support Sepolia testnet
         // For testnet, we may need to query events or maintain our own index
         // For now, we'll attempt to use the API and handle gracefully if unavailable
 

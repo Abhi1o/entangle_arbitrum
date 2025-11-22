@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { MarketplaceService, type TradingWindow } from '@/lib/marketplace-service';
-import type { Address } from 'viem';
 
 interface UseTradingWindowOptions {
   tokenId: string;
-  auctionContractAddress: Address;
+  auctionEndTime: number;
+  meetingStartTime: number;
   enabled?: boolean;
   onExpire?: () => void;
 }
@@ -19,7 +19,7 @@ interface UseTradingWindowReturn {
   isExpired: boolean;
   timeRemaining: number;
   expiresAt: number;
-  reason: 'meeting_start' | 'expired' | null;
+  reason: 'active' | 'expired' | 'not_started' | null;
   refresh: () => Promise<void>;
 }
 
@@ -36,7 +36,8 @@ interface UseTradingWindowReturn {
  */
 export function useTradingWindow({
   tokenId,
-  auctionContractAddress,
+  auctionEndTime,
+  meetingStartTime,
   enabled = true,
   onExpire
 }: UseTradingWindowOptions): UseTradingWindowReturn {
@@ -47,7 +48,7 @@ export function useTradingWindow({
 
   // Fetch trading window data
   const fetchTradingWindow = useCallback(async () => {
-    if (!enabled || !tokenId || !auctionContractAddress) {
+    if (!enabled || !tokenId) {
       setIsLoading(false);
       return;
     }
@@ -57,7 +58,7 @@ export function useTradingWindow({
       setError(null);
 
       const marketplaceService = MarketplaceService.getInstance();
-      
+
       // Initialize if not already initialized
       if (!marketplaceService.isInitialized()) {
         await marketplaceService.initialize();
@@ -65,7 +66,8 @@ export function useTradingWindow({
 
       const window = await marketplaceService.getTradingWindow(
         tokenId,
-        auctionContractAddress
+        auctionEndTime || 0,
+        meetingStartTime || 0
       );
 
       setTradingWindow(window);
@@ -76,7 +78,7 @@ export function useTradingWindow({
     } finally {
       setIsLoading(false);
     }
-  }, [tokenId, auctionContractAddress, enabled]);
+  }, [tokenId, auctionEndTime, meetingStartTime, enabled]);
 
   // Initial fetch
   useEffect(() => {

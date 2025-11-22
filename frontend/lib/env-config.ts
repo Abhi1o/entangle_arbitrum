@@ -15,42 +15,43 @@
 interface EnvConfig {
   // Para SDK Configuration (Required)
   paraApiKey: string;
-  
+
   // Backend API Configuration (Required)
   backendUrl: string;
-  
+
   // Blockchain RPC URLs (Required)
-  avalancheRpcUrl: string;
-  fujiRpcUrl: string;
-  
+  ethereumRpcUrl: string;
+  sepoliaRpcUrl: string;
+
   // WebSocket RPC URLs (Optional - for real-time event listening)
-  avalancheWsUrl?: string;
-  fujiWsUrl?: string;
-  
+  ethereumWsUrl?: string;
+  sepoliaWsUrl?: string;
+
   // Contract Addresses (Required for blockchain interactions)
   betaContractAddress: string;
+  betaCreatorToken: string;
   betaPoolManager: string;
   nftContractAddress: string;
-  
+
   // Seaport Protocol Configuration (Required for marketplace)
   seaportAddress: string;
   conduitControllerAddress: string;
   platformFeeBps: number;
   platformFeeRecipient: string;
-  
+
   // Optional: Block Explorers
-  fujiExplorerUrl?: string;
-  avalancheExplorerUrl?: string;
-  
+  sepoliaExplorerUrl?: string;
+  ethereumExplorerUrl?: string;
+
   // Optional: Additional Services
   ipfsGateway?: string;
   analyticsId?: string;
-  
+
   // Optional: Monitoring Services
   sentryDsn?: string;
   logRocketAppId?: string;
   analyticsEndpoint?: string;
-  
+
   // Optional: Feature Flags
   useOptimizedComponents?: boolean;
   enableWebSocket?: boolean;
@@ -62,9 +63,10 @@ interface EnvConfig {
 const REQUIRED_ENV_VARS = [
   'NEXT_PUBLIC_PARA_API_KEY',
   'NEXT_PUBLIC_BACKEND_URL',
-  'NEXT_PUBLIC_AVALANCHE_RPC_URL',
-  'NEXT_PUBLIC_FUJI_RPC_URL',
+  'NEXT_PUBLIC_ETHEREUM_RPC_URL',
+  'NEXT_PUBLIC_SEPOLIA_RPC_URL',
   'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS',
+  'NEXT_PUBLIC_BETA_CREATOR_TOKEN',
   'NEXT_PUBLIC_BETA_POOL_MANAGER',
   'NEXT_PUBLIC_NFT_CONTRACT_ADDRESS',
   'NEXT_PUBLIC_SEAPORT_ADDRESS',
@@ -161,16 +163,16 @@ function validateEnvConfig(): void {
   
   // Validate URL formats
   validateUrl(process.env.NEXT_PUBLIC_BACKEND_URL, 'NEXT_PUBLIC_BACKEND_URL');
-  validateUrl(process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL, 'NEXT_PUBLIC_AVALANCHE_RPC_URL');
-  validateUrl(process.env.NEXT_PUBLIC_FUJI_RPC_URL, 'NEXT_PUBLIC_FUJI_RPC_URL');
-  validateUrl(process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL, 'NEXT_PUBLIC_FUJI_EXPLORER_URL');
-  validateUrl(process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL, 'NEXT_PUBLIC_AVALANCHE_EXPLORER_URL');
+  validateUrl(process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL, 'NEXT_PUBLIC_ETHEREUM_RPC_URL');
+  validateUrl(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL, 'NEXT_PUBLIC_SEPOLIA_RPC_URL');
+  validateUrl(process.env.NEXT_PUBLIC_SEPOLIA_EXPLORER_URL, 'NEXT_PUBLIC_SEPOLIA_EXPLORER_URL');
+  validateUrl(process.env.NEXT_PUBLIC_ETHEREUM_EXPLORER_URL, 'NEXT_PUBLIC_ETHEREUM_EXPLORER_URL');
   validateUrl(process.env.NEXT_PUBLIC_IPFS_GATEWAY, 'NEXT_PUBLIC_IPFS_GATEWAY');
   validateUrl(process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT, 'NEXT_PUBLIC_ANALYTICS_ENDPOINT');
-  
+
   // Validate WebSocket URL formats
-  validateWebSocketUrl(process.env.NEXT_PUBLIC_AVALANCHE_WS_URL, 'NEXT_PUBLIC_AVALANCHE_WS_URL');
-  validateWebSocketUrl(process.env.NEXT_PUBLIC_FUJI_WS_URL, 'NEXT_PUBLIC_FUJI_WS_URL');
+  validateWebSocketUrl(process.env.NEXT_PUBLIC_ETHEREUM_WS_URL, 'NEXT_PUBLIC_ETHEREUM_WS_URL');
+  validateWebSocketUrl(process.env.NEXT_PUBLIC_SEPOLIA_WS_URL, 'NEXT_PUBLIC_SEPOLIA_WS_URL');
   
   // Validate Ethereum addresses
   validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS, 'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS');
@@ -206,25 +208,26 @@ class EnvironmentConfig {
       // Required variables
       paraApiKey: process.env.NEXT_PUBLIC_PARA_API_KEY || '',
       backendUrl: this.normalizeUrl(process.env.NEXT_PUBLIC_BACKEND_URL || ''),
-      avalancheRpcUrl: process.env.NEXT_PUBLIC_AVALANCHE_RPC_URL || '',
-      fujiRpcUrl: process.env.NEXT_PUBLIC_FUJI_RPC_URL || '',
+      ethereumRpcUrl: process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL || '',
+      sepoliaRpcUrl: process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || '',
       betaContractAddress: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '',
+      betaCreatorToken: process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN || '',
       betaPoolManager: process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '',
       nftContractAddress: process.env.NEXT_PUBLIC_NFT_CONTRACT_ADDRESS || '',
-      
+
       // Seaport Protocol Configuration
       seaportAddress: process.env.NEXT_PUBLIC_SEAPORT_ADDRESS || '',
       conduitControllerAddress: process.env.NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS || '',
       platformFeeBps: parseInt(process.env.NEXT_PUBLIC_PLATFORM_FEE_BPS || '250', 10),
       platformFeeRecipient: process.env.NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT || '',
-      
+
       // WebSocket URLs (optional)
-      avalancheWsUrl: process.env.NEXT_PUBLIC_AVALANCHE_WS_URL || undefined,
-      fujiWsUrl: process.env.NEXT_PUBLIC_FUJI_WS_URL || undefined,
-      
+      ethereumWsUrl: process.env.NEXT_PUBLIC_ETHEREUM_WS_URL || undefined,
+      sepoliaWsUrl: process.env.NEXT_PUBLIC_SEPOLIA_WS_URL || undefined,
+
       // Optional variables
-      fujiExplorerUrl: process.env.NEXT_PUBLIC_FUJI_EXPLORER_URL || undefined,
-      avalancheExplorerUrl: process.env.NEXT_PUBLIC_AVALANCHE_EXPLORER_URL || undefined,
+      sepoliaExplorerUrl: process.env.NEXT_PUBLIC_SEPOLIA_EXPLORER_URL || undefined,
+      ethereumExplorerUrl: process.env.NEXT_PUBLIC_ETHEREUM_EXPLORER_URL || undefined,
       ipfsGateway: process.env.NEXT_PUBLIC_IPFS_GATEWAY || undefined,
       analyticsId: process.env.NEXT_PUBLIC_ANALYTICS_ID || undefined,
       sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
@@ -278,31 +281,31 @@ class EnvironmentConfig {
   }
   
   /**
-   * Gets Avalanche mainnet RPC URL
+   * Gets Ethereum mainnet RPC URL
    */
-  public getAvalancheRpcUrl(): string {
-    return this.config.avalancheRpcUrl;
+  public getEthereumRpcUrl(): string {
+    return this.config.ethereumRpcUrl;
   }
-  
+
   /**
-   * Gets Fuji testnet RPC URL
+   * Gets Sepolia testnet RPC URL
    */
-  public getFujiRpcUrl(): string {
-    return this.config.fujiRpcUrl;
+  public getSepoliaRpcUrl(): string {
+    return this.config.sepoliaRpcUrl;
   }
-  
+
   /**
-   * Gets Avalanche mainnet WebSocket URL
+   * Gets Ethereum mainnet WebSocket URL
    */
-  public getAvalancheWsUrl(): string | undefined {
-    return this.config.avalancheWsUrl;
+  public getEthereumWsUrl(): string | undefined {
+    return this.config.ethereumWsUrl;
   }
-  
+
   /**
-   * Gets Fuji testnet WebSocket URL
+   * Gets Sepolia testnet WebSocket URL
    */
-  public getFujiWsUrl(): string | undefined {
-    return this.config.fujiWsUrl;
+  public getSepoliaWsUrl(): string | undefined {
+    return this.config.sepoliaWsUrl;
   }
   
   /**
@@ -314,25 +317,25 @@ class EnvironmentConfig {
   
   /**
    * Gets WebSocket URL for a specific network
-   * @param network - 'AVALANCHE' or 'FUJI'
+   * @param network - 'ETHEREUM' or 'SEPOLIA'
    * @returns WebSocket URL if available, undefined otherwise
    */
-  public getWebSocketUrl(network: 'AVALANCHE' | 'FUJI'): string | undefined {
+  public getWebSocketUrl(network: 'ETHEREUM' | 'SEPOLIA'): string | undefined {
     if (!this.isWebSocketEnabled()) {
       return undefined;
     }
-    
-    return network === 'AVALANCHE' 
-      ? this.config.avalancheWsUrl 
-      : this.config.fujiWsUrl;
+
+    return network === 'ETHEREUM'
+      ? this.config.ethereumWsUrl
+      : this.config.sepoliaWsUrl;
   }
-  
+
   /**
    * Checks if WebSocket is available for a specific network
-   * @param network - 'AVALANCHE' or 'FUJI'
+   * @param network - 'ETHEREUM' or 'SEPOLIA'
    * @returns true if WebSocket URL is configured and enabled
    */
-  public hasWebSocketUrl(network: 'AVALANCHE' | 'FUJI'): boolean {
+  public hasWebSocketUrl(network: 'ETHEREUM' | 'SEPOLIA'): boolean {
     const wsUrl = this.getWebSocketUrl(network);
     return wsUrl !== undefined && wsUrl.length > 0;
   }
@@ -344,6 +347,13 @@ class EnvironmentConfig {
     return this.config.betaContractAddress;
   }
   
+  /**
+   * Gets beta creator token factory address
+   */
+  public getBetaCreatorToken(): string {
+    return this.config.betaCreatorToken;
+  }
+
   /**
    * Gets beta pool manager address
    */
@@ -397,17 +407,17 @@ class EnvironmentConfig {
   }
   
   /**
-   * Gets Fuji explorer URL
+   * Gets Sepolia explorer URL
    */
-  public getFujiExplorerUrl(): string {
-    return this.config.fujiExplorerUrl || 'https://testnet.snowtrace.io';
+  public getSepoliaExplorerUrl(): string {
+    return this.config.sepoliaExplorerUrl || 'https://sepolia.etherscan.io';
   }
-  
+
   /**
-   * Gets Avalanche explorer URL
+   * Gets Ethereum explorer URL
    */
-  public getAvalancheExplorerUrl(): string {
-    return this.config.avalancheExplorerUrl || 'https://snowtrace.io';
+  public getEthereumExplorerUrl(): string {
+    return this.config.ethereumExplorerUrl || 'https://etherscan.io';
   }
   
   /**
@@ -475,10 +485,10 @@ class EnvironmentConfig {
       console.log('Para API Key:', this.config.paraApiKey ? '✓ Set' : '✗ Missing');
       console.log('Backend URL:', this.config.backendUrl);
       console.log('Raw Backend URL from process.env:', process.env.NEXT_PUBLIC_BACKEND_URL);
-      console.log('Avalanche RPC:', this.config.avalancheRpcUrl);
-      console.log('Fuji RPC:', this.config.fujiRpcUrl);
-      console.log('Avalanche WebSocket:', this.config.avalancheWsUrl || '✗ Not configured');
-      console.log('Fuji WebSocket:', this.config.fujiWsUrl || '✗ Not configured');
+      console.log('Ethereum RPC:', this.config.ethereumRpcUrl);
+      console.log('Sepolia RPC:', this.config.sepoliaRpcUrl);
+      console.log('Ethereum WebSocket:', this.config.ethereumWsUrl || '✗ Not configured');
+      console.log('Sepolia WebSocket:', this.config.sepoliaWsUrl || '✗ Not configured');
       console.log('WebSocket Enabled:', this.config.enableWebSocket);
       console.log('Contract Address:', this.config.betaContractAddress);
       console.log('Pool Manager:', this.config.betaPoolManager);

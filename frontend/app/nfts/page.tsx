@@ -50,7 +50,7 @@ export default function NFTsPage() {
 
   useEffect(() => {
     const initService = async () => {
-      const newService = new MeetingAuctionService('FUJI');
+      const newService = MeetingAuctionService.getInstance('SEPOLIA');
       
       try {
         // Only initialize if user is logged in and has account data

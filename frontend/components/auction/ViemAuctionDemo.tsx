@@ -28,7 +28,7 @@ export const ViemAuctionDemo: React.FC = () => {
     getActiveAuctions,
     getAuctionCounter,
     account
-  } = useViemAuction('FUJI');
+  } = useViemAuction('SEPOLIA');
 
   // State for demo
   const [auctionId, setAuctionId] = useState<number>(1);
@@ -42,7 +42,7 @@ export const ViemAuctionDemo: React.FC = () => {
     host: '',
     twitterId: '',
     duration: 1000, // 1000 blocks
-    reservePrice: '0.1', // 0.1 AVAX
+    reservePrice: '0.1', // 0.1 ETH
     metadataIPFS: 'QmExample...',
     meetingDuration: 30 // 30 minutes
   });
@@ -244,7 +244,7 @@ export const ViemAuctionDemo: React.FC = () => {
               />
             </div>
             <div>
-              <Label htmlFor="reservePrice">Reserve Price (AVAX)</Label>
+              <Label htmlFor="reservePrice">Reserve Price (ETH)</Label>
               <Input
                 id="reservePrice"
                 type="number"
@@ -316,7 +316,7 @@ export const ViemAuctionDemo: React.FC = () => {
               />
             </div>
             <div>
-              <Label htmlFor="bidAmount">Bid Amount (AVAX)</Label>
+              <Label htmlFor="bidAmount">Bid Amount (ETH)</Label>
               <Input
                 id="bidAmount"
                 type="number"
@@ -387,13 +387,13 @@ export const ViemAuctionDemo: React.FC = () => {
               <div>
                 <Label>Reserve Price</Label>
                 <p className="text-sm text-muted-foreground">
-                  {formatEther(auctionData.reservePrice)} AVAX
+                  {formatEther(auctionData.reservePrice)} ETH
                 </p>
               </div>
               <div>
                 <Label>Highest Bid</Label>
                 <p className="text-sm text-muted-foreground">
-                  {formatEther(auctionData.highestBid)} AVAX
+                  {formatEther(auctionData.highestBid)} ETH
                 </p>
               </div>
               <div>

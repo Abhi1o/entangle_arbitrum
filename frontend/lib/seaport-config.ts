@@ -1,15 +1,15 @@
 /**
  * Seaport Configuration Service
- * 
+ *
  * Provides network-specific configuration for OpenSea's Seaport protocol integration.
- * Handles Avalanche Fuji testnet and mainnet configurations.
+ * Handles Ethereum Sepolia testnet and mainnet configurations.
  */
 
 import { env } from './env-config';
 import type { Chain } from 'viem';
-import { avalanche, avalancheFuji } from 'viem/chains';
+import { mainnet, sepolia } from 'viem/chains';
 
-export type SupportedSeaportNetwork = 'fuji' | 'mainnet';
+export type SupportedSeaportNetwork = 'sepolia' | 'mainnet';
 
 export interface SeaportConfig {
   // Seaport Protocol Addresses
@@ -36,8 +36,8 @@ export interface SeaportConfig {
 
 /**
  * Get Seaport configuration for a specific network
- * 
- * @param network - The network to get configuration for ('fuji' or 'mainnet')
+ *
+ * @param network - The network to get configuration for ('sepolia' or 'mainnet')
  * @returns Seaport configuration object
  * @throws Error if required environment variables are missing
  */
@@ -65,7 +65,7 @@ export function getSeaportConfig(network: SupportedSeaportNetwork): SeaportConfi
     console.warn('⚠️ NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT is not configured or is zero address');
   }
 
-  if (network === 'fuji') {
+  if (network === 'sepolia') {
     return {
       seaportAddress: seaportAddress as `0x${string}`,
       conduitControllerAddress: conduitControllerAddress as `0x${string}`,
@@ -73,12 +73,12 @@ export function getSeaportConfig(network: SupportedSeaportNetwork): SeaportConfi
       platformFeeBps,
       platformFeeRecipient: platformFeeRecipient as `0x${string}`,
       network: {
-        chainId: 43113,
-        name: 'Avalanche Fuji Testnet',
-        rpcUrl: env.getFujiRpcUrl(),
-        wsUrl: env.getFujiWsUrl(),
-        explorerUrl: 'https://testnet.snowtrace.io',
-        chain: avalancheFuji
+        chainId: 11155111,
+        name: 'Ethereum Sepolia Testnet',
+        rpcUrl: env.getSepoliaRpcUrl(),
+        wsUrl: env.getSepoliaWsUrl(),
+        explorerUrl: 'https://sepolia.etherscan.io',
+        chain: sepolia
       }
     };
   }
@@ -91,12 +91,12 @@ export function getSeaportConfig(network: SupportedSeaportNetwork): SeaportConfi
     platformFeeBps,
     platformFeeRecipient: platformFeeRecipient as `0x${string}`,
     network: {
-      chainId: 43114,
-      name: 'Avalanche C-Chain',
-      rpcUrl: env.getAvalancheRpcUrl(),
-      wsUrl: env.getAvalancheWsUrl(),
-      explorerUrl: 'https://snowtrace.io',
-      chain: avalanche
+      chainId: 1,
+      name: 'Ethereum Mainnet',
+      rpcUrl: env.getEthereumRpcUrl(),
+      wsUrl: env.getEthereumWsUrl(),
+      explorerUrl: 'https://etherscan.io',
+      chain: mainnet
     }
   };
 }
@@ -152,13 +152,13 @@ export function validateSeaportConfig(config: SeaportConfig): {
 
 /**
  * Get current network from environment
- * 
- * @returns The current network ('fuji' or 'mainnet')
+ *
+ * @returns The current network ('sepolia' or 'mainnet')
  */
 export function getCurrentSeaportNetwork(): SupportedSeaportNetwork {
-  // For now, default to Fuji testnet
+  // For now, default to Sepolia testnet
   // This can be made dynamic based on environment or user selection
-  return 'fuji';
+  return 'sepolia';
 }
 
 /**

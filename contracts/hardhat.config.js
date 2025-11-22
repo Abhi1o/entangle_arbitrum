@@ -20,15 +20,18 @@ module.exports = {
       blockGasLimit: 12000000,
       allowUnlimitedContractSize: true
     },
+    // Ethereum Networks (Primary)
     sepolia: {
-      url: process.env.SEPOLIA_URL || "",
+      url: process.env.SEPOLIA_URL || "https://rpc.sepolia.org",
+      chainId: 11155111,
       accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : []
     },
     mainnet: {
-      url: process.env.MAINNET_URL || "",
+      url: process.env.MAINNET_URL || "https://eth.llamarpc.com",
+      chainId: 1,
       accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : []
     },
-    // Avalanche Networks
+    // Avalanche Networks (Legacy - for reference)
     avalanche: {
       url: process.env.AVALANCHE_URL || "https://api.avax.network/ext/bc/C/rpc",
       chainId: 43114,
@@ -42,6 +45,10 @@ module.exports = {
   },
   etherscan: {
     apiKey: {
+      // Ethereum networks
+      sepolia: process.env.ETHERSCAN_API_KEY,
+      mainnet: process.env.ETHERSCAN_API_KEY,
+      // Avalanche networks (legacy)
       avalanche: process.env.AVALANCHE_API_KEY,
       fuji: process.env.AVALANCHE_API_KEY
     }

@@ -499,22 +499,32 @@ export default function EventPostingModal({
 			newErrors.floorPrice = "Floor price is required";
 		} else if (isNaN(Number(eventData.floorPrice)) || Number(eventData.floorPrice) <= 0) {
 			newErrors.floorPrice = "Floor price must be a positive number";
+		} else if (Number(eventData.floorPrice) < 0.01) {
+			newErrors.floorPrice = "Floor price must be at least 0.01 ETH (contract minimum)";
 		}
 
-		// Validate bidding duration (closing date/time vs current time)
+		// Validate bidding window (NOW to closing time)
+		// This is the time period when users can place bids
 		if (eventData.closingDate && eventData.closingTime) {
 			const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 			const now = new Date();
-			const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-			const durationInBlocks = Math.floor(durationInSeconds / 2); // 2 second block time
 			
-			// 24 hours = 24 * 60 * 60 = 86400 seconds = 43200 blocks
-			const maxBlocksIn24Hours = 43200;
+			// Calculate bidding window from now to auction closing
+			const biddingWindowSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
+			const biddingWindowBlocks = Math.floor(biddingWindowSeconds / 12); // 12 second block time on Ethereum Sepolia
+			const biddingWindowMinutes = Math.floor(biddingWindowSeconds / 60);
+
+			// Minimum: 3 minutes = 180 seconds = 15 blocks
+			const minBlocks = 15;
+			// Maximum: 24 hours = 86400 seconds = 7200 blocks
+			const maxBlocks = 7200;
 			
-			if (durationInBlocks > maxBlocksIn24Hours) {
-				newErrors.closingTime = `Bidding duration cannot exceed 24 hours (currently ${Math.floor(durationInBlocks / 30)} minutes)`;
-			} else if (durationInBlocks < 100) {
-				newErrors.closingTime = "Bidding duration must be at least 100 blocks (~3.3 minutes)";
+			if (biddingWindowSeconds < 0) {
+				newErrors.closingTime = "Closing time must be in the future";
+			} else if (biddingWindowBlocks > maxBlocks) {
+				newErrors.closingTime = `Bidding window cannot exceed 24 hours (currently ${biddingWindowMinutes} minutes)`;
+			} else if (biddingWindowBlocks < minBlocks) {
+				newErrors.closingTime = `Bidding window must be at least 3 minutes (15 blocks). Currently: ${biddingWindowBlocks} blocks (~${biddingWindowMinutes} minutes)`;
 			}
 		}
 
@@ -780,11 +790,12 @@ export default function EventPostingModal({
 		// Stage 2: Data Preparation (60%)
 		updateProgress("Data Preparation", 60, "Calculating auction parameters and preparing metadata...");
 
-		// Calculate auction duration in blocks (assuming 2 second block time)
+		// Calculate auction duration in blocks (12 second block time on Ethereum Sepolia)
+		// Duration is the bidding window from NOW to auction closing time
 		const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 		const now = new Date();
 		const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-		const durationInBlocks = Math.max(Math.floor(durationInSeconds / 2), 100); // Minimum 100 blocks
+		const durationInBlocks = Math.max(Math.floor(durationInSeconds / 12), 100); // Minimum 100 blocks (~20 minutes on Sepolia)
 
 		// Calculate meeting duration in minutes
 		const meetingStart = new Date(`${eventData.dateOfEvent}T${eventData.startTime}`);
@@ -830,8 +841,8 @@ export default function EventPostingModal({
 
 		console.log('🔍 Auction validation parameters:');
 		console.log('  - Twitter ID:', twitterId);
-		console.log('  - Duration:', durationInBlocks, 'blocks (min: 50)');
-		console.log('  - Reserve Price:', eventData.floorPrice, 'USDC (min: 0.01)');
+		console.log('  - Duration:', durationInBlocks, 'blocks (min: 100)');
+		console.log('  - Reserve Price:', eventData.floorPrice, 'ETH (min: 0.01)');
 		console.log('  - Metadata IPFS:', metadataIPFS);
 
 		// Validate auction creation before attempting transaction
@@ -857,8 +868,8 @@ export default function EventPostingModal({
 			// we'll skip balance and network checks for now
 			toast.info(`Using wallet: ${account.embedded.wallets[0].address.slice(0, 6)}...${account.embedded.wallets[0].address.slice(-4)}`);
 			
-			// Add helpful message about testnet AVAX
-			toast.info('💡 Need testnet USDC? Visit: https://faucet.avax.network/');
+			// Add helpful message about testnet tokens
+			toast.info('💡 Need testnet ETH? Visit: https://sepoliafaucet.com/');
 		} catch (error) {
 			console.error('❌ Wallet check failed:', error);
 		}
@@ -919,8 +930,8 @@ export default function EventPostingModal({
 				}
 
 				// Convert duration from blocks to minutes for backend
-				// Assuming 2 second block time: 1 block = 2 seconds, 1 minute = 30 blocks
-				const durationInMinutes = Math.floor(durationInBlocks / 30);
+				// Assuming 12 second block time on Ethereum: 1 block = 12 seconds, 1 minute = 5 blocks
+				const durationInMinutes = Math.floor(durationInBlocks / 5);
 
 				const auctionData = {
 					title: eventData.eventName,
@@ -941,6 +952,11 @@ export default function EventPostingModal({
 				};
 
 				console.log('🔍 Auction data being sent:', auctionData);
+
+				// Stage 6: Wait for transaction confirmation (90%)
+				updateProgress("Transaction Broadcasting", 90, "Waiting for Sepolia confirmation (~15 seconds)...");
+				console.log('⏳ Waiting 15 seconds for Sepolia transaction confirmation...');
+				await new Promise(resolve => setTimeout(resolve, 15000)); // Wait 15 seconds for Sepolia confirmation
 
 				// Use the proper auction creation flow that handles both blockchain and backend
 				const result = await createAuctionWithBackend(auctionData);
@@ -1241,18 +1257,18 @@ export default function EventPostingModal({
 											const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 											const now = new Date();
 											const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-											const durationInBlocks = Math.floor(durationInSeconds / 2);
-											const durationInMinutes = Math.floor(durationInBlocks / 30);
+											const durationInBlocks = Math.floor(durationInSeconds / 12); // Sepolia: 12 seconds per block
+											const durationInMinutes = Math.floor(durationInBlocks / 5); // Sepolia: 5 blocks per minute (60s / 12s)
 											const durationInHours = Math.floor(durationInMinutes / 60);
-											
+
 											if (durationInSeconds < 0) {
 												return <p className="text-red-400 text-sm relative z-10">⚠️ Closing time is in the past</p>;
-											} else if (durationInBlocks > 43200) {
+											} else if (durationInBlocks > 7200) { // 24 hours = 7200 blocks on Sepolia
 												return <p className="text-red-400 text-sm relative z-10">❌ Duration exceeds 24 hours limit</p>;
 											} else {
 												return (
 													<p className="text-green-400 text-sm relative z-10">
-														✅ {durationInHours > 0 ? `${durationInHours}h ` : ''}{durationInMinutes % 60}m 
+														✅ {durationInHours > 0 ? `${durationInHours}h ` : ''}{durationInMinutes % 60}m
 														<span className="text-gray-400 ml-2">({durationInBlocks} blocks)</span>
 													</p>
 												);
@@ -1266,9 +1282,11 @@ export default function EventPostingModal({
 								label="FLOOR PRICE"
 								required
 								type="number"
-								placeholder="Starting bid price in USDC"
+								placeholder="Starting bid price in ETH (min: 0.01)"
 								value={eventData.floorPrice}
 								onChange={(e) => updateEventData("floorPrice", e.target.value)}
+								min="0.01"
+								step="0.01"
 								className={`h-10 md:h-12 text-sm md:text-base ${errors.floorPrice ? 'border-red-500' : ''}`}
 							/>
 							{errors.floorPrice && (
@@ -1384,10 +1402,10 @@ export default function EventPostingModal({
 									const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 									const now = new Date();
 									const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-									const durationInBlocks = Math.floor(durationInSeconds / 2);
-									const durationInMinutes = Math.floor(durationInBlocks / 30);
+									const durationInBlocks = Math.floor(durationInSeconds / 12); // Sepolia: 12 seconds per block
+									const durationInMinutes = Math.floor(durationInBlocks / 5); // Sepolia: 5 blocks per minute (60s / 12s)
 									const durationInHours = Math.floor(durationInMinutes / 60);
-									
+
 									if (durationInHours > 0) {
 										return `${durationInHours}h ${durationInMinutes % 60}m`;
 									} else {

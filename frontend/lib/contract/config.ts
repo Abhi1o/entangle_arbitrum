@@ -1,4 +1,4 @@
-import { avalancheFuji, avalanche } from 'viem/chains';
+import { sepolia, mainnet } from 'viem/chains';
 import type { Address, Chain } from 'viem';
 import { env } from '../env-config';
 
@@ -20,55 +20,56 @@ export interface NetworkConfig {
 
 /**
  * Creator Token configuration
- * Note: Creator token functions are part of the main auction contract
+ * Includes separate factory contract for token creation
  */
 export interface CreatorTokenConfig {
   auctionContractAddress: Address;
+  creatorTokenAddress: Address;
   poolManagerAddress: Address;
 }
 
 /**
  * Supported networks
  */
-export type SupportedNetwork = 'FUJI' | 'MAINNET' | 'AVALANCHE';
+export type SupportedNetwork = 'SEPOLIA' | 'MAINNET' | 'ETHEREUM';
 
 /**
  * Contract configuration for all supported networks
  */
 export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
-  FUJI: {
-    chain: avalancheFuji,
+  SEPOLIA: {
+    chain: sepolia,
     contractAddress: env.getBetaContractAddress() as Address,
-    rpcUrl: env.getFujiRpcUrl(),
-    wsUrl: env.getFujiWsUrl(),
-    explorer: env.getFujiExplorerUrl(),
+    rpcUrl: env.getSepoliaRpcUrl(),
+    wsUrl: env.getSepoliaWsUrl(),
+    explorer: env.getSepoliaExplorerUrl(),
     nativeCurrency: {
-      name: 'Avalanche',
-      symbol: 'AVAX',
+      name: 'Ethereum',
+      symbol: 'ETH',
       decimals: 18
     }
   },
   MAINNET: {
-    chain: avalanche,
-    contractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
-    rpcUrl: env.getAvalancheRpcUrl(),
-    wsUrl: env.getAvalancheWsUrl(),
-    explorer: env.getAvalancheExplorerUrl(),
+    chain: mainnet,
+    contractAddress: (process.env.NEXT_PUBLIC_ETHEREUM_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    rpcUrl: env.getEthereumRpcUrl(),
+    wsUrl: env.getEthereumWsUrl(),
+    explorer: env.getEthereumExplorerUrl(),
     nativeCurrency: {
-      name: 'Avalanche',
-      symbol: 'AVAX',
+      name: 'Ethereum',
+      symbol: 'ETH',
       decimals: 18
     }
   },
-  AVALANCHE: {
-    chain: avalanche,
-    contractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
-    rpcUrl: env.getAvalancheRpcUrl(),
-    wsUrl: env.getAvalancheWsUrl(),
-    explorer: env.getAvalancheExplorerUrl(),
+  ETHEREUM: {
+    chain: mainnet,
+    contractAddress: (process.env.NEXT_PUBLIC_ETHEREUM_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    rpcUrl: env.getEthereumRpcUrl(),
+    wsUrl: env.getEthereumWsUrl(),
+    explorer: env.getEthereumExplorerUrl(),
     nativeCurrency: {
-      name: 'Avalanche',
-      symbol: 'AVAX',
+      name: 'Ethereum',
+      symbol: 'ETH',
       decimals: 18
     }
   }
@@ -90,25 +91,28 @@ export function getNetworkConfig(network: SupportedNetwork): NetworkConfig {
  */
 export function getCurrentNetwork(): SupportedNetwork {
   const envNetwork = process.env.NEXT_PUBLIC_NETWORK as SupportedNetwork;
-  return envNetwork || 'FUJI';
+  return envNetwork || 'SEPOLIA';
 }
 
 /**
  * Creator Token configuration for all supported networks
- * Note: Creator token functions are part of the main auction contract
+ * Includes separate factory contract for token creation
  */
 export const CREATOR_TOKEN_CONFIG: Record<SupportedNetwork, CreatorTokenConfig> = {
-  FUJI: {
+  SEPOLIA: {
     auctionContractAddress: env.getBetaContractAddress() as Address,
+    creatorTokenAddress: env.getBetaCreatorToken() as Address,
     poolManagerAddress: env.getBetaPoolManager() as Address
   },
   MAINNET: {
-    auctionContractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
-    poolManagerAddress: (process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER || env.getBetaPoolManager()) as Address
+    auctionContractAddress: (process.env.NEXT_PUBLIC_ETHEREUM_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    creatorTokenAddress: (process.env.NEXT_PUBLIC_ETHEREUM_CREATOR_TOKEN || env.getBetaCreatorToken()) as Address,
+    poolManagerAddress: (process.env.NEXT_PUBLIC_ETHEREUM_POOL_MANAGER || env.getBetaPoolManager()) as Address
   },
-  AVALANCHE: {
-    auctionContractAddress: (process.env.NEXT_PUBLIC_AVALANCHE_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
-    poolManagerAddress: (process.env.NEXT_PUBLIC_AVALANCHE_POOL_MANAGER || env.getBetaPoolManager()) as Address
+  ETHEREUM: {
+    auctionContractAddress: (process.env.NEXT_PUBLIC_ETHEREUM_CONTRACT_ADDRESS || env.getBetaContractAddress()) as Address,
+    creatorTokenAddress: (process.env.NEXT_PUBLIC_ETHEREUM_CREATOR_TOKEN || env.getBetaCreatorToken()) as Address,
+    poolManagerAddress: (process.env.NEXT_PUBLIC_ETHEREUM_POOL_MANAGER || env.getBetaPoolManager()) as Address
   }
 } as const;
 

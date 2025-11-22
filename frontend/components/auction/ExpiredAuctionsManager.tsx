@@ -93,8 +93,8 @@ export const ExpiredAuctionsManager: React.FC<ExpiredAuctionsManagerProps> = ({
           profilePicture: auction.profilePicture || "/assets/home-page/person.png",
           eventDate: formatTimestamp(auction.eventDate),
           eventTime: `${formatTime(auction.eventStartTime)} - ${formatTime(auction.eventEndTime)}`,
-          floorPrice: `${formatEtherValue(auction.reservePrice)} AVAX`,
-          currentBid: auction.highestBid > BigInt(0) ? `${formatEtherValue(auction.highestBid)} AVAX` : "No bids",
+          floorPrice: `${formatEtherValue(auction.reservePrice)} ETH`,
+          currentBid: auction.highestBid > BigInt(0) ? `${formatEtherValue(auction.highestBid)} ETH` : "No bids",
           bidCount: Math.floor(Math.random() * 10) + 1, // Mock bid count
           endBlock: auction.endBlock,
           ended: auction.ended

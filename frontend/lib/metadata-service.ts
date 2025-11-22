@@ -1,13 +1,13 @@
 /**
  * 🚀 METADATA SERVICE
- * 
+ *
  * Centralized service for fetching and caching user metadata including:
  * - Twitter profile data from Para linked accounts
- * - Wallet balance from Avalanche RPC
+ * - Wallet balance from Ethereum RPC
  * - Intelligent caching with TTL management
  * - Retry logic for failed fetches
  * - Graceful degradation
- * 
+ *
  * Requirements: 1.1, 1.2, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 5.5, 7.1
  */
 
@@ -33,7 +33,7 @@ export interface TwitterUserData {
 }
 
 export interface WalletData {
-  balance: string; // AVAX balance
+  balance: string; // ETH balance
   balanceUSD: string; // USD equivalent
   transactionCount: number;
   lastTransaction: string | null;
@@ -74,14 +74,14 @@ class MetadataService {
   
   // Twitter API endpoint
   private readonly TWITTER_API_URL = 'https://entangle-twitter.vercel.app/api/twitter/user';
-  
-  // Avalanche RPC URL
-  private readonly AVAX_RPC_URL: string;
-  
+
+  // Ethereum RPC URL
+  private readonly ETH_RPC_URL: string;
+
   private constructor() {
     // Import here to avoid circular dependencies
     const { env } = require('./env-config');
-    this.AVAX_RPC_URL = env.getAvalancheRpcUrl();
+    this.ETH_RPC_URL = env.getSepoliaRpcUrl();
   }
   
   public static getInstance(): MetadataService {
@@ -343,9 +343,9 @@ class MetadataService {
   // ============================================================================
   // WALLET BALANCE METHODS
   // ============================================================================
-  
+
   /**
-   * Fetch wallet balance from Avalanche RPC
+   * Fetch wallet balance from Ethereum RPC
    * Requirements: 5.1, 5.2, 5.3, 5.5, 7.1
    */
   public async fetchWalletBalance(address: string): Promise<WalletData> {
@@ -389,74 +389,63 @@ class MetadataService {
   }
   
   /**
-   * Fetch wallet data from Routescan API
+   * Fetch wallet data from Etherscan API
    * Requirements: 5.1, 5.2, 5.3
-   * 
+   *
    * Note: Removed CoinGecko API call due to CORS and rate limiting issues.
    * USD price is now fetched from a CORS-friendly alternative or uses a cached value.
    */
   private async fetchFromRoutescan(address: string): Promise<WalletData> {
     try {
-      // Fetch wallet data from Routescan
-      const routescanResponse = await fetch(
-        `https://cdn.testnet.routescan.io/api/blockchain/all/address/${address}`,
-        {
-          headers: {
-            'Accept': 'application/json',
-          },
-        }
-      );
-      
-      if (!routescanResponse.ok) {
-        throw new Error(`Routescan API error: ${routescanResponse.status}`);
-      }
-      
-      const routescanData = await routescanResponse.json();
-      
-      // Get AVAX price from a CORS-friendly source or use fallback
-      const avaxPriceUsd = await this.getAvaxPrice();
-      
-      // Convert balance from wei to AVAX
-      const balanceWei = routescanData.balance?.value || "0";
-      const balanceAvax = parseFloat(ethers.formatEther(balanceWei));
-      const balanceUsdc = (balanceAvax * avaxPriceUsd).toFixed(2);
-      
+      // Fetch wallet data from Etherscan (Sepolia testnet)
+      // Note: For Sepolia testnet, we'll primarily use RPC with price API fallback
+      const ethPriceUsd = await this.getEthPrice();
+
+      // Fetch balance from RPC
+      const provider = new ethers.JsonRpcProvider(this.ETH_RPC_URL);
+      const balanceBigNumber = await provider.getBalance(address);
+      const balanceEth = parseFloat(ethers.formatEther(balanceBigNumber));
+      const balanceUsdc = (balanceEth * ethPriceUsd).toFixed(2);
+
+      // Get transaction count
+      const transactionCount = await provider.getTransactionCount(address);
+
       return {
-        balance: balanceAvax.toFixed(4),
+        balance: balanceEth.toFixed(4),
         balanceUSD: balanceUsdc,
-        transactionCount: routescanData.txs || 0,
-        lastTransaction: routescanData.activity?.last?.date || null,
-        gasUsed: "0.000000" // Not available in Routescan API
+        transactionCount: transactionCount,
+        lastTransaction: null, // Not easily available without additional API calls
+        gasUsed: "0.000000" // Not available without transaction history
       };
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
-        console.warn('⚠️ MetadataService: Routescan fetch failed, falling back to RPC:', error);
+        console.warn('⚠️ MetadataService: Etherscan fetch failed, falling back to RPC:', error);
       }
       throw error;
     }
   }
 
   /**
-   * Get AVAX price in USD from a CORS-friendly source
+   * Get ETH price in USD from a CORS-friendly source
    * Uses multiple fallback strategies to ensure reliability
    */
-  private async getAvaxPrice(): Promise<number> {
+  private async getEthPrice(): Promise<number> {
     // Strategy 1: Try CryptoCompare API (CORS-friendly)
     try {
       const response = await fetch(
-        'https://min-api.cryptocompare.com/data/price?fsym=AVAX&tsyms=USD',
+        'https://min-api.cryptocompare.com/data/price?fsym=ETH&tsyms=USD',
         {
           headers: {
             'Accept': 'application/json',
           },
         }
       );
-      
+
       if (response.ok) {
         const data = await response.json();
         if (data.USD && data.USD > 0) {
           if (process.env.NODE_ENV === 'development') {
-            console.log('💰 AVAX Price from CryptoCompare:', data.USD);
+            console.log('💰 ETH Price from CryptoCompare:', data.USD);
           }
           return data.USD;
         }
@@ -470,20 +459,20 @@ class MetadataService {
     // Strategy 2: Try Binance API (CORS-friendly, no auth required)
     try {
       const response = await fetch(
-        'https://api.binance.com/api/v3/ticker/price?symbol=AVAXUSDT',
+        'https://api.binance.com/api/v3/ticker/price?symbol=ETHUSDT',
         {
           headers: {
             'Accept': 'application/json',
           },
         }
       );
-      
+
       if (response.ok) {
         const data = await response.json();
         if (data.price && parseFloat(data.price) > 0) {
           const price = parseFloat(data.price);
           if (process.env.NODE_ENV === 'development') {
-            console.log('💰 AVAX Price from Binance:', price);
+            console.log('💰 ETH Price from Binance:', price);
           }
           return price;
         }
@@ -496,9 +485,9 @@ class MetadataService {
 
     // Strategy 3: Fallback to reasonable default price
     // This ensures the UI doesn't break even if all APIs fail
-    const fallbackPrice = 35.0; // Approximate AVAX price as fallback
+    const fallbackPrice = 2500.0; // Approximate ETH price as fallback
     if (process.env.NODE_ENV === 'development') {
-      console.warn('⚠️ Using fallback AVAX price:', fallbackPrice);
+      console.warn('⚠️ Using fallback ETH price:', fallbackPrice);
     }
     return fallbackPrice;
   }
@@ -509,12 +498,12 @@ class MetadataService {
    */
   private async fetchFromRPC(address: string): Promise<WalletData> {
     try {
-      const provider = new ethers.JsonRpcProvider(this.AVAX_RPC_URL);
+      const provider = new ethers.JsonRpcProvider(this.ETH_RPC_URL);
       const balanceBigNumber = await provider.getBalance(address);
-      const balanceAvax = parseFloat(ethers.formatEther(balanceBigNumber));
-      
+      const balanceEth = parseFloat(ethers.formatEther(balanceBigNumber));
+
       return {
-        balance: balanceAvax.toFixed(4),
+        balance: balanceEth.toFixed(4),
         balanceUSD: "0.00",
         transactionCount: 0,
         lastTransaction: null,

@@ -410,7 +410,7 @@ const UserAccountMenu = () => {
                     <span className="text-3xl font-semibold text-white leading-none">
                       {walletData?.balance || '0.00'}
                     </span>
-                    <span className="text-xs text-gray-400 mb-1">AVAX</span>
+                    <span className="text-xs text-gray-400 mb-1">ETH</span>
                   </div>
                   <div className="text-xs text-gray-400 mt-2">
                     ≈ {walletData?.balanceUSD || '0.00'} USDC

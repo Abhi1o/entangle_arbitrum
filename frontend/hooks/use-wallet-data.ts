@@ -65,7 +65,7 @@ export const useWalletData = () => {
     // Routescan API data defaults
     address: "",
     balanceValue: "0",
-    balanceSymbol: "AVAX",
+    balanceSymbol: "ETH",
     type: "A",
     blockchainId: "",
     isSmartContract: false,
@@ -153,101 +153,98 @@ export const useWalletData = () => {
 
     setIsLoading(true);
     try {
-      // Fetch data from Routescan API and AVAX price in parallel
-      const [routescanResponse, priceResponse] = await Promise.all([
-        fetch(`https://cdn.testnet.routescan.io/api/blockchain/all/address/${walletAddress}`),
-        fetch('https://api.coingecko.com/api/v3/simple/price?ids=avalanche-2&vs_currencies=usd')
-      ]);
-
-      if (!routescanResponse.ok) {
-        throw new Error(`Routescan API error: ${routescanResponse.status}`);
-      }
-
-      const routescanData = await routescanResponse.json();
+      // Fetch ETH price (Etherscan API for Sepolia doesn't provide as comprehensive data as Routescan for Avalanche)
+      // For Sepolia testnet, we'll primarily use RPC provider with price API
+      const priceResponse = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd');
       const priceData = await priceResponse.json();
+      const ethPriceUsd = priceData['ethereum']?.usd || 0;
 
-      const avaxPriceUsd = priceData['avalanche-2']?.usd || 0;
-      
-      // Convert balance from wei to AVAX
-      const balanceWei = routescanData.balance?.value || "0";
-      const balanceAvax = parseFloat(ethers.formatEther(balanceWei));
-      const balanceUsdc = (balanceAvax * avaxPriceUsd).toFixed(2);
+      // Fetch balance directly from RPC provider
+      const ethRpcUrl = env.getSepoliaRpcUrl();
+      const provider = new ethers.JsonRpcProvider(ethRpcUrl);
+      const balanceBigNumber = await provider.getBalance(walletAddress);
+      const transactionCount = await provider.getTransactionCount(walletAddress);
+
+      // Convert balance from wei to ETH
+      const balanceEth = parseFloat(ethers.formatEther(balanceBigNumber));
+      const balanceUsdc = (balanceEth * ethPriceUsd).toFixed(2);
 
       const newWalletData: WalletData = {
         // Legacy fields for backward compatibility
-        balance: balanceAvax.toFixed(4),
+        balance: balanceEth.toFixed(4),
         balanceUSD: balanceUsdc,
-        transactionCount: routescanData.txs || 0,
-        lastTransaction: routescanData.activity?.last?.date,
-        gasUsed: "0.000000", // Not available in Routescan API
+        transactionCount: transactionCount,
+        lastTransaction: undefined,
+        gasUsed: "0.000000", // Not available from basic RPC
         totalValue: balanceUsdc,
-        
-        // Routescan API data
-        address: routescanData.address || walletAddress,
-        balanceValue: routescanData.balance?.value || "0",
-        balanceSymbol: routescanData.balance?.symbol || "AVAX",
-        type: routescanData.type || "A",
-        blockchainId: routescanData.blockchainid || "",
-        isSmartContract: routescanData.isSmartContract || false,
-        isBridge: routescanData.isBridge || false,
-        contractChainsCheck: routescanData.contractChainsCheck || [],
-        txs: routescanData.txs || 0,
-        erc20Count: routescanData.erc20Count || 0,
-        erc721Count: routescanData.erc721Count || 0,
-        erc1155Count: routescanData.erc1155Count || 0,
-        hasOperations: routescanData.hasOperations || false,
-        hasErc20Transfers: routescanData.hasErc20Transfers || false,
-        hasErc721Transfers: routescanData.hasErc721Transfers || false,
-        hasErc1155Transfers: routescanData.hasErc1155Transfers || false,
-        erc20TransfersCount: routescanData.erc20TransfersCount || 0,
-        erc721TransfersCount: routescanData.erc721TransfersCount || 0,
-        erc1155TransfersCount: routescanData.erc1155TransfersCount || 0,
-        activity: routescanData.activity || {
+
+        // Basic data (Etherscan API for Sepolia doesn't provide comprehensive data like Routescan)
+        address: walletAddress,
+        balanceValue: balanceBigNumber.toString(),
+        balanceSymbol: "ETH",
+        type: "A",
+        blockchainId: "11155111", // Sepolia chain ID
+        isSmartContract: false,
+        isBridge: false,
+        contractChainsCheck: [],
+        txs: transactionCount,
+        erc20Count: 0,
+        erc721Count: 0,
+        erc1155Count: 0,
+        hasOperations: transactionCount > 0,
+        hasErc20Transfers: false,
+        hasErc721Transfers: false,
+        hasErc1155Transfers: false,
+        erc20TransfersCount: 0,
+        erc721TransfersCount: 0,
+        erc1155TransfersCount: 0,
+        activity: {
           first: { blockNumber: 0, date: "" },
           last: { blockNumber: 0, date: "" }
         },
-        detail: routescanData.detail || {
+        detail: {
           type: "A",
           blacklist: false,
           isBridge: false,
           isContract: false,
           social_profile: {}
         },
-        tags: routescanData.tags || []
+        tags: []
       };
 
       setWalletData(newWalletData);
       cacheWalletData(walletAddress, newWalletData);
       setLastUpdated(new Date());
     } catch (error) {
-      console.error('Error fetching wallet data from Routescan API:', error);
-      
-      // Fallback to basic data if Routescan API fails
+      console.error('Error fetching wallet data:', error);
+
+      // Fallback to basic data if price API fails
       try {
-        const avaxRpcUrl = env.getAvalancheRpcUrl();
-        const provider = new ethers.JsonRpcProvider(avaxRpcUrl);
+        const ethRpcUrl = env.getSepoliaRpcUrl();
+        const provider = new ethers.JsonRpcProvider(ethRpcUrl);
         const balanceBigNumber = await provider.getBalance(walletAddress);
-        const balanceAvax = parseFloat(ethers.formatEther(balanceBigNumber));
-        
+        const transactionCount = await provider.getTransactionCount(walletAddress);
+        const balanceEth = parseFloat(ethers.formatEther(balanceBigNumber));
+
         const fallbackData: WalletData = {
-          balance: balanceAvax.toFixed(4),
+          balance: balanceEth.toFixed(4),
           balanceUSD: "0.00",
-          transactionCount: 0,
+          transactionCount: transactionCount,
           gasUsed: "0",
           totalValue: "0.00",
           address: walletAddress,
           balanceValue: balanceBigNumber.toString(),
-          balanceSymbol: "AVAX",
+          balanceSymbol: "ETH",
           type: "A",
-          blockchainId: "",
+          blockchainId: "11155111", // Sepolia chain ID
           isSmartContract: false,
           isBridge: false,
           contractChainsCheck: [],
-          txs: 0,
+          txs: transactionCount,
           erc20Count: 0,
           erc721Count: 0,
           erc1155Count: 0,
-          hasOperations: false,
+          hasOperations: transactionCount > 0,
           hasErc20Transfers: false,
           hasErc721Transfers: false,
           hasErc1155Transfers: false,
@@ -267,7 +264,7 @@ export const useWalletData = () => {
           },
           tags: []
         };
-        
+
         setWalletData(fallbackData);
       } catch (fallbackError) {
         console.error('Fallback wallet data fetch also failed:', fallbackError);

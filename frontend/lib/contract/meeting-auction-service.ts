@@ -69,65 +69,82 @@ export class MeetingAuctionService {
   async initialize(paramsOrAccount: ServiceInitParams | any, signHook?: any): Promise<boolean> {
     try {
       console.log('🔧 MeetingAuctionService.initialize() called');
+      console.log('🔧 Already initialized:', this._isInitialized);
+
       const config = getNetworkConfig(this.network);
       console.log('🔧 Network config:', {
         network: this.network,
         contractAddress: config.contractAddress,
         rpcUrl: config.rpcUrl
       });
-      
-      // Create public client
-      console.log('🔧 Creating public client...');
-      this.publicClient = createPublicClient({
-        chain: config.chain,
-        transport: http(config.rpcUrl)
-      });
-      console.log('✅ Public client created');
 
-      // Create wallet client if we have ethereum provider
-      if (typeof window !== 'undefined' && (window as any).ethereum) {
+      // Create public client (only if not already created)
+      if (!this.publicClient) {
+        console.log('🔧 Creating public client...');
+        this.publicClient = createPublicClient({
+          chain: config.chain,
+          transport: http(config.rpcUrl)
+        });
+        console.log('✅ Public client created');
+      } else {
+        console.log('✅ Public client already exists, reusing...');
+      }
+
+      // Create wallet client if we have ethereum provider (only if not already created)
+      if (!this.walletClient && typeof window !== 'undefined' && (window as any).ethereum) {
         console.log('🔧 Creating wallet client...');
         this.walletClient = createWalletClient({
           chain: config.chain,
           transport: custom((window as any).ethereum)
         });
         console.log('✅ Wallet client created');
+      } else if (this.walletClient) {
+        console.log('✅ Wallet client already exists, reusing...');
       } else {
         console.log('⚠️ No ethereum provider found, skipping wallet client');
       }
 
-      // Create contract instance
-      console.log('🔧 Creating contract instance...');
-      this.contract = getContract({
-        address: config.contractAddress,
-        abi: MEETING_AUCTION_ABI as readonly unknown[],
-        client: this.publicClient
-      });
-      console.log('✅ Contract instance created');
+      // Create contract instance (only if not already created)
+      if (!this.contract) {
+        console.log('🔧 Creating contract instance...');
+        this.contract = getContract({
+          address: config.contractAddress,
+          abi: MEETING_AUCTION_ABI as readonly unknown[],
+          client: this.publicClient
+        });
+        console.log('✅ Contract instance created');
+      } else {
+        console.log('✅ Contract instance already exists, reusing...');
+      }
 
       // Handle different initialization patterns
+      // ALWAYS update TransactionService if Para client is provided (even if already initialized)
       if (paramsOrAccount && typeof paramsOrAccount === 'object' && 'accountData' in paramsOrAccount) {
         // New pattern: ServiceInitParams
         const params = paramsOrAccount as ServiceInitParams;
         console.log('🔧 Using new initialization pattern');
         console.log('🔧 Para client available:', !!params.paraClient);
         console.log('🔧 Account data:', params.accountData);
-        
+        console.log('🔧 Current TransactionService exists:', !!this.transactionService);
+
         if (params.paraClient) {
-          console.log('🔧 Creating transaction service with Para client');
+          console.log('🔧 Creating/updating transaction service with Para client');
           this.accountData = params.accountData;
           try {
-          this.transactionService = new TransactionService(
-            params.paraClient,
-            params.accountData,
-            this.network
-          );
-          console.log('✅ Transaction service created successfully');
+            // ALWAYS create new TransactionService when Para client is provided
+            // This ensures we can upgrade from read-only to full mode
+            this.transactionService = new TransactionService(
+              params.paraClient,
+              params.accountData,
+              this.network
+            );
+            console.log('✅ Transaction service created/updated successfully with Para client');
           } catch (error) {
             console.error('❌ Failed to create transaction service:', error);
             throw error;
           }
-        } else {
+        } else if (!this.transactionService) {
+          // Only create without Para client if TransactionService doesn't exist yet
           console.log('⚠️ Para client not provided - creating transaction service without Para client');
           try {
             this.transactionService = new TransactionService(
@@ -140,6 +157,8 @@ export class MeetingAuctionService {
             console.error('❌ Failed to create transaction service without Para client:', error);
             // Don't throw error, just log it - some functions might still work
           }
+        } else {
+          console.log('⚠️ Para client not provided but TransactionService already exists, keeping existing instance');
         }
       } else {
         // Legacy pattern: account + signHook
@@ -170,30 +189,34 @@ export class MeetingAuctionService {
         }
       }
 
-      // Test contract accessibility (with timeout)
-      console.log('🔧 Testing contract accessibility...');
-      try {
-        const contractTestPromise = this.publicClient!.readContract({
-          address: this.contract!.address,
-          abi: MEETING_AUCTION_ABI as readonly unknown[],
-          functionName: 'auctionCounter'
-        });
-        
-        // Add timeout to contract test
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Contract test timeout')), 5000)
-        );
-        
-        const auctionCounter = await Promise.race([contractTestPromise, timeoutPromise]);
-        console.log('✅ Contract test successful, auction counter:', BigInt(auctionCounter as string | number | bigint).toString());
-      } catch (error) {
-        console.warn('⚠️ Contract test failed (non-critical):', error);
-        console.log('💡 Continuing initialization without contract test...');
-        // Don't throw error - continue initialization
+      // Test contract accessibility (with timeout) - only if not already initialized
+      if (!this._isInitialized) {
+        console.log('🔧 Testing contract accessibility...');
+        try {
+          const contractTestPromise = this.publicClient!.readContract({
+            address: this.contract!.address,
+            abi: MEETING_AUCTION_ABI as readonly unknown[],
+            functionName: 'auctionCounter'
+          });
+
+          // Add timeout to contract test
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Contract test timeout')), 5000)
+          );
+
+          const auctionCounter = await Promise.race([contractTestPromise, timeoutPromise]);
+          console.log('✅ Contract test successful, auction counter:', BigInt(auctionCounter as string | number | bigint).toString());
+        } catch (error) {
+          console.warn('⚠️ Contract test failed (non-critical):', error);
+          console.log('💡 Continuing initialization without contract test...');
+          // Don't throw error - continue initialization
+        }
+      } else {
+        console.log('✅ Contract already tested, skipping test...');
       }
 
       this._isInitialized = true;
-      console.log('✅ Professional Contract service initialized');
+      console.log('✅ Professional Contract service initialized/updated');
       
       return true;
     } catch (error) {

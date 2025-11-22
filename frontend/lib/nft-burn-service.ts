@@ -140,7 +140,7 @@ class NFTBurnService {
       console.log(`🔥 NFTBurnService: Starting NFT burn for token ${tokenId}...`);
       
       // Get MeetingAuctionService instance (uses Para wallet, same as create auction and bidding)
-      const contractService = MeetingAuctionService.getInstance('FUJI');
+      const contractService = MeetingAuctionService.getInstance('SEPOLIA');
       
       if (!contractService) {
         throw new Error('Contract service not initialized. Please ensure Para wallet is connected.');

@@ -46,7 +46,7 @@ export interface TransactionResult {
   error?: string;
 }
 
-export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
+export const useViemAuction = (network: 'SEPOLIA' | 'MAINNET' | 'ETHEREUM' = 'SEPOLIA') => {
   const [service, setService] = useState<MeetingAuctionService | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -67,7 +67,7 @@ export const useViemAuction = (network: 'FUJI' | 'AVALANCHE' = 'FUJI') => {
         setIsLoading(true);
         setError(null);
 
-        const newService = new MeetingAuctionService(network);
+        const newService = MeetingAuctionService.getInstance(network);
         const initialized = await newService.initialize({
           accountData: account,
           paraClient: undefined // This hook doesn't have Para client

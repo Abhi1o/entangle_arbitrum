@@ -53,9 +53,9 @@ export interface TransactionStateManagerProps {
  */
 function getExplorerUrl(hash: string): string {
   const network = getCurrentNetwork();
-  const explorerBase = network === 'FUJI' 
-    ? env.getFujiExplorerUrl() 
-    : env.getAvalancheExplorerUrl();
+  const explorerBase = network === 'SEPOLIA'
+    ? env.getSepoliaExplorerUrl()
+    : env.getEthereumExplorerUrl();
   return `${explorerBase}/tx/${hash}`;
 }
 
@@ -64,9 +64,9 @@ function getExplorerUrl(hash: string): string {
  */
 function getAddressExplorerUrl(address: string): string {
   const network = getCurrentNetwork();
-  const explorerBase = network === 'FUJI' 
-    ? env.getFujiExplorerUrl() 
-    : env.getAvalancheExplorerUrl();
+  const explorerBase = network === 'SEPOLIA'
+    ? env.getSepoliaExplorerUrl()
+    : env.getEthereumExplorerUrl();
   return `${explorerBase}/address/${address}`;
 }
 

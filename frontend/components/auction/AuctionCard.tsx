@@ -100,7 +100,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = memo(({ auctionId, servic
       } else if (error.message.includes('insufficient funds')) {
         toast({
           title: "Insufficient Funds",
-          description: "You don't have enough AVAX to place this bid.",
+          description: "You don't have enough ETH to place this bid.",
           variant: "destructive"
         });
       } else if (error.message.includes('user rejected')) {
@@ -212,11 +212,11 @@ export const AuctionCard: React.FC<AuctionCardProps> = memo(({ auctionId, servic
         <div className="grid grid-cols-2 gap-4 text-sm">
           <div>
             <p className="text-gray-500">Reserve Price</p>
-            <p className="font-semibold">{reservePrice} AVAX</p>
+            <p className="font-semibold">{reservePrice} ETH</p>
           </div>
           <div>
             <p className="text-gray-500">Current Bid</p>
-            <p className="font-semibold">{currentBid} AVAX</p>
+            <p className="font-semibold">{currentBid} ETH</p>
           </div>
           <div>
             <p className="text-gray-500">Duration</p>
@@ -232,7 +232,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = memo(({ auctionId, servic
           <div className="space-y-2">
             <Input
               type="number"
-              placeholder="Bid amount (AVAX)"
+              placeholder="Bid amount (ETH)"
               value={bidAmount}
               onChange={(e) => setBidAmount(e.target.value)}
               step="0.01"
@@ -251,7 +251,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = memo(({ auctionId, servic
         {parseFloat(pendingReturn) > 0 && (
           <div className="space-y-2">
             <p className="text-sm text-gray-600">
-              Pending return: {pendingReturn} AVAX
+              Pending return: {pendingReturn} ETH
             </p>
             <Button 
               onClick={withdrawBid} 
@@ -281,7 +281,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = memo(({ auctionId, servic
               Winner: {auction.highestBidder.slice(0, 6)}...{auction.highestBidder.slice(-4)}
             </p>
             <p className="text-sm text-green-600">
-              Winning bid: {currentBid} AVAX
+              Winning bid: {currentBid} ETH
             </p>
             {auction.nftTokenId && auction.nftTokenId.toNumber() > 0 && (
               <div className="mt-2 p-2 bg-blue-50 rounded border border-blue-200">

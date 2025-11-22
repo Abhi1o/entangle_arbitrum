@@ -8,7 +8,7 @@ import {
   type PublicClient,
   type WalletClient
 } from 'viem';
-import { avalancheFuji } from 'viem/chains';
+import { sepolia } from 'viem/chains';
 import { ethers } from 'ethers';
 import { ParaEthersSigner } from '@getpara/ethers-v6-integration';
 
@@ -151,8 +151,8 @@ export class CreatorTokenService {
   private constructor() {
     // Import here to avoid circular dependencies
     const { env } = require('../env-config');
-    // The creator token functions are part of the AUCTION contract, not a separate contract
-    this.CREATOR_TOKEN_ADDRESS = env.getBetaContractAddress() as Address;
+    // Creator token factory contract address
+    this.CREATOR_TOKEN_ADDRESS = env.getBetaCreatorToken() as Address;
     this.POOL_MANAGER_ADDRESS = env.getBetaPoolManager() as Address;
   }
 
@@ -175,13 +175,13 @@ export class CreatorTokenService {
       
       // Create public client for read operations
       this.publicClient = createPublicClient({
-        chain: avalancheFuji,
-        transport: http(process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc')
+        chain: sepolia,
+        transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org')
       });
 
       // Create ethers provider and signer for Para integration
       this.ethersProvider = new ethers.JsonRpcProvider(
-        process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc'
+        process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org'
       );
 
       // Get wallet from account data
@@ -214,10 +214,10 @@ export class CreatorTokenService {
   async initializeReadOnly(): Promise<boolean> {
     try {
       console.log('🔧 Initializing CreatorTokenService in read-only mode...');
-      
+
       this.publicClient = createPublicClient({
-        chain: avalancheFuji,
-        transport: http(process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc')
+        chain: sepolia,
+        transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org')
       });
 
       this.contract = getContract({
@@ -262,7 +262,7 @@ export class CreatorTokenService {
       // Create ethers provider if not exists
       if (!this.ethersProvider) {
         this.ethersProvider = new ethers.JsonRpcProvider(
-          process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc'
+          process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org'
         );
         console.log('✅ Ethers provider created');
       }
@@ -293,8 +293,8 @@ export class CreatorTokenService {
       // Ensure we still have a public client for read operations
       if (!this.publicClient) {
         this.publicClient = createPublicClient({
-          chain: avalancheFuji,
-          transport: http(process.env.NEXT_PUBLIC_FUJI_TESTNET_RPC_URL || 'https://api.avax-test.network/ext/bc/C/rpc')
+          chain: sepolia,
+          transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org')
         });
         console.log('✅ Public client created');
       }

@@ -205,13 +205,15 @@ export class SeaportEventListener {
    * Requirements: 3.1 - Use polling instead of filters
    * 
    * @param publicClient - Viem public client for blockchain interaction
-   * @param network - Network to use (fuji or mainnet)
+   * @param network - Network to use (fuji, mainnet, or sepolia)
    */
-  initialize(publicClient: PublicClient, network: 'fuji' | 'mainnet' = 'fuji'): void {
+  initialize(publicClient: PublicClient, network: 'fuji' | 'mainnet' | 'sepolia' = 'fuji'): void {
     this.publicClient = publicClient;
     
     // Get Seaport address from config
-    const config = getSeaportConfig(network);
+    // Map 'fuji' to 'sepolia' for Seaport config compatibility
+    const seaportNetwork = network === 'fuji' ? 'sepolia' : network;
+    const config = getSeaportConfig(seaportNetwork);
     this.seaportAddress = config.seaportAddress as Address;
 
     // Initialize polling event listener with configuration

@@ -27,7 +27,7 @@ import { getMarketplaceCache, MarketplaceCacheManager, type CacheKey, DEFAULT_TT
 import { debounce } from '@/lib/utils/debounce';
 import { SeaportEventListener, type SeaportEventHandlers } from '@/lib/seaport-event-listener';
 import { createPublicClient, http } from 'viem';
-import { avalancheFuji } from 'viem/chains';
+import { sepolia } from 'viem/chains';
 
 interface CreatorTokenInfo {
   hasToken: boolean;
@@ -143,11 +143,11 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
           
           // Create public client for event listening
           const publicClient = createPublicClient({
-            chain: avalancheFuji,
-            transport: http(process.env.NEXT_PUBLIC_FUJI_RPC_URL)
+            chain: sepolia,
+            transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL)
           });
 
-          eventListener.initialize(publicClient, 'fuji');
+          eventListener.initialize(publicClient, 'sepolia');
           seaportEventListener.current = eventListener;
           console.log('✅ [useMarketplaceData] Seaport event listener initialized');
         }
@@ -579,13 +579,16 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
 
     // Subscribe to all events for this token
     // Requirements: 12.1, 12.2, 12.3, 12.4
-    try {
-      const ids = seaportEventListener.current.subscribeToTokenEvents(tokenId, handlers);
-      subscriptionIds.current = ids;
-      console.log(`✅ [useMarketplaceData] Subscribed to ${ids.length} Seaport event types for token ${tokenId}`);
-    } catch (error) {
-      console.error('❌ [useMarketplaceData] Failed to subscribe to Seaport events:', error);
-    }
+    // Use async IIFE to handle Promise
+    (async () => {
+      try {
+        const ids = await seaportEventListener.current!.subscribeToTokenEvents(tokenId, handlers);
+        subscriptionIds.current = ids;
+        console.log(`✅ [useMarketplaceData] Subscribed to ${ids.length} Seaport event types for token ${tokenId}`);
+      } catch (error) {
+        console.error('❌ [useMarketplaceData] Failed to subscribe to Seaport events:', error);
+      }
+    })();
 
     // Cleanup function to unsubscribe from events
     // Requirements: 12.4, 12.5
