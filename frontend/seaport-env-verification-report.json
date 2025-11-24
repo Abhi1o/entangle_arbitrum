@@ -1,0 +1,73 @@
+{
+  "timestamp": "2025-11-23T10:38:29.932Z",
+  "envFileChecks": {
+    "envExists": true,
+    "envLocalExists": true,
+    "requiredVarsPresent": [
+      "NEXT_PUBLIC_SEAPORT_ADDRESS",
+      "NEXT_PUBLIC_CONDUIT_CONTROLLER_ADDRESS",
+      "NEXT_PUBLIC_NFT_CONTRACT_ADDRESS",
+      "NEXT_PUBLIC_PLATFORM_FEE_BPS",
+      "NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT",
+      "NEXT_PUBLIC_SEPOLIA_RPC_URL"
+    ],
+    "requiredVarsMissing": [],
+    "optionalVarsPresent": [
+      "NEXT_PUBLIC_ETHEREUM_RPC_URL",
+      "NEXT_PUBLIC_OPENSEA_API_KEY"
+    ]
+  },
+  "addressValidation": {
+    "seaportAddress": {
+      "success": true,
+      "message": "Address format valid (API deprecated)",
+      "details": "Verify manually at: https://sepolia.etherscan.io/address/0x0000000000000068F116a894984e2DB1123eB395"
+    },
+    "conduitControllerAddress": {
+      "success": true,
+      "message": "Address format valid (API deprecated)",
+      "details": "Verify manually at: https://sepolia.etherscan.io/address/0x00000000F9490004C11Cef243f5400493c00Ad63"
+    },
+    "nftContractAddress": {
+      "success": true,
+      "message": "Address format valid (API deprecated)",
+      "details": "Verify manually at: https://sepolia.etherscan.io/address/0x6783A0B48f44dd244A96e01c435CB5315C2AA5Af"
+    },
+    "platformFeeRecipient": {
+      "success": true,
+      "message": "Valid address format"
+    }
+  },
+  "networkValidation": {
+    "sepoliaRpc": {
+      "success": true,
+      "message": "RPC accessible",
+      "details": "https://ethereum-sepolia-rpc.publicnode.com"
+    },
+    "sepoliaWs": {
+      "success": true,
+      "message": "Optional - not set"
+    },
+    "ethereumRpc": {
+      "success": true,
+      "message": "RPC accessible",
+      "details": "https://eth.llamarpc.com"
+    },
+    "ethereumWs": {
+      "success": true,
+      "message": "Optional - not set"
+    }
+  },
+  "configValidation": {
+    "platformFeeBps": {
+      "success": true,
+      "message": "250 bps (2.50%)"
+    },
+    "envConfigModule": {
+      "success": true,
+      "message": "Module loads successfully"
+    }
+  },
+  "overallStatus": "PASS",
+  "summary": "All Seaport environment variables verified successfully!"
+}

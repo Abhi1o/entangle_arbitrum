@@ -5,6 +5,7 @@
  */
 
 import { vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 
 // Mock environment variables for testing
 process.env.NEXT_PUBLIC_PARA_API_KEY = 'test-api-key';

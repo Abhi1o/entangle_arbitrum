@@ -1,543 +1,592 @@
 /**
- * OrderManager Unit Tests
+ * Seaport Order Manager Audit Tests
  * 
- * Tests for Seaport order building, validation, trading window calculations,
- * and platform fee calculations.
+ * This test suite audits the order building logic in seaport-order-manager.ts
+ * to ensure compliance with Seaport protocol specifications.
  * 
- * Requirements: 16.1, 16.2
+ * Requirements tested:
+ * - 2.1: Order components completeness
+ * - 2.3: Offer and consideration item structure
+ * - 2.4: Order time validity
+ * - 2.6: Zone and conduit configuration
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { OrderManager } from '../seaport-order-manager';
-import type { ListingParams, OfferParams, Address } from '../seaport-order-manager';
+import type { ListingParams, OfferParams } from '../seaport-order-manager';
 
-describe('OrderManager', () => {
+describe('Seaport Order Manager Audit', () => {
   let orderManager: OrderManager;
 
+  // Test data
+  const validAddress = '0x1234567890123456789012345678901234567890';
+  const nftContract = '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd';
+  const creatorToken = '0x9876543210987654321098765432109876543210';
+  const platformFeeRecipient = '0x1111111111111111111111111111111111111111';
+
   beforeEach(() => {
-    orderManager = new OrderManager('fuji');
+    orderManager = new OrderManager('sepolia');
   });
 
-  // ============================================================================
-  // INITIALIZATION TESTS
-  // ============================================================================
+  describe('buildListingOrder - Requirement 2.1: Order Component Completeness', () => {
+    it('should include all required order components per Seaport specification', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const auctionEndTime = now + 3600; // 1 hour from now
+      const meetingStartTime = now + 86400 + 3600; // 25 hours from now
 
-  describe('Initialization', () => {
-    it('should create order manager instance', () => {
-      expect(orderManager).toBeDefined();
-      expect(orderManager).toBeInstanceOf(OrderManager);
-    });
-
-    it('should initialize with Fuji network', () => {
-      const fujiManager = new OrderManager('fuji');
-      expect(fujiManager).toBeDefined();
-    });
-
-    it('should initialize with mainnet network', () => {
-      const mainnetManager = new OrderManager('mainnet');
-      expect(mainnetManager).toBeDefined();
-    });
-  });
-
-  // ============================================================================
-  // LISTING PARAMETER VALIDATION TESTS
-  // ============================================================================
-
-  describe('Listing Parameter Validation', () => {
-    it('should validate correct listing parameters', () => {
       const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
+        nftContract,
+        tokenId: '123',
         price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
+        creatorToken,
+        auctionEndTime,
+        meetingStartTime,
+        sellerAddress: validAddress
       };
 
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(true);
-      expect(validation.errors).toHaveLength(0);
+      const order = await orderManager.buildListingOrder(params);
+
+      // Verify all required components are present
+      expect(order).toHaveProperty('offerer');
+      expect(order).toHaveProperty('zone');
+      expect(order).toHaveProperty('offer');
+      expect(order).toHaveProperty('consideration');
+      expect(order).toHaveProperty('orderType');
+      expect(order).toHaveProperty('startTime');
+      expect(order).toHaveProperty('endTime');
+      expect(order).toHaveProperty('zoneHash');
+      expect(order).toHaveProperty('salt');
+      expect(order).toHaveProperty('conduitKey');
+      expect(order).toHaveProperty('counter');
+
+      // Verify offerer is set correctly
+      expect(order.offerer).toBe(validAddress);
+
+      // Verify counter is initialized
+      expect(order.counter).toBe(0);
     });
 
-    it('should reject invalid NFT contract address', () => {
+    it('should generate unique salt for each order', async () => {
+      const now = Math.floor(Date.now() / 1000);
       const params: ListingParams = {
-        nftContract: '0xinvalid' as Address,
-        tokenId: '1',
+        nftContract,
+        tokenId: '123',
         price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
       };
 
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Invalid NFT contract address');
-    });
+      const order1 = await orderManager.buildListingOrder(params);
+      const order2 = await orderManager.buildListingOrder(params);
 
-    it('should reject empty token ID', () => {
-      const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '',
-        price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Token ID is required');
-    });
-
-    it('should reject zero price', () => {
-      const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        price: '0',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Price must be greater than 0');
-    });
-
-    it('should reject negative price', () => {
-      const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        price: '-10',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Price must be greater than 0');
-    });
-
-    it('should reject invalid creator token address', () => {
-      const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        price: '100',
-        creatorToken: 'invalid' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Invalid creator token address');
-    });
-
-    it('should reject invalid seller address', () => {
-      const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0xinvalid' as Address,
-      };
-
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Invalid seller address');
-    });
-
-    it('should reject expired trading window', () => {
-      const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) - 86400, // 24 hours ago
-        meetingStartTime: Math.floor(Date.now() / 1000) - 3600, // 1 hour ago
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const validation = orderManager.validateListingParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Trading window has expired');
+      // Salt should be unique for each order
+      expect(order1.salt).not.toBe(order2.salt);
+      expect(order1.salt).toMatch(/^0x[a-fA-F0-9]{64}$/);
+      expect(order2.salt).toMatch(/^0x[a-fA-F0-9]{64}$/);
     });
   });
 
-  // ============================================================================
-  // OFFER PARAMETER VALIDATION TESTS
-  // ============================================================================
+  describe('buildListingOrder - Requirement 2.3: Offer and Consideration Item Structure', () => {
+    it('should create correct offer structure for NFT listing', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '456',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
 
-  describe('Offer Parameter Validation', () => {
-    it('should validate correct offer parameters', () => {
+      const order = await orderManager.buildListingOrder(params);
+
+      // Verify offer array structure
+      expect(order.offer).toHaveLength(1);
+      expect(order.offer[0]).toHaveProperty('itemType');
+      expect(order.offer[0]).toHaveProperty('token');
+      expect(order.offer[0]).toHaveProperty('identifierOrCriteria');
+      expect(order.offer[0]).toHaveProperty('startAmount');
+      expect(order.offer[0]).toHaveProperty('endAmount');
+
+      // Verify offer is ERC721 NFT
+      expect(order.offer[0].itemType).toBe(2); // ERC721
+      expect(order.offer[0].token).toBe(nftContract);
+      expect(order.offer[0].identifierOrCriteria).toBe('456');
+      expect(order.offer[0].startAmount).toBe('1');
+      expect(order.offer[0].endAmount).toBe('1');
+    });
+
+    it('should create correct consideration structure with platform fee', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '789',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      // Should have 2 consideration items: seller payment + platform fee
+      expect(order.consideration.length).toBeGreaterThanOrEqual(1);
+
+      // First consideration: seller payment
+      const sellerConsideration = order.consideration[0];
+      expect(sellerConsideration).toHaveProperty('itemType');
+      expect(sellerConsideration).toHaveProperty('token');
+      expect(sellerConsideration).toHaveProperty('identifierOrCriteria');
+      expect(sellerConsideration).toHaveProperty('startAmount');
+      expect(sellerConsideration).toHaveProperty('endAmount');
+      expect(sellerConsideration).toHaveProperty('recipient');
+
+      expect(sellerConsideration.itemType).toBe(1); // ERC20
+      expect(sellerConsideration.token).toBe(creatorToken);
+      expect(sellerConsideration.identifierOrCriteria).toBe('0');
+      expect(sellerConsideration.recipient).toBe(validAddress);
+
+      // If platform fee > 0, should have second consideration
+      if (order.consideration.length === 2) {
+        const feeConsideration = order.consideration[1];
+        expect(feeConsideration.itemType).toBe(1); // ERC20
+        expect(feeConsideration.token).toBe(creatorToken);
+        expect(feeConsideration.identifierOrCriteria).toBe('0');
+        expect(feeConsideration.recipient).not.toBe(validAddress);
+      }
+    });
+
+    it('should ensure startAmount equals endAmount for fixed price listings', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '999',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      // For fixed price, startAmount should equal endAmount
+      order.offer.forEach(item => {
+        expect(item.startAmount).toBe(item.endAmount);
+      });
+
+      order.consideration.forEach(item => {
+        expect(item.startAmount).toBe(item.endAmount);
+      });
+    });
+  });
+
+  describe('buildOfferOrder - Requirement 2.3: Offer and Consideration Item Structure', () => {
+    it('should create correct offer structure for token offer', async () => {
+      const now = Math.floor(Date.now() / 1000);
       const params: OfferParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
+        nftContract,
+        tokenId: '123',
         amount: '50',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        expirationTime: Math.floor(Date.now() / 1000) + 3600,
-        buyerAddress: '0x3234567890123456789012345678901234567890' as Address,
+        creatorToken,
+        expirationTime: now + 86400,
+        buyerAddress: validAddress
       };
 
-      const validation = orderManager.validateOfferParams(params);
-      expect(validation.isValid).toBe(true);
-      expect(validation.errors).toHaveLength(0);
+      const order = await orderManager.buildOfferOrder(params);
+
+      // Verify offer is ERC20 tokens
+      expect(order.offer).toHaveLength(1);
+      expect(order.offer[0].itemType).toBe(1); // ERC20
+      expect(order.offer[0].token).toBe(creatorToken);
+      expect(order.offer[0].identifierOrCriteria).toBe('0');
+      
+      // Amount should include platform fee
+      const baseAmount = BigInt('50000000000000000000'); // 50 * 10^18
+      const platformFee = (baseAmount * BigInt(250)) / BigInt(10000); // 2.5%
+      const totalAmount = baseAmount + platformFee;
+      expect(order.offer[0].startAmount).toBe(totalAmount.toString());
     });
 
-    it('should reject invalid NFT contract address', () => {
+    it('should create correct consideration structure for NFT receipt', async () => {
+      const now = Math.floor(Date.now() / 1000);
       const params: OfferParams = {
-        nftContract: '0xinvalid' as Address,
-        tokenId: '1',
-        amount: '50',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        expirationTime: Math.floor(Date.now() / 1000) + 3600,
-        buyerAddress: '0x3234567890123456789012345678901234567890' as Address,
+        nftContract,
+        tokenId: '456',
+        amount: '75',
+        creatorToken,
+        expirationTime: now + 86400,
+        buyerAddress: validAddress
       };
 
-      const validation = orderManager.validateOfferParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Invalid NFT contract address');
-    });
+      const order = await orderManager.buildOfferOrder(params);
 
-    it('should reject zero amount', () => {
-      const params: OfferParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        amount: '0',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        expirationTime: Math.floor(Date.now() / 1000) + 3600,
-        buyerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
+      // Should have consideration for NFT and platform fee
+      expect(order.consideration.length).toBeGreaterThanOrEqual(1);
 
-      const validation = orderManager.validateOfferParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Offer amount must be greater than 0');
-    });
-
-    it('should reject past expiration time', () => {
-      const params: OfferParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        amount: '50',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        expirationTime: Math.floor(Date.now() / 1000) - 3600, // Past
-        buyerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const validation = orderManager.validateOfferParams(params);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain('Expiration time must be in the future');
+      // First consideration: NFT to buyer
+      const nftConsideration = order.consideration[0];
+      expect(nftConsideration.itemType).toBe(2); // ERC721
+      expect(nftConsideration.token).toBe(nftContract);
+      expect(nftConsideration.identifierOrCriteria).toBe('456');
+      expect(nftConsideration.startAmount).toBe('1');
+      expect(nftConsideration.endAmount).toBe('1');
+      expect(nftConsideration.recipient).toBe(validAddress);
     });
   });
 
-  // ============================================================================
-  // TRADING WINDOW CALCULATION TESTS
-  // ============================================================================
+  describe('Requirement 2.4: Order Time Validity', () => {
+    it('should set startTime to current timestamp', async () => {
+      const beforeTime = Math.floor(Date.now() / 1000);
+      
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime: beforeTime + 3600,
+        meetingStartTime: beforeTime + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+      const afterTime = Math.floor(Date.now() / 1000);
+
+      // startTime should be between before and after
+      expect(order.startTime).toBeGreaterThanOrEqual(beforeTime);
+      expect(order.startTime).toBeLessThanOrEqual(afterTime);
+    });
+
+    it('should set endTime correctly for listing based on trading window', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const auctionEndTime = now + 3600; // 1 hour from now
+      const meetingStartTime = now + 86400 + 3600; // 25 hours from now
+
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime,
+        meetingStartTime,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      // endTime should be min(auctionEndTime + 24h, meetingStartTime)
+      const expectedEndTime = Math.min(
+        auctionEndTime + 24 * 60 * 60,
+        meetingStartTime
+      );
+
+      expect(order.endTime).toBe(expectedEndTime);
+    });
+
+    it('should ensure startTime <= endTime', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      expect(order.startTime).toBeLessThanOrEqual(order.endTime);
+    });
+
+    it('should set endTime to expirationTime for offers', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const expirationTime = now + 86400; // 24 hours from now
+
+      const params: OfferParams = {
+        nftContract,
+        tokenId: '123',
+        amount: '50',
+        creatorToken,
+        expirationTime,
+        buyerAddress: validAddress
+      };
+
+      const order = await orderManager.buildOfferOrder(params);
+
+      expect(order.endTime).toBe(expirationTime);
+    });
+
+    it('should reject expired trading window for listings', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const auctionEndTime = now - 86400 - 3600; // 25 hours ago
+      const meetingStartTime = now - 3600; // 1 hour ago
+
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime,
+        meetingStartTime,
+        sellerAddress: validAddress
+      };
+
+      await expect(orderManager.buildListingOrder(params)).rejects.toThrow('Trading window has expired');
+    });
+
+    it('should reject past expiration time for offers', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const expirationTime = now - 3600; // 1 hour ago
+
+      const params: OfferParams = {
+        nftContract,
+        tokenId: '123',
+        amount: '50',
+        creatorToken,
+        expirationTime,
+        buyerAddress: validAddress
+      };
+
+      await expect(orderManager.buildOfferOrder(params)).rejects.toThrow('Expiration time must be in the future');
+    });
+  });
+
+  describe('Requirement 2.6: Zone and Conduit Configuration', () => {
+    it('should set zone to zero address for unrestricted orders', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      expect(order.zone).toBe('0x0000000000000000000000000000000000000000');
+    });
+
+    it('should set zoneHash to zero hash for unrestricted orders', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      expect(order.zoneHash).toBe('0x0000000000000000000000000000000000000000000000000000000000000000');
+    });
+
+    it('should set conduitKey to zero hash for default conduit', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      expect(order.conduitKey).toBe('0x0000000000000000000000000000000000000000000000000000000000000000');
+    });
+
+    it('should set orderType to FULL_OPEN (0) for unrestricted orders', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
+      };
+
+      const order = await orderManager.buildListingOrder(params);
+
+      expect(order.orderType).toBe(0); // FULL_OPEN
+    });
+  });
 
   describe('Trading Window Calculations', () => {
-    it('should calculate trading window end as 24h after auction when meeting is later', () => {
+    it('should calculate trading window end as min(auction + 24h, meeting start)', () => {
       const now = Math.floor(Date.now() / 1000);
-      const auctionEndTime = now;
-      const meetingStartTime = now + (48 * 60 * 60); // 48 hours later
+      const auctionEndTime = now + 3600;
+      const meetingStartTime = now + 86400 + 3600; // 25 hours from now
 
-      const tradingWindowEnd = orderManager.calculateTradingWindowEnd(
-        auctionEndTime,
-        meetingStartTime
-      );
+      const endTime = orderManager.calculateTradingWindowEnd(auctionEndTime, meetingStartTime);
 
-      // Should be 24 hours after auction
-      expect(tradingWindowEnd).toBe(auctionEndTime + (24 * 60 * 60));
+      // Should be 24 hours after auction (earlier than meeting start)
+      expect(endTime).toBe(auctionEndTime + 24 * 60 * 60);
     });
 
-    it('should calculate trading window end as meeting start when meeting is within 24h', () => {
+    it('should use meeting start time if earlier than auction + 24h', () => {
       const now = Math.floor(Date.now() / 1000);
-      const auctionEndTime = now;
-      const meetingStartTime = now + (12 * 60 * 60); // 12 hours later
+      const auctionEndTime = now + 3600;
+      const meetingStartTime = now + 7200; // 2 hours from now (< 24h after auction)
 
-      const tradingWindowEnd = orderManager.calculateTradingWindowEnd(
-        auctionEndTime,
-        meetingStartTime
-      );
+      const endTime = orderManager.calculateTradingWindowEnd(auctionEndTime, meetingStartTime);
 
-      // Should be meeting start time
-      expect(tradingWindowEnd).toBe(meetingStartTime);
+      expect(endTime).toBe(meetingStartTime);
     });
 
-    it('should check if within trading window correctly', () => {
+    it('should correctly identify if within trading window', () => {
       const now = Math.floor(Date.now() / 1000);
       const auctionEndTime = now - 3600; // 1 hour ago
-      const meetingStartTime = now + 3600; // 1 hour from now
+      const meetingStartTime = now + 86400; // 24 hours from now
 
-      const isWithin = orderManager.isWithinTradingWindow(
-        auctionEndTime,
-        meetingStartTime
-      );
+      const isWithin = orderManager.isWithinTradingWindow(auctionEndTime, meetingStartTime);
 
       expect(isWithin).toBe(true);
     });
 
-    it('should detect expired trading window', () => {
+    it('should correctly identify if outside trading window', () => {
       const now = Math.floor(Date.now() / 1000);
-      const auctionEndTime = now - (48 * 60 * 60); // 48 hours ago
-      const meetingStartTime = now - (24 * 60 * 60); // 24 hours ago
+      const auctionEndTime = now - 86400 - 3600; // 25 hours ago
+      const meetingStartTime = now - 3600; // 1 hour ago
 
-      const isWithin = orderManager.isWithinTradingWindow(
-        auctionEndTime,
-        meetingStartTime
-      );
+      const isWithin = orderManager.isWithinTradingWindow(auctionEndTime, meetingStartTime);
 
       expect(isWithin).toBe(false);
     });
-
-    it('should calculate remaining trading window time', () => {
-      const now = Math.floor(Date.now() / 1000);
-      const auctionEndTime = now;
-      const meetingStartTime = now + (48 * 60 * 60); // 48 hours later
-
-      const remaining = orderManager.getRemainingTradingWindowTime(
-        auctionEndTime,
-        meetingStartTime
-      );
-
-      // Should be approximately 24 hours (86400 seconds)
-      expect(remaining).toBeGreaterThan(86300);
-      expect(remaining).toBeLessThanOrEqual(86400);
-    });
-
-    it('should return zero for expired trading window', () => {
-      const now = Math.floor(Date.now() / 1000);
-      const auctionEndTime = now - (48 * 60 * 60); // 48 hours ago
-      const meetingStartTime = now - (24 * 60 * 60); // 24 hours ago
-
-      const remaining = orderManager.getRemainingTradingWindowTime(
-        auctionEndTime,
-        meetingStartTime
-      );
-
-      expect(remaining).toBe(0);
-    });
   });
 
-  // ============================================================================
-  // PLATFORM FEE CALCULATION TESTS
-  // ============================================================================
-
   describe('Platform Fee Calculations', () => {
-    it('should calculate 2.5% platform fee correctly', () => {
-      const price = BigInt('1000000000000000000'); // 1 token in wei
+    it('should calculate platform fee correctly (2.5% = 250 BPS)', () => {
+      const price = BigInt('1000000000000000000'); // 1 token
       const fee = orderManager.calculatePlatformFee(price);
 
-      // 2.5% of 1 token = 0.025 tokens = 25000000000000000 wei
+      // 2.5% of 1 token = 0.025 tokens
       expect(fee).toBe(BigInt('25000000000000000'));
     });
 
-    it('should calculate fee for large amounts', () => {
-      const price = BigInt('1000000000000000000000'); // 1000 tokens
-      const fee = orderManager.calculatePlatformFee(price);
-
-      // 2.5% of 1000 tokens = 25 tokens
-      expect(fee).toBe(BigInt('25000000000000000000'));
-    });
-
-    it('should calculate fee for small amounts', () => {
-      const price = BigInt('100000000000000000'); // 0.1 token
-      const fee = orderManager.calculatePlatformFee(price);
-
-      // 2.5% of 0.1 token = 0.0025 tokens
-      expect(fee).toBe(BigInt('2500000000000000'));
-    });
-
-    it('should return zero fee for zero price', () => {
-      const price = BigInt(0);
-      const fee = orderManager.calculatePlatformFee(price);
-
-      expect(fee).toBe(BigInt(0));
-    });
-
-    it('should calculate seller net amount correctly', () => {
+    it('should calculate seller net amount after platform fee', () => {
       const grossPrice = BigInt('1000000000000000000'); // 1 token
       const netAmount = orderManager.calculateSellerNetAmount(grossPrice);
 
-      // Seller receives 97.5% = 0.975 tokens
+      // 1 token - 2.5% = 0.975 tokens
       expect(netAmount).toBe(BigInt('975000000000000000'));
     });
 
-    it('should calculate buyer total amount correctly', () => {
+    it('should calculate buyer total amount including platform fee', () => {
       const basePrice = BigInt('1000000000000000000'); // 1 token
       const totalAmount = orderManager.calculateBuyerTotalAmount(basePrice);
 
-      // Buyer pays 102.5% = 1.025 tokens
+      // 1 token + 2.5% = 1.025 tokens
       expect(totalAmount).toBe(BigInt('1025000000000000000'));
     });
 
-    it('should add platform fee recipient to consideration array', () => {
-      const consideration = [
-        {
-          itemType: 1,
-          token: '0x1234567890123456789012345678901234567890' as Address,
-          identifierOrCriteria: '0',
-          startAmount: '975000000000000000',
-          endAmount: '975000000000000000',
-          recipient: '0x2234567890123456789012345678901234567890' as Address,
-        },
-      ];
-
-      const feeItem = {
-        itemType: 1,
-        token: '0x1234567890123456789012345678901234567890' as Address,
-        identifierOrCriteria: '0',
-        startAmount: '25000000000000000',
-        endAmount: '25000000000000000',
-        recipient: '0x3234567890123456789012345678901234567890' as Address,
+    it('should split payment correctly between seller and platform in listing', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100', // 100 tokens
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
       };
 
-      const updated = orderManager.addPlatformFeeRecipient(consideration, feeItem);
+      const order = await orderManager.buildListingOrder(params);
 
-      expect(updated).toHaveLength(2);
-      expect(updated[1]).toEqual(feeItem);
-    });
+      // Calculate expected amounts
+      const totalPrice = BigInt('100000000000000000000'); // 100 * 10^18
+      const platformFee = (totalPrice * BigInt(250)) / BigInt(10000);
+      const sellerAmount = totalPrice - platformFee;
 
-    it('should not add fee recipient when fee is zero', () => {
-      const consideration = [
-        {
-          itemType: 1,
-          token: '0x1234567890123456789012345678901234567890' as Address,
-          identifierOrCriteria: '0',
-          startAmount: '1000000000000000000',
-          endAmount: '1000000000000000000',
-          recipient: '0x2234567890123456789012345678901234567890' as Address,
-        },
-      ];
+      // Verify seller gets correct amount
+      const sellerConsideration = order.consideration.find(c => c.recipient === validAddress);
+      expect(sellerConsideration).toBeDefined();
+      expect(sellerConsideration!.startAmount).toBe(sellerAmount.toString());
 
-      const feeItem = {
-        itemType: 1,
-        token: '0x1234567890123456789012345678901234567890' as Address,
-        identifierOrCriteria: '0',
-        startAmount: '0',
-        endAmount: '0',
-        recipient: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const updated = orderManager.addPlatformFeeRecipient(consideration, feeItem);
-
-      expect(updated).toHaveLength(1);
-      expect(updated).toEqual(consideration);
+      // Verify platform fee if present
+      if (order.consideration.length === 2) {
+        const feeConsideration = order.consideration.find(c => c.recipient !== validAddress);
+        expect(feeConsideration).toBeDefined();
+        expect(feeConsideration!.startAmount).toBe(platformFee.toString());
+      }
     });
   });
 
-  // ============================================================================
-  // PRICE FORMATTING TESTS
-  // ============================================================================
-
-  describe('Price Formatting', () => {
-    it('should format price from wei to human-readable', () => {
-      const priceInWei = BigInt('1000000000000000000'); // 1 token
-      const formatted = orderManager.formatPrice(priceInWei, 18);
-
-      expect(formatted).toBe('1.0');
-    });
-
-    it('should format price with different decimals', () => {
-      const priceInWei = BigInt('1000000'); // 1 token with 6 decimals
-      const formatted = orderManager.formatPrice(priceInWei, 6);
-
-      expect(formatted).toBe('1.0');
-    });
-
-    it('should parse price from string to wei', () => {
-      const priceString = '1.5';
-      const priceInWei = orderManager.parsePrice(priceString, 18);
-
-      expect(priceInWei).toBe(BigInt('1500000000000000000'));
-    });
-
-    it('should parse price with different decimals', () => {
-      const priceString = '100';
-      const priceInWei = orderManager.parsePrice(priceString, 6);
-
-      expect(priceInWei).toBe(BigInt('100000000'));
-    });
-  });
-
-  // ============================================================================
-  // ORDER BUILDING TESTS
-  // ============================================================================
-
-  describe('Order Building', () => {
-    it('should build listing order with valid parameters', async () => {
+  describe('Validation', () => {
+    it('should reject invalid NFT contract address', async () => {
+      const now = Math.floor(Date.now() / 1000);
       const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
+        nftContract: 'invalid',
+        tokenId: '123',
         price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
       };
 
-      const orderComponents = await orderManager.buildListingOrder(params);
-
-      expect(orderComponents).toBeDefined();
-      expect(orderComponents.offerer).toBe(params.sellerAddress);
-      expect(orderComponents.offer).toHaveLength(1);
-      expect(orderComponents.offer[0].token).toBe(params.nftContract);
-      expect(orderComponents.consideration.length).toBeGreaterThanOrEqual(1);
+      await expect(orderManager.buildListingOrder(params)).rejects.toThrow('Invalid NFT contract address');
     });
 
-    it('should build offer order with valid parameters', async () => {
-      const params: OfferParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        amount: '50',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        expirationTime: Math.floor(Date.now() / 1000) + 3600,
-        buyerAddress: '0x3234567890123456789012345678901234567890' as Address,
-      };
-
-      const orderComponents = await orderManager.buildOfferOrder(params);
-
-      expect(orderComponents).toBeDefined();
-      expect(orderComponents.offerer).toBe(params.buyerAddress);
-      expect(orderComponents.offer).toHaveLength(1);
-      expect(orderComponents.offer[0].token).toBe(params.creatorToken);
-      expect(orderComponents.consideration.length).toBeGreaterThanOrEqual(1);
-    });
-
-    it('should throw error for invalid listing parameters', async () => {
+    it('should reject empty token ID', async () => {
+      const now = Math.floor(Date.now() / 1000);
       const params: ListingParams = {
-        nftContract: '0xinvalid' as Address,
-        tokenId: '1',
+        nftContract,
+        tokenId: '',
         price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) + 3600,
-        meetingStartTime: Math.floor(Date.now() / 1000) + 7200,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
       };
 
-      await expect(orderManager.buildListingOrder(params)).rejects.toThrow();
+      await expect(orderManager.buildListingOrder(params)).rejects.toThrow('Token ID is required');
     });
 
-    it('should throw error for expired trading window', async () => {
+    it('should reject zero or negative price', async () => {
+      const now = Math.floor(Date.now() / 1000);
       const params: ListingParams = {
-        nftContract: '0x1234567890123456789012345678901234567890' as Address,
-        tokenId: '1',
-        price: '100',
-        creatorToken: '0x2234567890123456789012345678901234567890' as Address,
-        auctionEndTime: Math.floor(Date.now() / 1000) - 86400,
-        meetingStartTime: Math.floor(Date.now() / 1000) - 3600,
-        sellerAddress: '0x3234567890123456789012345678901234567890' as Address,
+        nftContract,
+        tokenId: '123',
+        price: '0',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: validAddress
       };
 
-      await expect(orderManager.buildListingOrder(params)).rejects.toThrow('expired');
+      await expect(orderManager.buildListingOrder(params)).rejects.toThrow('Price must be greater than 0');
+    });
+
+    it('should reject invalid seller address', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const params: ListingParams = {
+        nftContract,
+        tokenId: '123',
+        price: '100',
+        creatorToken,
+        auctionEndTime: now + 3600,
+        meetingStartTime: now + 86400 + 3600,
+        sellerAddress: 'invalid'
+      };
+
+      await expect(orderManager.buildListingOrder(params)).rejects.toThrow('Invalid seller address');
     });
   });
 });

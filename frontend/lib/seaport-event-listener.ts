@@ -122,7 +122,7 @@ const SEAPORT_EVENTS_ABI = [
     type: 'event',
     name: 'OrderFulfilled',
     inputs: [
-      { name: 'orderHash', type: 'bytes32', indexed: false },
+      { name: 'orderHash', type: 'bytes32', indexed: true },  // FIXED: orderHash should be indexed per Seaport spec
       { name: 'offerer', type: 'address', indexed: true },
       { name: 'zone', type: 'address', indexed: true },
       { name: 'recipient', type: 'address', indexed: false },
