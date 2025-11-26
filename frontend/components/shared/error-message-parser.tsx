@@ -34,7 +34,7 @@ export default function ErrorMessageParser({ error, className = "" }: ErrorMessa
     if (errorLower.includes('insufficient funds') || errorLower.includes('insufficient balance') || errorLower.includes('not enough funds')) {
       return {
         title: "💰 Insufficient Funds",
-        message: "You don't have enough AVAX in your wallet to create this auction.",
+        message: "You don't have enough ARB in your wallet to create this auction.",
         icon: <CreditCard className="w-5 h-5" />,
         color: "text-yellow-400"
       };

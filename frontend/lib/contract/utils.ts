@@ -139,7 +139,7 @@ export function formatTransactionReceipt(receipt: any): string {
 }
 
 /**
- * Calculate gas cost in AVAX
+ * Calculate gas cost in ETH
  */
 export function calculateGasCost(gasUsed: bigint, gasPrice: bigint): string {
   const cost = gasUsed * gasPrice;

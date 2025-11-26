@@ -118,7 +118,7 @@ export const useCreatorTrading = (): UseCreatorTradingReturn => {
     setState(prev => ({ ...prev, isLoading: true, error: null }));
 
     try {
-      console.log(`💰 Buying tokens: ${amount} AVAX for token ${tokenAddress}`);
+      console.log(`💰 Buying tokens: ${amount} ARB for token ${tokenAddress}`);
       const result = await state.tokenService.buyTokens(tokenAddress, amount);
       
       toast.success(`Successfully bought tokens!`);

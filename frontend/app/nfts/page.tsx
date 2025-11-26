@@ -50,7 +50,7 @@ export default function NFTsPage() {
 
   useEffect(() => {
     const initService = async () => {
-      const newService = MeetingAuctionService.getInstance('SEPOLIA');
+      const newService = MeetingAuctionService.getInstance('ARBITRUM_SEPOLIA');
       
       try {
         // Only initialize if user is logged in and has account data
@@ -71,7 +71,7 @@ export default function NFTsPage() {
             }
             
             toast({
-              title: "Connected to Avalanche Fuji",
+              title: "Connected to Arbitrum Fuji",
               description: "NFT service initialized successfully with Para wallet",
             });
           }
@@ -169,7 +169,7 @@ export default function NFTsPage() {
         <Card>
           <CardContent className="p-8 text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-yellow-500 mx-auto mb-4"></div>
-            <p className="text-gray-600">Connecting to Avalanche Fuji testnet...</p>
+            <p className="text-gray-600">Connecting to Arbitrum testnet...</p>
             <p className="text-sm text-gray-500 mt-2">
               Using Para wallet for blockchain connection
             </p>

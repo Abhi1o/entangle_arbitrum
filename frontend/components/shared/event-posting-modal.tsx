@@ -500,7 +500,7 @@ export default function EventPostingModal({
 		} else if (isNaN(Number(eventData.floorPrice)) || Number(eventData.floorPrice) <= 0) {
 			newErrors.floorPrice = "Floor price must be a positive number";
 		} else if (Number(eventData.floorPrice) < 0.01) {
-			newErrors.floorPrice = "Floor price must be at least 0.01 ETH (contract minimum)";
+			newErrors.floorPrice = "Floor price must be at least 0.01 ARB (contract minimum)";
 		}
 
 		// Validate bidding window (NOW to closing time)
@@ -511,12 +511,13 @@ export default function EventPostingModal({
 			
 			// Calculate bidding window from now to auction closing
 			const biddingWindowSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-			const biddingWindowBlocks = Math.floor(biddingWindowSeconds / 12); // 12 second block time on Ethereum Sepolia
+			// Block time: 12 seconds per block
+			const biddingWindowBlocks = Math.floor(biddingWindowSeconds / 12);
 			const biddingWindowMinutes = Math.floor(biddingWindowSeconds / 60);
 
-			// Minimum: 3 minutes = 180 seconds = 15 blocks
-			const minBlocks = 15;
-			// Maximum: 24 hours = 86400 seconds = 7200 blocks
+			// Minimum: 20 minutes = 1200 seconds = 100 blocks (at 12s per block)
+			const minBlocks = 100;
+			// Maximum: 24 hours = 86400 seconds = 7200 blocks (at 12s per block)
 			const maxBlocks = 7200;
 			
 			if (biddingWindowSeconds < 0) {
@@ -524,7 +525,7 @@ export default function EventPostingModal({
 			} else if (biddingWindowBlocks > maxBlocks) {
 				newErrors.closingTime = `Bidding window cannot exceed 24 hours (currently ${biddingWindowMinutes} minutes)`;
 			} else if (biddingWindowBlocks < minBlocks) {
-				newErrors.closingTime = `Bidding window must be at least 3 minutes (15 blocks). Currently: ${biddingWindowBlocks} blocks (~${biddingWindowMinutes} minutes)`;
+				newErrors.closingTime = `Bidding window must be at least 20 minutes (100 blocks). Currently: ${biddingWindowBlocks} blocks (~${biddingWindowMinutes} minutes)`;
 			}
 		}
 
@@ -790,12 +791,13 @@ export default function EventPostingModal({
 		// Stage 2: Data Preparation (60%)
 		updateProgress("Data Preparation", 60, "Calculating auction parameters and preparing metadata...");
 
-		// Calculate auction duration in blocks (12 second block time on Ethereum Sepolia)
+		// Calculate auction duration in blocks (Block time: 12 seconds per block)
 		// Duration is the bidding window from NOW to auction closing time
 		const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 		const now = new Date();
 		const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-		const durationInBlocks = Math.max(Math.floor(durationInSeconds / 12), 100); // Minimum 100 blocks (~20 minutes on Sepolia)
+		// Block time: 12 seconds per block, minimum 100 blocks (20 minutes)
+		const durationInBlocks = Math.max(Math.floor(durationInSeconds / 12), 100);
 
 		// Calculate meeting duration in minutes
 		const meetingStart = new Date(`${eventData.dateOfEvent}T${eventData.startTime}`);
@@ -842,7 +844,7 @@ export default function EventPostingModal({
 		console.log('🔍 Auction validation parameters:');
 		console.log('  - Twitter ID:', twitterId);
 		console.log('  - Duration:', durationInBlocks, 'blocks (min: 100)');
-		console.log('  - Reserve Price:', eventData.floorPrice, 'ETH (min: 0.01)');
+		console.log('  - Reserve Price:', eventData.floorPrice, 'ARB (min: 0.01)');
 		console.log('  - Metadata IPFS:', metadataIPFS);
 
 		// Validate auction creation before attempting transaction
@@ -869,7 +871,7 @@ export default function EventPostingModal({
 			toast.info(`Using wallet: ${account.embedded.wallets[0].address.slice(0, 6)}...${account.embedded.wallets[0].address.slice(-4)}`);
 			
 			// Add helpful message about testnet tokens
-			toast.info('💡 Need testnet ETH? Visit: https://sepoliafaucet.com/');
+			toast.info('💡 Need testnet ETH? Bridge from Ethereum Sepolia: https://bridge.arbitrum.io');
 		} catch (error) {
 			console.error('❌ Wallet check failed:', error);
 		}
@@ -906,7 +908,7 @@ export default function EventPostingModal({
 			});
 
 			// Stage 5: Transaction Broadcasting (85%)
-			updateProgress("Transaction Broadcasting", 85, "Broadcasting transaction to Avalanche network...");
+			updateProgress("Transaction Broadcasting", 85, "Broadcasting transaction to Arbitrum Sepolia network...");
 
 			// Stage 6: Backend Recording (95%)
 			updateProgress("Backend Recording", 95, "Recording auction in database...");
@@ -929,14 +931,15 @@ export default function EventPostingModal({
 					throw new Error('Transaction hash not found in receipt');
 				}
 
-				// Convert duration from blocks to minutes for backend
-				// Assuming 12 second block time on Ethereum: 1 block = 12 seconds, 1 minute = 5 blocks
-				const durationInMinutes = Math.floor(durationInBlocks / 5);
+				// ✅ FIX: Send duration in BLOCKS to backend (not minutes)
+				// Backend expects duration_blocks as an integer representing the auction duration in blocks
+				// Arbitrum Sepolia: 10 seconds per block, 240 blocks per minute
+				const durationInMinutes = Math.floor(durationInBlocks / 240);
 
 				const auctionData = {
 					title: eventData.eventName,
 					description: `${eventData.eventName} - ${eventData.sellerName}`,
-					duration: durationInMinutes, // ✅ FIXED: Use calculated duration instead of hardcoded 30
+					duration: durationInBlocks, // ✅ FIX: Send duration in BLOCKS (not minutes)
 					reservePrice: parseFloat(eventData.floorPrice),
 					meetingDuration: meetingDurationMinutes,
 					creatorWallet: account.embedded.wallets[0].address, // ✅ FIXED: Changed from 'host' to 'creatorWallet' to match backend
@@ -954,9 +957,9 @@ export default function EventPostingModal({
 				console.log('🔍 Auction data being sent:', auctionData);
 
 				// Stage 6: Wait for transaction confirmation (90%)
-				updateProgress("Transaction Broadcasting", 90, "Waiting for Sepolia confirmation (~15 seconds)...");
-				console.log('⏳ Waiting 15 seconds for Sepolia transaction confirmation...');
-				await new Promise(resolve => setTimeout(resolve, 15000)); // Wait 15 seconds for Sepolia confirmation
+				updateProgress("Transaction Broadcasting", 90, "Waiting for Arbitrum Sepolia confirmation (~2 seconds)...");
+				console.log('⏳ Waiting 2 seconds for Arbitrum Sepolia transaction confirmation...');
+				await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds for Arbitrum Sepolia confirmation
 
 				// Use the proper auction creation flow that handles both blockchain and backend
 				const result = await createAuctionWithBackend(auctionData);
@@ -1132,7 +1135,7 @@ export default function EventPostingModal({
 								>
 									<div className="absolute inset-0 bg-gradient-to-r from-green-500/5 to-transparent"></div>
 									<p className="text-green-400 text-sm relative z-10">
-										Connected to Avalanche Fuji Testnet
+										Connected to Arbitrum Sepolia Testnet
 									</p>
 									<p className="text-green-400/70 text-xs mt-1 relative z-10">
 										Wallet: {account.embedded.wallets?.[0]?.address?.slice(0, 6)}...{account.embedded.wallets?.[0]?.address?.slice(-4)}
@@ -1257,13 +1260,15 @@ export default function EventPostingModal({
 											const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 											const now = new Date();
 											const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-											const durationInBlocks = Math.floor(durationInSeconds / 12); // Sepolia: 12 seconds per block
-											const durationInMinutes = Math.floor(durationInBlocks / 5); // Sepolia: 5 blocks per minute (60s / 12s)
+											// Block time: 12 seconds per block
+											const durationInBlocks = Math.floor(durationInSeconds / 12);
+											// 5 blocks per minute (60s / 12s)
+											const durationInMinutes = Math.floor(durationInBlocks / 5);
 											const durationInHours = Math.floor(durationInMinutes / 60);
 
 											if (durationInSeconds < 0) {
 												return <p className="text-red-400 text-sm relative z-10">⚠️ Closing time is in the past</p>;
-											} else if (durationInBlocks > 7200) { // 24 hours = 7200 blocks on Sepolia
+											} else if (durationInBlocks > 7200) { // 24 hours = 7200 blocks (12s per block)
 												return <p className="text-red-400 text-sm relative z-10">❌ Duration exceeds 24 hours limit</p>;
 											} else {
 												return (
@@ -1282,7 +1287,7 @@ export default function EventPostingModal({
 								label="FLOOR PRICE"
 								required
 								type="number"
-								placeholder="Starting bid price in ETH (min: 0.01)"
+								placeholder="Starting bid price in ARB (min: 0.01)"
 								value={eventData.floorPrice}
 								onChange={(e) => updateEventData("floorPrice", e.target.value)}
 								min="0.01"
@@ -1402,8 +1407,10 @@ export default function EventPostingModal({
 									const auctionEndDate = new Date(`${eventData.closingDate}T${eventData.closingTime}`);
 									const now = new Date();
 									const durationInSeconds = Math.floor((auctionEndDate.getTime() - now.getTime()) / 1000);
-									const durationInBlocks = Math.floor(durationInSeconds / 12); // Sepolia: 12 seconds per block
-									const durationInMinutes = Math.floor(durationInBlocks / 5); // Sepolia: 5 blocks per minute (60s / 12s)
+									// Block time: 12 seconds per block
+									const durationInBlocks = Math.floor(durationInSeconds / 12);
+									// 5 blocks per minute (60s / 12s)
+									const durationInMinutes = Math.floor(durationInBlocks / 5);
 									const durationInHours = Math.floor(durationInMinutes / 60);
 
 									if (durationInHours > 0) {
@@ -1436,11 +1443,15 @@ export default function EventPostingModal({
 										endTime: eventData.endTime,
 									});
 								}}
-								className="flex rounded-full items-center space-x-2 px-6 py-2 bg-white/10 hover:bg-white/20 text-white transition-all duration-300 border border-white/20 hover:border-white/30"
+								className="flex rounded-full items-center space-x-2 px-6 py-2 bg-[#007EFF] hover:bg-[#007EFF]/80 text-white transition-all duration-300 border border-white/20 hover:border-white/30"
 							>
-								<svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-									<path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM9 14H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2zm-8 4H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2z"/>
-								</svg>
+								<Image 
+									src="/assets/logos/calendar_logo.png" 
+									alt="Calendar" 
+									width={22} 
+									height={22} 
+									className="w-5 h-5"
+								/>
 								<span className="text-sm md:text-base font-medium rounded-full">Add to Google Calendar</span>
 							</button>
 						</div>
@@ -1525,7 +1536,7 @@ export default function EventPostingModal({
 								</div>
 							</div>
 							
-							<p className="text-gray-400 text-sm md:text-base pb-3">{progressStage || "Broadcasting transaction to Avalanche"}</p>
+							<p className="text-gray-400 text-sm md:text-base pb-3">{progressStage || "Broadcasting transaction to Arbitrum Sepolia"}</p>
 							<p className="text-xs md:text-sm text-gray-500 pt-0 ">
 								{progressDetails || "This may take a few moments..."}
 								{redirectCountdown > 0 && (

@@ -33,23 +33,23 @@ async function testSeaportConfig() {
   console.log('🧪 Testing Seaport Configuration Module...\n');
 
   try {
-    // Test getting Sepolia config
-    console.log('📋 Sepolia Configuration:');
-    const sepoliaConfig = getSeaportConfig('sepolia');
-    console.log(`   Seaport Address: ${sepoliaConfig.seaportAddress}`);
-    console.log(`   Conduit Controller: ${sepoliaConfig.conduitControllerAddress}`);
-    console.log(`   NFT Contract: ${sepoliaConfig.nftContractAddress}`);
-    console.log(`   Platform Fee: ${formatPlatformFee(sepoliaConfig.platformFeeBps)}`);
-    console.log(`   Fee Recipient: ${sepoliaConfig.platformFeeRecipient}`);
-    console.log(`   Network: ${sepoliaConfig.network.name} (Chain ID: ${sepoliaConfig.network.chainId})`);
-    console.log(`   RPC URL: ${sepoliaConfig.network.rpcUrl}`);
-    console.log(`   WS URL: ${sepoliaConfig.network.wsUrl || 'Not configured'}`);
-    console.log(`   Explorer: ${sepoliaConfig.network.explorerUrl}`);
+    // Test getting Arbitrum Sepolia config
+    console.log('📋 Arbitrum Sepolia Configuration:');
+    const arbitrumSepoliaConfig = getSeaportConfig('arbitrumSepolia');
+    console.log(`   Seaport Address: ${arbitrumSepoliaConfig.seaportAddress}`);
+    console.log(`   Conduit Controller: ${arbitrumSepoliaConfig.conduitControllerAddress}`);
+    console.log(`   NFT Contract: ${arbitrumSepoliaConfig.nftContractAddress}`);
+    console.log(`   Platform Fee: ${formatPlatformFee(arbitrumSepoliaConfig.platformFeeBps)}`);
+    console.log(`   Fee Recipient: ${arbitrumSepoliaConfig.platformFeeRecipient}`);
+    console.log(`   Network: ${arbitrumSepoliaConfig.network.name} (Chain ID: ${arbitrumSepoliaConfig.network.chainId})`);
+    console.log(`   RPC URL: ${arbitrumSepoliaConfig.network.rpcUrl}`);
+    console.log(`   WS URL: ${arbitrumSepoliaConfig.network.wsUrl || 'Not configured'}`);
+    console.log(`   Explorer: ${arbitrumSepoliaConfig.network.explorerUrl}`);
     console.log();
 
     // Test validation
     console.log('✅ Validation Tests:');
-    const validation = validateSeaportConfig(sepoliaConfig);
+    const validation = validateSeaportConfig(arbitrumSepoliaConfig);
     console.log(`   Config valid: ${validation.isValid ? '✓' : '✗'}`);
     if (!validation.isValid) {
       console.log(`   Errors: ${validation.errors.join(', ')}`);
@@ -65,9 +65,9 @@ async function testSeaportConfig() {
     // Test fee calculations
     console.log('💰 Fee Calculation Tests:');
     const testPrice = BigInt('1000000000000000000'); // 1 token
-    const feeAmount = calculatePlatformFeeAmount(testPrice, sepoliaConfig.platformFeeBps);
+    const feeAmount = calculatePlatformFeeAmount(testPrice, arbitrumSepoliaConfig.platformFeeBps);
     console.log(`   Price: 1.0 tokens`);
-    console.log(`   Fee (${formatPlatformFee(sepoliaConfig.platformFeeBps)}): ${Number(feeAmount) / 1e18} tokens`);
+    console.log(`   Fee (${formatPlatformFee(arbitrumSepoliaConfig.platformFeeBps)}): ${Number(feeAmount) / 1e18} tokens`);
     console.log();
 
     // Test mainnet config
@@ -75,7 +75,7 @@ async function testSeaportConfig() {
     const mainnetConfig = getSeaportConfig('mainnet');
     console.log(`   Network: ${mainnetConfig.network.name} (Chain ID: ${mainnetConfig.network.chainId})`);
     console.log(`   Seaport Address: ${mainnetConfig.seaportAddress}`);
-    console.log(`   Same as Sepolia: ${mainnetConfig.seaportAddress === sepoliaConfig.seaportAddress ? '✓' : '✗'}`);
+    console.log(`   Same as Arbitrum Sepolia: ${mainnetConfig.seaportAddress === arbitrumSepoliaConfig.seaportAddress ? '✓' : '✗'}`);
     console.log();
 
     console.log('✅ Seaport configuration module working correctly!');

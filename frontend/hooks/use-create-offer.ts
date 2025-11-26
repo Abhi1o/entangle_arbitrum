@@ -18,6 +18,7 @@ import { para } from '@/lib/para';
 import { ethers } from 'ethers';
 import { logError, logInfo } from '@/lib/error-logger';
 import { toast } from 'sonner';
+import { env } from '@/lib/env-config';
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -95,7 +96,7 @@ export function useCreateOffer() {
         const totalAmount = amountInWei + platformFeeAmount;
 
         // 1. Initialize Para wallet adapter
-        const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL || 'https://rpc.sepolia.org';
+        const rpcUrl = env.getArbitrumSepoliaRpcUrl();
         const walletAdapter = new ParaSeaportAdapter(rpcUrl);
         await walletAdapter.connect(para, walletId);
 
@@ -111,7 +112,7 @@ export function useCreateOffer() {
         logInfo('Counter fetched from Seaport', 'useCreateOffer', { counter });
 
         // 4. Build Seaport order
-        const orderManager = new OrderManager('sepolia');
+        const orderManager = new OrderManager('arbitrumSepolia');
         const orderComponents = await orderManager.buildOfferOrder({
           nftContract: params.nftContract as `0x${string}`,
           tokenId: params.tokenId,
@@ -127,7 +128,7 @@ export function useCreateOffer() {
         logInfo('Order components built', 'useCreateOffer', { orderComponents });
 
         // 5. Sign order with proper EIP-712 signature
-        const chainId = 11155111; // Sepolia chain ID
+        const chainId = 421614; // Arbitrum Sepolia chain ID
         const signingService = new SeaportSigningService(chainId, seaportAddress);
         const { signature, orderHash } = await signingService.signOrder(signer, orderComponents);
 

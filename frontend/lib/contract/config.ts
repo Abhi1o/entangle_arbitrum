@@ -1,4 +1,4 @@
-import { sepolia, mainnet } from 'viem/chains';
+import { arbitrumSepolia, mainnet } from 'viem/chains';
 import type { Address, Chain } from 'viem';
 import { env } from '../env-config';
 
@@ -31,18 +31,18 @@ export interface CreatorTokenConfig {
 /**
  * Supported networks
  */
-export type SupportedNetwork = 'SEPOLIA' | 'MAINNET' | 'ETHEREUM';
+export type SupportedNetwork = 'ARBITRUM_SEPOLIA' | 'MAINNET' | 'ETHEREUM';
 
 /**
  * Contract configuration for all supported networks
  */
 export const CONTRACT_CONFIG: Record<SupportedNetwork, NetworkConfig> = {
-  SEPOLIA: {
-    chain: sepolia,
+  ARBITRUM_SEPOLIA: {
+    chain: arbitrumSepolia,
     contractAddress: env.getBetaContractAddress() as Address,
-    rpcUrl: env.getSepoliaRpcUrl(),
-    wsUrl: env.getSepoliaWsUrl(),
-    explorer: env.getSepoliaExplorerUrl(),
+    rpcUrl: env.getArbitrumSepoliaRpcUrl(),
+    wsUrl: env.getArbitrumSepoliaWsUrl(),
+    explorer: env.getArbitrumSepoliaExplorerUrl(),
     nativeCurrency: {
       name: 'Ethereum',
       symbol: 'ETH',
@@ -91,7 +91,7 @@ export function getNetworkConfig(network: SupportedNetwork): NetworkConfig {
  */
 export function getCurrentNetwork(): SupportedNetwork {
   const envNetwork = process.env.NEXT_PUBLIC_NETWORK as SupportedNetwork;
-  return envNetwork || 'SEPOLIA';
+  return envNetwork || 'ARBITRUM_SEPOLIA';
 }
 
 /**
@@ -99,7 +99,7 @@ export function getCurrentNetwork(): SupportedNetwork {
  * Includes separate factory contract for token creation
  */
 export const CREATOR_TOKEN_CONFIG: Record<SupportedNetwork, CreatorTokenConfig> = {
-  SEPOLIA: {
+  ARBITRUM_SEPOLIA: {
     auctionContractAddress: env.getBetaContractAddress() as Address,
     creatorTokenAddress: env.getBetaCreatorToken() as Address,
     poolManagerAddress: env.getBetaPoolManager() as Address

@@ -140,10 +140,12 @@ export async function fetchEndedAuctions(
  */
 export function transformDBAuctionToFrontend(auction: DBAuction): any {
   // Calculate time remaining in milliseconds
-  const timeRemainingMs = auction.timeLeftSeconds * 1000;
+  // If auction has ended or timeLeftSeconds is 0 or negative, set to 0
+  const timeRemainingMs = auction.ended || auction.timeLeftSeconds <= 0 ? 0 : auction.timeLeftSeconds * 1000;
 
   // Determine status badge based on API badge
   const getStatusBadge = (): 'active' | 'ending-soon' | 'hot' | 'new' => {
+    if (auction.ended) return 'active'; // Ended auctions show as inactive
     if (auction.badge === 'HOT') return 'hot';
     if (auction.badge === 'LIVE') return 'active';
     if (timeRemainingMs <= 30 * 60 * 1000) return 'ending-soon'; // Less than 30 minutes
@@ -231,10 +233,11 @@ export function transformDBAuctionToFrontend(auction: DBAuction): any {
       hour12: false 
     }) : '01:00',
     profilePicture: auction.profilePicture || '/assets/home-page/person.png',
-    endTimeMs: Date.now() + timeRemainingMs,
+    // If auction has ended, set endTimeMs to past time to ensure "Ended" is displayed
+    endTimeMs: auction.ended || timeRemainingMs === 0 ? Date.now() - 1000 : Date.now() + timeRemainingMs,
     startTimeMs: auction.createdAt ? new Date(auction.createdAt).getTime() : Date.now(),
     // Additional fields for card display
-    timeRemaining: auction.timeLeft, // Use API's formatted time
+    timeRemaining: auction.ended ? 'Ended' : auction.timeLeft, // Force "Ended" for ended auctions
     bidCount: 0, // Not provided by API
     status: getStatusBadge(),
     category: 'Meeting',

@@ -2,8 +2,9 @@ import { useClient, useAccount } from "@getpara/react-sdk";
 import { ParaEthersSigner } from "@getpara/ethers-v6-integration";
 import { ethers } from "ethers";
 import { useMemo } from "react";
+import { env } from "@/lib/env-config";
 
-export function useEthers(rpcUrl: string = "https://ethereum-sepolia-rpc.publicnode.com") {
+export function useEthers(rpcUrl: string = env.getArbitrumSepoliaRpcUrl()) {
   const para = useClient();
   const { isConnected, embedded } = useAccount();
   

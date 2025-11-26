@@ -235,9 +235,10 @@ export default function Dashboard() {
 					const currentBlock = await contractService.getCurrentBlockNumber();
 					const endBlock = Number(auction.endBlock);
 					const blocksRemaining = endBlock - Number(currentBlock);
-					
+
 					if (blocksRemaining > 0) {
-						const timeLeftMs = blocksRemaining * 2000;
+						// Block time: 12 seconds per block (12000ms)
+						const timeLeftMs = blocksRemaining * 12000;
 						const days = Math.floor(timeLeftMs / (1000 * 60 * 60 * 24));
 						const hours = Math.floor((timeLeftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
 						const minutes = Math.floor((timeLeftMs % (1000 * 60 * 60)) / (1000 * 60));
@@ -613,7 +614,7 @@ export default function Dashboard() {
 							className="w-full bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl font-medium transition-all duration-200 hover:scale-105 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
 						>
 							<Flame className="w-4 h-4" />
-							{isCurrentlyBurning ? 'Burning NFT...' : 'Burn NFT to Join Meeting'}
+							{isCurrentlyBurning ? 'Joining...' : 'Join Meeting'}
 						</button>
 					)}
 

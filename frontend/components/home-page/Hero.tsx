@@ -66,7 +66,7 @@ const Hero = () => {
             </div>
           </div>
           <div className="flex-1"></div>
-          <div className="absolute right-0 md:-right-24 lg:-right-32 md:-bottom-20 bottom-0 top-1/2 md:top-auto">
+          <div className="absolute right-0 md:-right-24 lg:-right-32 md:-bottom-20 bottom-0 top-auto md:top-auto">
             <OptimizedImage
               src="/assets/home-page/hero-hand.png"
               alt="Hand holding hourglass"

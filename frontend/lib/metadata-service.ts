@@ -81,7 +81,7 @@ class MetadataService {
   private constructor() {
     // Import here to avoid circular dependencies
     const { env } = require('./env-config');
-    this.ETH_RPC_URL = env.getSepoliaRpcUrl();
+    this.ETH_RPC_URL = env.getArbitrumSepoliaRpcUrl();
   }
   
   public static getInstance(): MetadataService {

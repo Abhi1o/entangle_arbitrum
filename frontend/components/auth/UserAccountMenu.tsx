@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronDown, LogOut, User, Copy, ExternalLink, RefreshCw, Coins } from "lucide-react";
+import { ChevronDown, LogOut, User, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useCallback, useState, useEffect, useMemo, memo } from "react";
 import { useLogout, useAccount, useModal } from "@getpara/react-sdk";
@@ -12,8 +12,6 @@ import type { ModalStep } from "@getpara/react-sdk";
 import { metadataService } from "@/lib/metadata-service";
 import type { TwitterUserData, WalletData } from "@/lib/metadata-service";
 import { useAuth } from "@/hooks/use-auth";
-import { useCreatorTrading } from "@/hooks/use-creator-trading";
-import Link from "next/link";
 
 /**
  * FundingButtons Component
@@ -123,9 +121,6 @@ const UserAccountMenu = () => {
   const [isLoadingWallet, setIsLoadingWallet] = useState(false);
   const [twitterError, setTwitterError] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
-  
-  // Creator token trading hook
-  const { tokenService, isInitializing: isLoadingTokenService } = useCreatorTrading();
 
   // Fetch Twitter data using MetadataService
   const fetchTwitterData = useCallback(async () => {
@@ -252,7 +247,7 @@ const UserAccountMenu = () => {
 
   const handleViewOnExplorer = useCallback(() => {
     if (walletAddress) {
-      window.open(`https://subnets-test.avax.network/c-chain/address/${walletAddress}`, '_blank');
+      window.open(`https://sepolia.arbiscan.io/address/${walletAddress}`, '_blank');
     }
   }, [walletAddress]);
 
@@ -410,7 +405,7 @@ const UserAccountMenu = () => {
                     <span className="text-3xl font-semibold text-white leading-none">
                       {walletData?.balance || '0.00'}
                     </span>
-                    <span className="text-xs text-gray-400 mb-1">ETH</span>
+                    <span className="text-xs text-gray-400 mb-1">ARB</span>
                   </div>
                   <div className="text-xs text-gray-400 mt-2">
                     ≈ {walletData?.balanceUSD || '0.00'} USDC
@@ -418,30 +413,6 @@ const UserAccountMenu = () => {
                 </>
               )}
             </div>
-
-            {/* Creator Token Balance - Link to marketplace */}
-            {tokenService && !isLoadingTokenService && (
-              <Link href="/market-place">
-                <div className="relative overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5 hover:from-primary/15 hover:to-primary/10 transition-colors rounded-xl p-4 border border-primary/20 cursor-pointer group">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs tracking-wide text-gray-300">Creator Tokens</span>
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs text-primary">Trade</span>
-                      <ExternalLink className="w-3 h-3 text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Coins className="w-5 h-5 text-primary/60" />
-                    <span className="text-sm font-medium text-white">
-                      View & Trade Creator Tokens
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-400 mt-2">
-                    Buy and sell creator tokens on the marketplace
-                  </p>
-                </div>
-              </Link>
-            )}
           </div>
         </div>
 

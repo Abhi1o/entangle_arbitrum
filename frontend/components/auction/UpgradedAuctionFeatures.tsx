@@ -90,7 +90,7 @@ export function UpgradedAuctionFeatures() {
             </div>
             <div>
               <Label className="text-gray-300">Network</Label>
-              <Badge variant="outline">Fuji Testnet</Badge>
+              <Badge variant="outline">Arbitrum Sepolia Testnet</Badge>
             </div>
           </div>
         </CardContent>

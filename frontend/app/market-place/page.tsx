@@ -132,23 +132,23 @@ const MarketPlace = () => {
     <div className="w-full min-h-screen font-sans">
       <main>
         <Container>
-          {/* Trading Dashboard Section */}
-          <div className="w-full my-8 mb-14">
+          {/* Trading Dashboard Section - HIDDEN FOR NOW */}
+          {/* <div className="w-full my-8 mb-14">
             <div className="flex items-center justify-between mb-6">
-              {/* <h2 className="text-2xl font-bold text-white">Trading Dashboard</h2> */}
+              <h2 className="text-2xl font-bold text-white">Trading Dashboard</h2>
               
             </div>
             <TradingDashboard />
-          </div>
+          </div> */}
 
 
-          {/* Trending Creator Coins Section */}
-          <div className="w-full my-8 mb-14">
+          {/* Trending Creator Coins Section - HIDDEN FOR NOW */}
+          {/* <div className="w-full my-8 mb-14">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold text-white">Trending Creator Coins</h2>
             </div>
             <TrendingCreatorCoins />
-          </div>
+          </div> */}
 
           {/* Active Auctions from Database */}
           <div className="w-full my-8 mb-14">

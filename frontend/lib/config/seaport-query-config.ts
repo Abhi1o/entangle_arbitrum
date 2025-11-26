@@ -49,17 +49,17 @@ const DEFAULT_CONFIG: SeaportQueryConfig = {
   // 2000 blocks is a safe limit for most RPC providers
   maxBlocksPerQuery: 2000,
 
-  // 50000 blocks = ~7 days of history on Ethereum (12s block time)
-  // Ethereum: 50000 * 12s = 600000s = ~6.9 days
+  // 50000 blocks = ~3.5 hours of history on Arbitrum Sepolia (0.25s block time)
+  // Arbitrum Sepolia: 50000 * 0.25s = 12500s = ~3.5 hours
   maxHistoryDepth: 50000,
 
   // Polling settings
-  // Poll every 72 seconds (6 blocks on Ethereum with 12s block time)
+  // Poll every 1.5 seconds (6 blocks on Arbitrum Sepolia with 0.25s block time)
   // This matches the original intent of polling every 6 blocks
-  pollInterval: 72000,
+  pollInterval: 1500,
 
   // Query last 100 blocks per poll to catch up quickly if behind
-  // 100 blocks on Ethereum = ~20 minutes of history
+  // 100 blocks on Arbitrum Sepolia = ~25 seconds of history
   blocksPerPoll: 100,
   
   // Error handling

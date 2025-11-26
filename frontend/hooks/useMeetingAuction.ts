@@ -3,7 +3,7 @@ import { MeetingAuctionService, ParaWalletError, ViemAuctionError, TransactionEr
 import { useAuth } from './use-auth';
 import { useAccount, useSignTransaction } from '@getpara/react-sdk';
 
-export const useMeetingAuction = (network: 'SEPOLIA' | 'MAINNET' | 'ETHEREUM' = 'SEPOLIA') => {
+export const useMeetingAuction = (network: 'ARBITRUM_SEPOLIA' | 'MAINNET' | 'ETHEREUM' = 'ARBITRUM_SEPOLIA') => {
   const [service, setService] = useState<MeetingAuctionService | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);

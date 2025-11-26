@@ -1228,8 +1228,18 @@ export class MarketplaceService {
       const { ErrorHandler } = await import('./utils/error-handler');
       const { ethers } = await import('ethers');
 
-      // Get current block number
-      const currentBlock = await provider.getBlockNumber();
+      // Get current L2 block number (not L1)
+      // CRITICAL: On Arbitrum, provider.getBlockNumber() returns L1 block number
+      // We need to use getBlock() to get the L2 block number
+      const latestBlock = await provider.getBlock('latest');
+      const currentL2Block = latestBlock.number;
+      
+      console.log('📊 Current L2 block number for marketplace:', currentL2Block.toString());
+      
+      // Validation: L2 block numbers on Arbitrum should be < 20M
+      if (currentL2Block > 200000000) {
+        console.warn('⚠️  WARNING: Block number is > 200M, this might be L1 block number!');
+      }
 
       // Calculate from block (Requirement 1.1)
       let fromBlock = options?.fromBlock;
@@ -1239,10 +1249,10 @@ export class MarketplaceService {
           maxBlocksPerQuery: options?.maxBlocks || 2000,
           maxHistoryDepth: 50000,
         });
-        fromBlock = tempPaginator.calculateFromBlock(currentBlock);
+        fromBlock = tempPaginator.calculateFromBlock(currentL2Block);
       }
 
-      console.log(`📊 Querying Seaport events from block ${fromBlock} to ${currentBlock}`);
+      console.log(`📊 Querying Seaport events from block ${fromBlock} to ${currentL2Block}`);
 
       // Initialize paginator with custom config if provided
       let currentMaxBlocks = options?.maxBlocks || 2000;

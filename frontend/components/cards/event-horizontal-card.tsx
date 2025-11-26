@@ -43,10 +43,18 @@ export default function EventHorizontalCard({
       return;
     }
 
+    // Check immediately if auction has already ended
+    const now = Date.now();
+    if (now >= endTime) {
+      setIsEnded(true);
+      return;
+    }
+
     const interval = setInterval(() => {
       const now = Date.now();
       if (now >= endTime) {
         setIsEnded(true);
+        clearInterval(interval);
       }
     }, 1000);
 

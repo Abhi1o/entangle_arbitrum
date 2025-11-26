@@ -37,7 +37,7 @@ export interface MarketplaceMetrics {
   
   // Success metrics
   transactionSuccessRate: number; // Percentage
-  avgGasCost: string; // In AVAX
+  avgGasCost: string; // In ETH
   
   // Time-based metrics
   last24hVolume: string;
@@ -51,7 +51,7 @@ export interface TransactionMetric {
   type: 'listing' | 'offer' | 'trade' | 'cancel';
   success: boolean;
   gasUsed: string;
-  gasCost: string; // In AVAX
+  gasCost: string; // In ETH
   timestamp: number;
   duration: number; // In milliseconds
   errorCode?: string;
@@ -225,7 +225,7 @@ export class MarketplaceMonitoringService {
   }
 
   /**
-   * Calculate gas cost in AVAX
+   * Calculate gas cost in ETH
    */
   private calculateGasCost(receipt: TransactionReceipt): string {
     try {
@@ -233,9 +233,9 @@ export class MarketplaceMonitoringService {
       const effectiveGasPrice = receipt.effectiveGasPrice || BigInt(0);
       const gasCostWei = gasUsed * effectiveGasPrice;
       
-      // Convert to AVAX (18 decimals)
-      const gasCostAvax = Number(gasCostWei) / 1e18;
-      return gasCostAvax.toFixed(6);
+      // Convert to ETH (18 decimals)
+      const gasCostEth = Number(gasCostWei) / 1e18;
+      return gasCostEth.toFixed(6);
     } catch (error) {
       console.error('Failed to calculate gas cost:', error);
       return '0';
@@ -609,13 +609,13 @@ export class MarketplaceMonitoringService {
     
     report += '## Performance Metrics\n';
     report += `- Transaction Success Rate: ${metrics.transactionSuccessRate.toFixed(2)}%\n`;
-    report += `- Average Gas Cost: ${metrics.avgGasCost} AVAX\n\n`;
+    report += `- Average Gas Cost: ${metrics.avgGasCost} ETH\n\n`;
     
     if (gasOptimizations.length > 0) {
       report += '## Gas Optimization Suggestions\n';
       gasOptimizations.forEach(opt => {
         report += `- **${opt.operation}** (${opt.priority} priority)\n`;
-        report += `  - Current Avg: ${opt.currentAvgGas} AVAX\n`;
+        report += `  - Current Avg: ${opt.currentAvgGas} ETH\n`;
         report += `  - Suggestion: ${opt.suggestedOptimization}\n`;
         report += `  - Potential Savings: ${opt.potentialSavings}\n\n`;
       });

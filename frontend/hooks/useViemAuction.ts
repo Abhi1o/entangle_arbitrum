@@ -28,14 +28,14 @@ export interface CreateAuctionParams {
   host: string;
   twitterId: string;
   duration: number; // in blocks
-  reservePrice: string; // in AVAX
+  reservePrice: string; // in ETH
   metadataIPFS: string;
   meetingDuration: number; // in minutes
 }
 
 export interface BidParams {
   auctionId: number;
-  bidAmount: string; // in AVAX
+  bidAmount: string; // in ETH
 }
 
 export interface TransactionResult {
@@ -46,7 +46,7 @@ export interface TransactionResult {
   error?: string;
 }
 
-export const useViemAuction = (network: 'SEPOLIA' | 'MAINNET' | 'ETHEREUM' = 'SEPOLIA') => {
+export const useViemAuction = (network: 'ARBITRUM_SEPOLIA' | 'MAINNET' | 'ETHEREUM' = 'ARBITRUM_SEPOLIA') => {
   const [service, setService] = useState<MeetingAuctionService | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);

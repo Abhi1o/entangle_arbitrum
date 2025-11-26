@@ -53,8 +53,8 @@ export interface TransactionStateManagerProps {
  */
 function getExplorerUrl(hash: string): string {
   const network = getCurrentNetwork();
-  const explorerBase = network === 'SEPOLIA'
-    ? env.getSepoliaExplorerUrl()
+  const explorerBase = network === 'ARBITRUM_SEPOLIA'
+    ? env.getArbitrumSepoliaExplorerUrl()
     : env.getEthereumExplorerUrl();
   return `${explorerBase}/tx/${hash}`;
 }
@@ -64,8 +64,8 @@ function getExplorerUrl(hash: string): string {
  */
 function getAddressExplorerUrl(address: string): string {
   const network = getCurrentNetwork();
-  const explorerBase = network === 'SEPOLIA'
-    ? env.getSepoliaExplorerUrl()
+  const explorerBase = network === 'ARBITRUM_SEPOLIA'
+    ? env.getArbitrumSepoliaExplorerUrl()
     : env.getEthereumExplorerUrl();
   return `${explorerBase}/address/${address}`;
 }

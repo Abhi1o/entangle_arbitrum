@@ -302,6 +302,22 @@ export class MeetingAuctionService {
       console.log('  - Profile Picture:', params.profilePicture || 'Default Picture');
       console.log('✅ Using updated ABI with 12 parameters');
 
+      // Get current L2 block number for validation
+      const currentL2Block = await this.getCurrentBlockNumber();
+      const expectedEndBlock = currentL2Block + params.duration;
+      
+      console.log('🔍 L2 Block Number Validation:');
+      console.log('  - Current L2 Block:', currentL2Block.toString());
+      console.log('  - Duration (blocks):', params.duration.toString());
+      console.log('  - Expected End Block:', expectedEndBlock.toString());
+      console.log('  - Estimated time:', `~${Number(params.duration) * 12 / 60} minutes`);
+      
+      // Validation: Ensure we're using L2 block numbers
+      if (currentL2Block > 200000000n) {
+        console.error('❌ CRITICAL ERROR: Current block appears to be L1 block number!');
+        throw new Error('Block number validation failed: L1 block detected instead of L2');
+      }
+
       const reservePriceWei = parseEther(params.reservePrice);
 
       // Encode function data - MATCH COMPILED CONTRACT SIGNATURE (12 parameters)
@@ -335,6 +351,32 @@ export class MeetingAuctionService {
       });
 
       console.log('✅ Auction created successfully!');
+      console.log('📋 Transaction Hash:', receipt.transactionHash);
+      console.log('📋 Block Number:', receipt.blockNumber.toString());
+      
+      // Verify the auction was created with correct endBlock
+      try {
+        // Wait a moment for the transaction to be indexed
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        // Get the auction counter to find the new auction ID
+        const auctionCounter = await this.getAuctionCounter();
+        const newAuction = await this.getAuction(auctionCounter);
+        
+        console.log('🔍 Post-Creation Verification:');
+        console.log('  - Auction ID:', auctionCounter.toString());
+        console.log('  - Stored End Block:', newAuction.endBlock.toString());
+        console.log('  - Expected End Block:', expectedEndBlock.toString());
+        console.log('  - Match:', newAuction.endBlock === expectedEndBlock ? '✅ Correct' : '❌ Mismatch');
+        
+        if (newAuction.endBlock !== expectedEndBlock) {
+          console.error('❌ WARNING: Stored endBlock does not match expected value!');
+          console.error('  This may indicate an L1/L2 block number issue');
+        }
+      } catch (verifyError) {
+        console.warn('⚠️  Could not verify auction creation:', verifyError);
+      }
+      
       return receipt;
       
     } catch (error) {
@@ -613,8 +655,35 @@ export class MeetingAuctionService {
         abi: MEETING_AUCTION_ABI as readonly unknown[],
         functionName: 'getAuction',
         args: [auctionId]
+      }) as any;
+      
+      // Check if auction has actually ended based on L2 block number
+      // The contract's 'ended' flag only gets set when endAuction() is called
+      // But we need to know if the auction time has expired
+      const currentL2Block = await this.getCurrentBlockNumber();
+      const hasExpired = currentL2Block >= auction.endBlock;
+      
+      // Add detailed logging for debugging L1/L2 block number issues
+      console.log(`🔍 Auction #${auctionId} L2 block comparison:`, {
+        currentL2Block: currentL2Block.toString(),
+        endBlock: auction.endBlock.toString(),
+        difference: (auction.endBlock - currentL2Block).toString(),
+        hasExpired,
+        contractEndedFlag: auction.ended
       });
-      return auction;
+      
+      // Validation: Detect if endBlock looks like L1 block number
+      if (auction.endBlock > 200000000n) {
+        console.error(`❌ BUG DETECTED: Auction #${auctionId} endBlock (${auction.endBlock.toString()}) appears to be L1 block number!`);
+        console.error('❌ Expected L2 block number to be < 20M on Arbitrum Sepolia');
+      }
+      
+      // Return auction with computed 'hasExpired' field
+      return {
+        ...auction,
+        hasExpired, // True if current block >= end block, regardless of 'ended' flag
+        ended: auction.ended || hasExpired // Consider it ended if either flag is true or time expired
+      };
     } catch (error) {
       console.error('❌ Failed to get auction:', error);
       throw error;
@@ -720,14 +789,25 @@ export class MeetingAuctionService {
 
   /**
    * Get expired auctions (not ended but past endBlock)
+   * Uses L2 block number for comparison
    */
   async getExpiredAuctionsSafe(): Promise<any[]> {
     try {
       const allAuctions = await this.getAllAuctionsSafe();
-      const currentBlock = await this.getCurrentBlockNumber();
+      const currentL2Block = await this.getCurrentBlockNumber();
+      
+      console.log(`🔍 Checking for expired auctions using L2 block: ${currentL2Block.toString()}`);
       
       const expiredAuctions = allAuctions.filter(auction => {
-        return !auction.ended && Number(auction.endBlock) <= Number(currentBlock);
+        const isExpired = !auction.ended && Number(auction.endBlock) <= Number(currentL2Block);
+        if (isExpired) {
+          console.log(`🔍 Expired auction found: #${auction.id}`, {
+            endBlock: auction.endBlock.toString(),
+            currentL2Block: currentL2Block.toString(),
+            blocksOverdue: (Number(currentL2Block) - Number(auction.endBlock)).toString()
+          });
+        }
+        return isExpired;
       });
       
       console.log(`✅ Found ${expiredAuctions.length} expired auctions`);
@@ -1704,20 +1784,50 @@ export class MeetingAuctionService {
   }
 
   /**
-   * Get current block number from the blockchain
+   * Get current L2 block number from the blockchain
+   * CRITICAL: On Arbitrum, we must use BlockTest contract to get L2 block number
+   * - provider.getBlockNumber() returns L1 block number (~218M+)
+   * - BlockTest.getBlockNumber() returns L2 block number (~9.7M) from Solidity
+   * - Solidity's block.number uses L2 block number
    */
   async getCurrentBlockNumber(): Promise<bigint> {
     if (!this.publicClient) {
       throw new Error('Service not initialized. Call initialize() first.');
     }
-    
+
     try {
-      const blockNumber = await this.publicClient.getBlockNumber();
-      console.log('📊 Current block number:', blockNumber.toString());
-      return blockNumber;
+      const blockTestAddress = process.env.NEXT_PUBLIC_BLOCKTEST_CONTRACT_ADDRESS as Address;
+
+      if (!blockTestAddress) {
+        throw new Error('NEXT_PUBLIC_BLOCKTEST_CONTRACT_ADDRESS not configured');
+      }
+
+      // Call BlockTest contract to get L2 block number (what Solidity sees)
+      const l2BlockNumber = await this.publicClient.readContract({
+        address: blockTestAddress,
+        abi: [{
+          name: 'getBlockNumber',
+          type: 'function',
+          stateMutability: 'view',
+          inputs: [],
+          outputs: [{ type: 'uint256' }]
+        }],
+        functionName: 'getBlockNumber'
+      }) as bigint;
+
+      console.log('📊 Current L2 block number (from BlockTest):', l2BlockNumber.toString());
+
+      // Validation: L2 block numbers on Arbitrum Sepolia should be < 20M
+      if (l2BlockNumber > BigInt(20000000)) {
+        console.error('❌ CRITICAL ERROR: Current block appears to be L1 block number!');
+        throw new Error('Block number validation failed: L1 block detected instead of L2');
+      }
+
+      console.log('✅ L2 block number validated successfully');
+      return l2BlockNumber;
     } catch (error) {
-      console.error('❌ Error getting current block number:', error);
-      throw new Error(`Failed to get current block number: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      console.error('❌ Error getting current L2 block number:', error);
+      throw error;
     }
   }
 }

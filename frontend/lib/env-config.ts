@@ -21,11 +21,11 @@ interface EnvConfig {
 
   // Blockchain RPC URLs (Required)
   ethereumRpcUrl: string;
-  sepoliaRpcUrl: string;
+  arbitrumSepoliaRpcUrl: string;
 
   // WebSocket RPC URLs (Optional - for real-time event listening)
   ethereumWsUrl?: string;
-  sepoliaWsUrl?: string;
+  arbitrumSepoliaWsUrl?: string;
 
   // Contract Addresses (Required for blockchain interactions)
   betaContractAddress: string;
@@ -40,7 +40,7 @@ interface EnvConfig {
   platformFeeRecipient: string;
 
   // Optional: Block Explorers
-  sepoliaExplorerUrl?: string;
+  arbitrumSepoliaExplorerUrl?: string;
   ethereumExplorerUrl?: string;
 
   // Optional: Additional Services
@@ -64,7 +64,7 @@ const REQUIRED_ENV_VARS = [
   'NEXT_PUBLIC_PARA_API_KEY',
   'NEXT_PUBLIC_BACKEND_URL',
   'NEXT_PUBLIC_ETHEREUM_RPC_URL',
-  'NEXT_PUBLIC_SEPOLIA_RPC_URL',
+  'NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL',
   'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS',
   'NEXT_PUBLIC_BETA_CREATOR_TOKEN',
   'NEXT_PUBLIC_BETA_POOL_MANAGER',
@@ -164,15 +164,15 @@ function validateEnvConfig(): void {
   // Validate URL formats
   validateUrl(process.env.NEXT_PUBLIC_BACKEND_URL, 'NEXT_PUBLIC_BACKEND_URL');
   validateUrl(process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL, 'NEXT_PUBLIC_ETHEREUM_RPC_URL');
-  validateUrl(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL, 'NEXT_PUBLIC_SEPOLIA_RPC_URL');
-  validateUrl(process.env.NEXT_PUBLIC_SEPOLIA_EXPLORER_URL, 'NEXT_PUBLIC_SEPOLIA_EXPLORER_URL');
+  validateUrl(process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL, 'NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL');
+  validateUrl(process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_EXPLORER_URL, 'NEXT_PUBLIC_ARBITRUM_SEPOLIA_EXPLORER_URL');
   validateUrl(process.env.NEXT_PUBLIC_ETHEREUM_EXPLORER_URL, 'NEXT_PUBLIC_ETHEREUM_EXPLORER_URL');
   validateUrl(process.env.NEXT_PUBLIC_IPFS_GATEWAY, 'NEXT_PUBLIC_IPFS_GATEWAY');
   validateUrl(process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT, 'NEXT_PUBLIC_ANALYTICS_ENDPOINT');
 
   // Validate WebSocket URL formats
   validateWebSocketUrl(process.env.NEXT_PUBLIC_ETHEREUM_WS_URL, 'NEXT_PUBLIC_ETHEREUM_WS_URL');
-  validateWebSocketUrl(process.env.NEXT_PUBLIC_SEPOLIA_WS_URL, 'NEXT_PUBLIC_SEPOLIA_WS_URL');
+  validateWebSocketUrl(process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_WS_URL, 'NEXT_PUBLIC_ARBITRUM_SEPOLIA_WS_URL');
   
   // Validate Ethereum addresses
   validateEthereumAddress(process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS, 'NEXT_PUBLIC_BETA_CONTRACT_ADDRESS');
@@ -209,7 +209,7 @@ class EnvironmentConfig {
       paraApiKey: process.env.NEXT_PUBLIC_PARA_API_KEY || '',
       backendUrl: this.normalizeUrl(process.env.NEXT_PUBLIC_BACKEND_URL || ''),
       ethereumRpcUrl: process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL || '',
-      sepoliaRpcUrl: process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || '',
+      arbitrumSepoliaRpcUrl: process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL || '',
       betaContractAddress: process.env.NEXT_PUBLIC_BETA_CONTRACT_ADDRESS || '',
       betaCreatorToken: process.env.NEXT_PUBLIC_BETA_CREATOR_TOKEN || '',
       betaPoolManager: process.env.NEXT_PUBLIC_BETA_POOL_MANAGER || '',
@@ -223,10 +223,10 @@ class EnvironmentConfig {
 
       // WebSocket URLs (optional)
       ethereumWsUrl: process.env.NEXT_PUBLIC_ETHEREUM_WS_URL || undefined,
-      sepoliaWsUrl: process.env.NEXT_PUBLIC_SEPOLIA_WS_URL || undefined,
+      arbitrumSepoliaWsUrl: process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_WS_URL || undefined,
 
       // Optional variables
-      sepoliaExplorerUrl: process.env.NEXT_PUBLIC_SEPOLIA_EXPLORER_URL || undefined,
+      arbitrumSepoliaExplorerUrl: process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_EXPLORER_URL || undefined,
       ethereumExplorerUrl: process.env.NEXT_PUBLIC_ETHEREUM_EXPLORER_URL || undefined,
       ipfsGateway: process.env.NEXT_PUBLIC_IPFS_GATEWAY || undefined,
       analyticsId: process.env.NEXT_PUBLIC_ANALYTICS_ID || undefined,
@@ -288,10 +288,10 @@ class EnvironmentConfig {
   }
 
   /**
-   * Gets Sepolia testnet RPC URL
+   * Gets Arbitrum Sepolia testnet RPC URL
    */
-  public getSepoliaRpcUrl(): string {
-    return this.config.sepoliaRpcUrl;
+  public getArbitrumSepoliaRpcUrl(): string {
+    return this.config.arbitrumSepoliaRpcUrl;
   }
 
   /**
@@ -302,10 +302,10 @@ class EnvironmentConfig {
   }
 
   /**
-   * Gets Sepolia testnet WebSocket URL
+   * Gets Arbitrum Sepolia testnet WebSocket URL
    */
-  public getSepoliaWsUrl(): string | undefined {
-    return this.config.sepoliaWsUrl;
+  public getArbitrumSepoliaWsUrl(): string | undefined {
+    return this.config.arbitrumSepoliaWsUrl;
   }
   
   /**
@@ -317,25 +317,25 @@ class EnvironmentConfig {
   
   /**
    * Gets WebSocket URL for a specific network
-   * @param network - 'ETHEREUM' or 'SEPOLIA'
+   * @param network - 'ETHEREUM' or 'ARBITRUM_SEPOLIA'
    * @returns WebSocket URL if available, undefined otherwise
    */
-  public getWebSocketUrl(network: 'ETHEREUM' | 'SEPOLIA'): string | undefined {
+  public getWebSocketUrl(network: 'ETHEREUM' | 'ARBITRUM_SEPOLIA'): string | undefined {
     if (!this.isWebSocketEnabled()) {
       return undefined;
     }
 
     return network === 'ETHEREUM'
       ? this.config.ethereumWsUrl
-      : this.config.sepoliaWsUrl;
+      : this.config.arbitrumSepoliaWsUrl;
   }
 
   /**
    * Checks if WebSocket is available for a specific network
-   * @param network - 'ETHEREUM' or 'SEPOLIA'
+   * @param network - 'ETHEREUM' or 'ARBITRUM_SEPOLIA'
    * @returns true if WebSocket URL is configured and enabled
    */
-  public hasWebSocketUrl(network: 'ETHEREUM' | 'SEPOLIA'): boolean {
+  public hasWebSocketUrl(network: 'ETHEREUM' | 'ARBITRUM_SEPOLIA'): boolean {
     const wsUrl = this.getWebSocketUrl(network);
     return wsUrl !== undefined && wsUrl.length > 0;
   }
@@ -407,10 +407,10 @@ class EnvironmentConfig {
   }
   
   /**
-   * Gets Sepolia explorer URL
+   * Gets Arbitrum Sepolia explorer URL
    */
-  public getSepoliaExplorerUrl(): string {
-    return this.config.sepoliaExplorerUrl || 'https://sepolia.etherscan.io';
+  public getArbitrumSepoliaExplorerUrl(): string {
+    return this.config.arbitrumSepoliaExplorerUrl || 'https://sepolia.arbiscan.io';
   }
 
   /**
@@ -486,9 +486,9 @@ class EnvironmentConfig {
       console.log('Backend URL:', this.config.backendUrl);
       console.log('Raw Backend URL from process.env:', process.env.NEXT_PUBLIC_BACKEND_URL);
       console.log('Ethereum RPC:', this.config.ethereumRpcUrl);
-      console.log('Sepolia RPC:', this.config.sepoliaRpcUrl);
+      console.log('Arbitrum Sepolia RPC:', this.config.arbitrumSepoliaRpcUrl);
       console.log('Ethereum WebSocket:', this.config.ethereumWsUrl || '✗ Not configured');
-      console.log('Sepolia WebSocket:', this.config.sepoliaWsUrl || '✗ Not configured');
+      console.log('Arbitrum Sepolia WebSocket:', this.config.arbitrumSepoliaWsUrl || '✗ Not configured');
       console.log('WebSocket Enabled:', this.config.enableWebSocket);
       console.log('Contract Address:', this.config.betaContractAddress);
       console.log('Pool Manager:', this.config.betaPoolManager);

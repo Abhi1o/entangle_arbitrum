@@ -39,7 +39,7 @@ const SEAPORT_ABI = [
 
 async function main() {
   console.log('='.repeat(70));
-  console.log('Seaport SDK Initialization Test - Avalanche Fuji');
+  console.log('Seaport SDK Initialization Test - Arbitrum Sepolia');
   console.log('='.repeat(70));
   console.log();
 
@@ -48,7 +48,7 @@ async function main() {
     console.log('Step 1: Loading Seaport Configuration');
     console.log('-'.repeat(70));
     
-    const config = getSeaportConfig('fuji');
+    const config = getSeaportConfig('arbitrumSepolia');
     
     console.log('✅ Configuration loaded successfully');
     console.log(`   Network: ${config.network.name}`);
@@ -75,7 +75,7 @@ async function main() {
     if (network.chainId !== BigInt(config.network.chainId)) {
       throw new Error(`Chain ID mismatch! Expected ${config.network.chainId}, got ${network.chainId}`);
     }
-    console.log('✅ Chain ID matches configuration (43113)');
+    console.log('✅ Chain ID matches configuration (421614)');
     console.log();
 
     // Step 3: Verify SDK can connect to Seaport contract
@@ -174,7 +174,7 @@ async function main() {
     console.log();
     console.log('Summary:');
     console.log('- Seaport configuration loaded successfully');
-    console.log('- Provider connected to Avalanche Fuji (Chain ID: 43113)');
+    console.log('- Provider connected to Arbitrum Sepolia (Chain ID: 421614)');
     console.log('- Seaport contract verified and accessible');
     console.log('- NFT contract verified and accessible');
     console.log('- SDK is ready for integration');

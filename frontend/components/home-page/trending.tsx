@@ -84,7 +84,7 @@ const Trending = memo(() => {
       setError(null);
       
       console.log('🌐 Initializing MeetingAuctionService for trending section...');
-      const service = MeetingAuctionService.getInstance('SEPOLIA');
+      const service = MeetingAuctionService.getInstance('ARBITRUM_SEPOLIA');
       
       // Try to initialize with Para wallet if available, otherwise use read-only mode
       if (isAccountConnected) {
@@ -184,8 +184,8 @@ const Trending = memo(() => {
               const currentBlock = await service.getCurrentBlockNumber();
               const blocksRemaining = Number(endBlock) - Number(currentBlock);
               
-              // Estimate time remaining (assuming ~2 seconds per block on Avalanche)
-              const secondsPerBlock = 2;
+              // Estimate time remaining (assuming ~0.25 seconds per block on Arbitrum Sepolia)
+              const secondsPerBlock = 10;
               const secondsRemaining = blocksRemaining * secondsPerBlock;
               
               if (secondsRemaining <= 0) {

@@ -203,8 +203,8 @@ export class SeaportService {
         throw new WalletNotConnectedError();
       }
 
-      // Get configuration for current network (Sepolia testnet)
-      this.config = getSeaportConfig('sepolia');
+      // Get configuration for current network (Arbitrum Sepolia testnet)
+      this.config = getSeaportConfig('arbitrumSepolia');
       console.log('✅ Seaport config loaded:', {
         network: this.config.network.name,
         chainId: this.config.network.chainId,
@@ -323,9 +323,9 @@ export class SeaportService {
 
       // Create listing using direct Seaport or OpenSea SDK based on network
       const accountAddress = this.walletAdapter!.getAddress();
-      const isTestnet = this.config!.network.chain.id === 11155111;
+      const isTestnet = this.config!.network.chain.id === 421614; // Arbitrum Sepolia
 
-      console.log('🔍 [DEBUG] Creating listing on', isTestnet ? 'Sepolia testnet' : 'mainnet');
+      console.log('🔍 [DEBUG] Creating listing on', isTestnet ? 'Arbitrum Sepolia testnet' : 'mainnet');
       console.log('🔧 [FIX APPLIED] Using wallet adapter address for listing:', accountAddress);
 
       let orderHash: string;
@@ -477,8 +477,8 @@ export class SeaportService {
         // The API is only available for mainnet chains
         // For testnet, we rely on the event-based system and local cache
 
-        // Check if we're on a testnet (Fuji = chain ID 11155111)
-        const isTestnet = this.config!.network.chain.id === 11155111;
+        // Check if we're on a testnet (Arbitrum Sepolia = chain ID 421614)
+        const isTestnet = this.config!.network.chain.id === 421614;
 
         if (isTestnet) {
           // On testnet, we don't query the API to avoid CORS errors
@@ -506,7 +506,7 @@ export class SeaportService {
       } catch (error: any) {
         // If API is not available (e.g., CORS, network error), return null gracefully
         // Don't log as warning for testnets since it's expected behavior
-        const isTestnet = this.config!.network.chain.id === 11155111;
+        const isTestnet = this.config!.network.chain.id === 421614; // Arbitrum Sepolia
         if (!isTestnet) {
           logWarning(
             'Could not fetch listing from API',
@@ -675,10 +675,10 @@ export class SeaportService {
 
       console.log('🔍 [DEBUG] createOffer params:', orderParams);
 
-      // For Sepolia testnet, OpenSea API doesn't index NFTs, causing createOffer to fail
+      // For Arbitrum Sepolia testnet, OpenSea API doesn't index NFTs, causing createOffer to fail
       // We bypass opensea-js entirely and use Seaport directly
-      const isTestnet = this.config!.network.chain.id === 11155111;
-      console.log('🔍 [DEBUG] Creating offer on', isTestnet ? 'Sepolia testnet' : 'mainnet');
+      const isTestnet = this.config!.network.chain.id === 421614; // Arbitrum Sepolia
+      console.log('🔍 [DEBUG] Creating offer on', isTestnet ? 'Arbitrum Sepolia testnet' : 'mainnet');
 
       let orderHash: string;
 

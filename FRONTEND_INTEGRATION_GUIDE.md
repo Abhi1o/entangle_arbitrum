@@ -270,7 +270,7 @@ import { ethers } from 'ethers';
 import { useState, useEffect } from 'react';
 
 const CONTRACTS = {
-  MEETING_AUCTION: "0xA494022d1FE2cB0467630fE5F69661c4c9196dEB",
+  MEETING_AUCTION: "0xC189A7E4Aa1dD9eD9a93758898E64aDe8bda5486",
   POOL_MANAGER: "0x3333..."
 };
 

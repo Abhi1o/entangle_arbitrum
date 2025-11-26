@@ -34,7 +34,7 @@ const SecurityTrust = () => {
     {
       icon: Server,
       title: "Decentralized Infrastructure",
-      description: "Built on Avalanche blockchain for maximum security with no single point of failure.",
+      description: "Built on Arbitrum blockchain for maximum security with no single point of failure.",
       status: "Protected",
       detail: "No single point of failure, fully decentralized operations with 99.9% uptime guarantee.",
       metric: "99.9% Uptime",

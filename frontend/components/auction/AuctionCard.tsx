@@ -100,7 +100,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = memo(({ auctionId, servic
       } else if (error.message.includes('insufficient funds')) {
         toast({
           title: "Insufficient Funds",
-          description: "You don't have enough ETH to place this bid.",
+          description: "You don't have enough ARB to place this bid.",
           variant: "destructive"
         });
       } else if (error.message.includes('user rejected')) {

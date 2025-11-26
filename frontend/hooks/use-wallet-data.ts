@@ -65,7 +65,7 @@ export const useWalletData = () => {
     // Routescan API data defaults
     address: "",
     balanceValue: "0",
-    balanceSymbol: "ETH",
+    balanceSymbol: "ARB",
     type: "A",
     blockchainId: "",
     isSmartContract: false,
@@ -153,14 +153,14 @@ export const useWalletData = () => {
 
     setIsLoading(true);
     try {
-      // Fetch ETH price (Etherscan API for Sepolia doesn't provide as comprehensive data as Routescan for Avalanche)
-      // For Sepolia testnet, we'll primarily use RPC provider with price API
+      // Fetch ETH price (Arbiscan API for Arbitrum Sepolia doesn't provide as comprehensive data as Routescan for Avalanche)
+      // For Arbitrum Sepolia testnet, we'll primarily use RPC provider with price API
       const priceResponse = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd');
       const priceData = await priceResponse.json();
       const ethPriceUsd = priceData['ethereum']?.usd || 0;
 
       // Fetch balance directly from RPC provider
-      const ethRpcUrl = env.getSepoliaRpcUrl();
+      const ethRpcUrl = env.getArbitrumSepoliaRpcUrl();
       const provider = new ethers.JsonRpcProvider(ethRpcUrl);
       const balanceBigNumber = await provider.getBalance(walletAddress);
       const transactionCount = await provider.getTransactionCount(walletAddress);
@@ -178,12 +178,12 @@ export const useWalletData = () => {
         gasUsed: "0.000000", // Not available from basic RPC
         totalValue: balanceUsdc,
 
-        // Basic data (Etherscan API for Sepolia doesn't provide comprehensive data like Routescan)
+        // Basic data (Arbiscan API for Arbitrum Sepolia doesn't provide comprehensive data like Routescan)
         address: walletAddress,
         balanceValue: balanceBigNumber.toString(),
         balanceSymbol: "ETH",
         type: "A",
-        blockchainId: "11155111", // Sepolia chain ID
+        blockchainId: "421614", // Arbitrum Sepolia chain ID
         isSmartContract: false,
         isBridge: false,
         contractChainsCheck: [],
@@ -220,7 +220,7 @@ export const useWalletData = () => {
 
       // Fallback to basic data if price API fails
       try {
-        const ethRpcUrl = env.getSepoliaRpcUrl();
+        const ethRpcUrl = env.getArbitrumSepoliaRpcUrl();
         const provider = new ethers.JsonRpcProvider(ethRpcUrl);
         const balanceBigNumber = await provider.getBalance(walletAddress);
         const transactionCount = await provider.getTransactionCount(walletAddress);
@@ -236,7 +236,7 @@ export const useWalletData = () => {
           balanceValue: balanceBigNumber.toString(),
           balanceSymbol: "ETH",
           type: "A",
-          blockchainId: "11155111", // Sepolia chain ID
+          blockchainId: "421614", // Arbitrum Sepolia chain ID
           isSmartContract: false,
           isBridge: false,
           contractChainsCheck: [],

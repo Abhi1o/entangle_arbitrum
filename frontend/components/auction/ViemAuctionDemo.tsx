@@ -28,7 +28,7 @@ export const ViemAuctionDemo: React.FC = () => {
     getActiveAuctions,
     getAuctionCounter,
     account
-  } = useViemAuction('SEPOLIA');
+  } = useViemAuction('ARBITRUM_SEPOLIA');
 
   // State for demo
   const [auctionId, setAuctionId] = useState<number>(1);
@@ -191,7 +191,7 @@ export const ViemAuctionDemo: React.FC = () => {
         <CardHeader>
           <CardTitle>Viem Auction Demo</CardTitle>
           <CardDescription>
-            Interactive demo of auction transactions using viem + Para wallet + Avalanche Fuji
+            Interactive demo of auction transactions using viem + Para wallet + Arbitrum Sepolia
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -44,8 +44,8 @@ async function testEnvConfig() {
 
   // Test network configuration
   console.log('🌐 Network Configuration:');
-  console.log(`   Sepolia RPC: ${env.getSepoliaRpcUrl()}`);
-  console.log(`   Sepolia WS: ${env.getSepoliaWsUrl() || 'Not configured'}`);
+  console.log(`   Arbitrum Sepolia RPC: ${env.getArbitrumSepoliaRpcUrl()}`);
+  console.log(`   Arbitrum Sepolia WS: ${env.getArbitrumSepoliaWsUrl() || 'Not configured'}`);
   console.log(`   Ethereum RPC: ${env.getEthereumRpcUrl()}`);
   console.log(`   Ethereum WS: ${env.getEthereumWsUrl() || 'Not configured'}`);
   console.log(`   WebSocket Enabled: ${env.isWebSocketEnabled()}`);

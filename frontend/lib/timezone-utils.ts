@@ -14,9 +14,9 @@
 // CONSTANTS
 // ============================================================================
 
-export const SECONDS_PER_BLOCK = 2; // Avalanche block time
-export const BLOCKS_PER_HOUR = 1800; // 3600 seconds / 2 seconds per block
-export const BLOCKS_PER_DAY = 43200; // 24 hours * 1800 blocks
+export const SECONDS_PER_BLOCK = 12; // Block time: 12 seconds per block
+export const BLOCKS_PER_HOUR = 300; // 3600 seconds / 12 seconds per block
+export const BLOCKS_PER_DAY = 7200; // 24 hours * 300 blocks
 
 // ============================================================================
 // INPUT: User Local Time → UTC Timestamp

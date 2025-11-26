@@ -27,7 +27,8 @@ import { getMarketplaceCache, MarketplaceCacheManager, type CacheKey, DEFAULT_TT
 import { debounce } from '@/lib/utils/debounce';
 import { SeaportEventListener, type SeaportEventHandlers } from '@/lib/seaport-event-listener';
 import { createPublicClient, http } from 'viem';
-import { sepolia } from 'viem/chains';
+import { arbitrumSepolia } from 'viem/chains';
+import { env } from '@/lib/env-config';
 
 interface CreatorTokenInfo {
   hasToken: boolean;
@@ -143,11 +144,11 @@ export function useMarketplaceData(options: UseMarketplaceDataOptions): UseMarke
           
           // Create public client for event listening
           const publicClient = createPublicClient({
-            chain: sepolia,
-            transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL)
+            chain: arbitrumSepolia,
+            transport: http(env.getArbitrumSepoliaRpcUrl())
           });
 
-          eventListener.initialize(publicClient, 'sepolia');
+          eventListener.initialize(publicClient, 'arbitrumSepolia');
           seaportEventListener.current = eventListener;
           console.log('✅ [useMarketplaceData] Seaport event listener initialized');
         }

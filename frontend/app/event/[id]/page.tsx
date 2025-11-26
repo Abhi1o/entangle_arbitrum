@@ -186,7 +186,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
       }
 
       try {
-        const service = MeetingAuctionService.getInstance('SEPOLIA');
+        const service = MeetingAuctionService.getInstance('ARBITRUM_SEPOLIA');
         
         // Use the new Para SDK v2 alpha initialization
         const initialized = await service.initialize({
@@ -315,7 +315,7 @@ const BiddingComponent = ({ auctionId, currentBid, reservePrice, onBidSuccess, o
           {/* Description */}
           <p className="text-medium-emphasis text-center">
             {status === "loading"
-              ? "Broadcasting transaction to Avalanche..."
+              ? "Broadcasting transaction to Arbitrum..."
               : status === "success"
               ? "Your bid has been placed on the blockchain"
               : "Something went wrong. Please try again."}
@@ -546,7 +546,7 @@ const HostEventDetails = () => {
       if (!account.isConnected || !account.embedded?.wallets?.length || !paraClient) {
         // For read operations, we can still initialize without Para wallet
         try {
-          const service = MeetingAuctionService.getInstance('SEPOLIA');
+          const service = MeetingAuctionService.getInstance('ARBITRUM_SEPOLIA');
           // Initialize for read operations only
           await service.initializeReadOnly();
           setContractService(service);
@@ -565,7 +565,7 @@ const HostEventDetails = () => {
       }
 
       try {
-        const service = MeetingAuctionService.getInstance('SEPOLIA');
+        const service = MeetingAuctionService.getInstance('ARBITRUM_SEPOLIA');
         
         // Use the new Para SDK v2 alpha initialization
         const initialized = await service.initialize({
@@ -756,8 +756,8 @@ const HostEventDetails = () => {
               const currentBlock = await service.getCurrentBlockNumber();
               const blocksRemaining = Number(endBlock) - Number(currentBlock);
 
-              // Estimate time remaining (assuming ~12 seconds per block on Ethereum Sepolia)
-              const secondsPerBlock = 12;
+              // Estimate time remaining (assuming ~0.25 seconds per block on Arbitrum Sepolia)
+              const secondsPerBlock = 10;
               const secondsRemaining = blocksRemaining * secondsPerBlock;
               
               if (secondsRemaining <= 0) {
@@ -899,7 +899,7 @@ const HostEventDetails = () => {
           const blocksRemaining = endBlock - Number(currentBlock);
 
           if (blocksRemaining > 0) {
-            const timeLeftMs = blocksRemaining * 12000; // 12 seconds per block on Ethereum Sepolia
+            const timeLeftMs = blocksRemaining * 12000; // 12 seconds per block
             const days = Math.floor(timeLeftMs / (1000 * 60 * 60 * 24));
             const hours = Math.floor((timeLeftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
             const minutes = Math.floor((timeLeftMs % (1000 * 60 * 60)) / (1000 * 60));
@@ -1014,7 +1014,7 @@ const HostEventDetails = () => {
       const receipt = await contractService.scheduleMeeting(BigInt(auctionData.id), meetingAccessHash);
 
       console.log('✅ Host: Meeting scheduled successfully:', receipt.transactionHash);
-      toast.success('Meeting scheduled! Winner can now burn NFT to join.');
+      toast.success('Meeting scheduled! Winner can now to join meeting.');
 
       // Step 2: Open creator meeting modal
       setIsCreatorMeetingModalOpen(true);
@@ -1552,7 +1552,7 @@ const HostEventDetails = () => {
                         ) : (
                           <>
                             <Flame className="h-4 w-4 mr-1" />
-                            Burn NFT to Join Meeting
+                            Join Meeting
                           </>
                         )}
                       </Button>

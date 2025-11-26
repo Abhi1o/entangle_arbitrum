@@ -117,7 +117,7 @@ const TWENTY_FOUR_HOURS = 24 * 60 * 60; // 24 hours in seconds
 export class OrderManager {
   private config: ReturnType<typeof getSeaportConfig>;
 
-  constructor(network: 'sepolia' | 'mainnet' = 'sepolia') {
+  constructor(network: 'arbitrumSepolia' | 'mainnet' = 'arbitrumSepolia') {
     this.config = getSeaportConfig(network);
   }
 

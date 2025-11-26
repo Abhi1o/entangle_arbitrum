@@ -8,7 +8,7 @@ import {
   type PublicClient,
   type WalletClient
 } from 'viem';
-import { sepolia } from 'viem/chains';
+import { arbitrumSepolia } from 'viem/chains';
 import { ethers } from 'ethers';
 import { ParaEthersSigner } from '@getpara/ethers-v6-integration';
 
@@ -175,13 +175,13 @@ export class CreatorTokenService {
       
       // Create public client for read operations
       this.publicClient = createPublicClient({
-        chain: sepolia,
-        transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org')
+        chain: arbitrumSepolia,
+        transport: http(process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL || 'https://sepolia-rollup.arbitrum.io/rpc')
       });
 
       // Create ethers provider and signer for Para integration
       this.ethersProvider = new ethers.JsonRpcProvider(
-        process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org'
+        process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL || 'https://sepolia-rollup.arbitrum.io/rpc'
       );
 
       // Get wallet from account data
@@ -216,8 +216,8 @@ export class CreatorTokenService {
       console.log('🔧 Initializing CreatorTokenService in read-only mode...');
 
       this.publicClient = createPublicClient({
-        chain: sepolia,
-        transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org')
+        chain: arbitrumSepolia,
+        transport: http(process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL || 'https://sepolia-rollup.arbitrum.io/rpc')
       });
 
       this.contract = getContract({
@@ -262,7 +262,7 @@ export class CreatorTokenService {
       // Create ethers provider if not exists
       if (!this.ethersProvider) {
         this.ethersProvider = new ethers.JsonRpcProvider(
-          process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org'
+          process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL || 'https://sepolia-rollup.arbitrum.io/rpc'
         );
         console.log('✅ Ethers provider created');
       }
@@ -293,8 +293,8 @@ export class CreatorTokenService {
       // Ensure we still have a public client for read operations
       if (!this.publicClient) {
         this.publicClient = createPublicClient({
-          chain: sepolia,
-          transport: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.sepolia.org')
+          chain: arbitrumSepolia,
+          transport: http(process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL || 'https://sepolia-rollup.arbitrum.io/rpc')
         });
         console.log('✅ Public client created');
       }

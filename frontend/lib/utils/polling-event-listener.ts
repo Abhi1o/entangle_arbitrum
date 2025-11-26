@@ -28,7 +28,7 @@ export interface PollingConfig {
  * Default polling configuration values
  */
 const DEFAULT_POLLING_CONFIG: PollingConfig = {
-  pollInterval: 72000, // 72 seconds (6 blocks on Ethereum with 12s block time)
+  pollInterval: 1500, // 1.5 seconds (5 blocks on Arbitrum Sepolia with 10s block time)
   blocksPerPoll: 100,
   maxRetries: 3,
   backoffMultiplier: 2,
