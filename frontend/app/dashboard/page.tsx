@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Copy, Plus, Calendar, Clock, Users, Trophy, TrendingUp, ArrowRight, RefreshCw, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useMeetingApi } from "@/lib/api-service";
 import { useAuth } from "@/hooks/use-auth";
 import { MeetingAuctionService } from "@/lib/contract";
 import { useAccount } from "@getpara/react-sdk";
@@ -81,8 +80,7 @@ export default function Dashboard() {
 	});
 	
 	const [dataLoaded, setDataLoaded] = useState(false);
-	
-	const { getMyMeetings, getMyAuctionNFTs } = useMeetingApi();
+
 	const { isLoggedIn, isAuthenticated, isHydrated } = useAuth();
 	const account = useAccount();
 
@@ -150,30 +148,20 @@ export default function Dashboard() {
 		try {
 			setLoading(prev => ({ ...prev, dashboard: true }));
 
-			console.log('🔐 Dashboard: Making authenticated API calls...');
+			console.log('🔐 Dashboard: Loading blockchain data...');
 
-			// Load all data in parallel
-			const [hostData, userData, meetingsResult, nftsResult] = await Promise.allSettled([
+			// Load only the data we actually display in the UI
+			const [hostData, userData] = await Promise.allSettled([
 				contractService.getHostDashboardCategorized(userAddress),
-				contractService.getUserDashboardCategorized(userAddress),
-				getMyMeetings(),
-				getMyAuctionNFTs()
+				contractService.getUserDashboardCategorized(userAddress)
 			]);
-			
-			// Update dashboard data with all results
+
+			// Update dashboard data with blockchain results only
 			const newData = {
 				host: hostData.status === 'fulfilled' ? hostData.value : dashboardData.host,
 				user: userData.status === 'fulfilled' ? userData.value : dashboardData.user,
-				myMeetings: meetingsResult.status === 'fulfilled' && meetingsResult.value?.success 
-					? meetingsResult.value.meetings.map((meeting: any) => [
-						meeting.title || meeting.eventName || 'Untitled Meeting',
-						meeting.eventDate ? new Date(meeting.eventDate).toLocaleDateString() : 'TBD',
-						meeting.eventStartTime ? new Date(meeting.eventStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD',
-						meeting.winnerName || 'Pending',
-						`$${meeting.winningBid || meeting.reservePrice || '0'}`
-					]) : dashboardData.myMeetings,
-				myNFTs: nftsResult.status === 'fulfilled' && nftsResult.value?.success 
-					? nftsResult.value.nfts : dashboardData.myNFTs
+				myMeetings: [], // Not displayed in UI
+				myNFTs: [] // Not displayed in UI
 			};
 			
 			setDashboardData(newData);
@@ -191,7 +179,7 @@ export default function Dashboard() {
 		} finally {
 			setLoading(prev => ({ ...prev, dashboard: false }));
 		}
-	}, [contractService, userAddress, dataLoaded, getMyMeetings, getMyAuctionNFTs, dashboardData, isHydrated, isAuthenticated]);
+	}, [contractService, userAddress, dataLoaded, dashboardData, isHydrated, isAuthenticated]);
 
 	// Load burnable NFTs for auction winners
 	const loadBurnableNFTs = useCallback(async () => {
