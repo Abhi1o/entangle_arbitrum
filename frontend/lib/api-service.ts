@@ -373,7 +373,7 @@ export class ApiService {
 
     // Add debugging for token-related requests (only in development)
     if (process.env.NODE_ENV === 'development') {
-      if (endpoint === '/api/auth/verify' || endpoint === '/api/meetings/my-meetings' || endpoint === '/api/meetings/my-auction-nfts') {
+      if (endpoint === '/api/auth/verify' || endpoint === '/api/meetings' || endpoint === '/api/meetings/my-auction-nfts') {
         console.log(`🔍 API Service: Making request to ${endpoint}...`);
         console.log('🔑 Token retrieved:', token ? `Token found (${token.substring(0, 20)}...)` : 'No token');
       }
@@ -629,14 +629,15 @@ export class ApiService {
 
   /**
    * Get meetings for auctions created by authenticated user
+   * Backend endpoint: GET /api/meetings/ (returns meetings for authenticated user)
    */
   async getMyMeetings(): Promise<{ success: boolean; meetings: MeetingData[]; error?: string }> {
     try {
-      return await this.request('/api/meetings/my-meetings');
+      return await this.request('/api/meetings');
     } catch (error) {
       // Handle missing backend endpoint gracefully
       console.log('ℹ️ Using fallback meetings - backend endpoint not available');
-      
+
       return {
         success: true,
         meetings: []
@@ -646,14 +647,16 @@ export class ApiService {
 
   /**
    * Get NFTs owned by user that can be burned for meeting access
+   * Backend endpoint: GET /api/meetings/my-auction-nfts
+   * Returns NFTs from won auctions that haven't been burned yet
    */
   async getMyAuctionNFTs(): Promise<{ success: boolean; nfts: NFTData[]; error?: string }> {
     try {
       return await this.request('/api/meetings/my-auction-nfts');
     } catch (error) {
-      // Handle missing backend endpoint gracefully
-      console.log('ℹ️ Using fallback NFTs - backend endpoint not available');
-      
+      // Handle backend errors gracefully
+      console.log('ℹ️ Using fallback NFTs - backend endpoint error');
+
       return {
         success: true,
         nfts: []
@@ -663,6 +666,7 @@ export class ApiService {
 
   /**
    * Verify NFT ownership and get meeting access details
+   * Backend endpoint: POST /api/meetings/access-winner
    */
   async verifyWinnerAccess(auctionId: string, nftTokenId: string): Promise<{
     success: boolean;
@@ -670,14 +674,14 @@ export class ApiService {
     error?: string;
   }> {
     try {
-      return await this.request('/api/meetings/access-winner-meeting', {
+      return await this.request('/api/meetings/access-winner', {
         method: 'POST',
         body: JSON.stringify({ auctionId, nftTokenId })
       });
     } catch (error) {
       // Handle missing backend endpoint gracefully
       console.log('ℹ️ Using fallback winner access - backend endpoint not available');
-      
+
       return {
         success: false,
         error: 'Backend endpoint not available'
